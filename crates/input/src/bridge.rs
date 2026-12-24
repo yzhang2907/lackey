@@ -82,7 +82,8 @@ impl KeyBridge {
             return Ok(());
         }
         let mut unique: Vec<KeyEntry> = Vec::new();
-        for entry in entries.iter().filter(|e| e.code != 0) {
+        // 只有键盘页的 0 是"无动作"；鼠标页的 0 是左键。
+        for entry in entries.iter().filter(|e| e.kind != 0x02 || e.code != 0) {
             if !unique.contains(entry) {
                 unique.push(*entry);
             }
@@ -217,5 +218,19 @@ mod tests {
         assert_eq!(applied.execute.len(), 1);
         assert!(applied.failures.is_empty());
         assert!(bridge.release_all(&mut rec).is_empty());
+    }
+
+    #[test]
+    fn left_mouse_button_code_zero_is_pressed_and_released() {
+        let left = KeyEntry::mouse(halokey_proto::MouseCode::Button(1));
+        assert_eq!((left.kind, left.code), (0x07, 0));
+        let mut rec = RecordingInjector::default();
+        let mut bridge = KeyBridge::new();
+        // 键盘页的 0 混在一起时仍被忽略。
+        bridge.press(&mut rec, 0, &[k(0), left]).unwrap();
+        assert_eq!(rec.keys, vec![(left, true)]);
+        bridge.release(&mut rec, 0).unwrap();
+        assert_eq!(rec.keys, vec![(left, true), (left, false)]);
+        assert!(!bridge.is_holding());
     }
 }
