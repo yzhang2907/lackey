@@ -49,6 +49,9 @@
 
 <h3>{t("Updates")}</h3>
 <div class="row"><span class="k">{t("Current version")}</span><span class="v mono">{version}</span></div>
+{#if us.state === "unsupported" && us.reason === "disabled"}
+  <div class="row"><span class="k"></span><span class="h st" data-role="update-status">{t("Lackey does not look for updates yet")}</span></div>
+{:else}
 <div class="row"><span class="k">{t("Check for updates automatically")}</span><span class="v"><input class="switch" type="checkbox" data-role="auto-check" aria-label={t("Check for updates automatically")} checked={autoCheck} onchange={toggleAuto}></span></div>
 <div class="row">
   <span class="k"></span>
@@ -63,6 +66,7 @@
     {:else if us.state === "error"}<span class="bad">{us.message}</span>{/if}
   </span>
 </div>
+{/if}
 {#if us.state === "available"}
   <div class="row"><span class="k"></span><span class="v">
     <button data-role="release-notes" onclick={() => { if (us.state === "available") api.openReleaseNotes(us.version).catch((e) => { err = String(e); }); }}>{t("Release notes")}</button>

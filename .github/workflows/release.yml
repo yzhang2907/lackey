@@ -14,12 +14,6 @@ jobs:
     name: Bundle (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    env:
-      # Secrets can only be read in the job-level env; a step's if: cannot reference them directly
-      HAS_MACOS_CERT: ${{ secrets.MACOS_SIGNING_CERT != '' }}
-      # SHA-1 of the macOS signing certificate. Released versions have it in their designated requirement,
-      # and users' Accessibility grants are tied to it: changing the certificate would invalidate every user's grant once, so it is pinned here
-      MACOS_SIGNING_CERT_SHA1: 458F11F754939C797825BF630156C96CF6AD187F
     strategy:
       fail-fast: false
       matrix:
@@ -64,92 +58,16 @@ jobs:
         shell: bash
         working-directory: ui
         run: npm ci
-      # Sign the macOS app with a fixed self-signed certificate: the designated requirement becomes `certificate root = H"…"`,
-      # the same for every build, so macOS still honours the Accessibility grant after an update (with ad-hoc signing the designated requirement is
-      # a cdhash that changes every time). It is not a Developer ID and not notarized, so the first launch still needs "Open Anyway".
-      # Skipped when the secret is not set (e.g. in a fork), keeping the ad-hoc signing from tauri.conf.json.
-      # This repository must not fall back to ad-hoc, though: if the secret were lost, an ad-hoc release would make users lose the grant after updating
-      - name: Require macOS signing certificate
-        if: runner.os == 'macOS' && github.repository == 'yzhang2907/lackey' && env.HAS_MACOS_CERT != 'true'
-        run: |
-          echo "::error::MACOS_SIGNING_CERT is not set; yzhang2907/lackey must not ship ad-hoc signed macOS builds"
-          exit 1
-      - name: Import macOS signing certificate
-        if: runner.os == 'macOS' && env.HAS_MACOS_CERT == 'true'
-        env:
-          MACOS_SIGNING_CERT: ${{ secrets.MACOS_SIGNING_CERT }}
-          MACOS_SIGNING_CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
-        run: |
-          set -euo pipefail
-          keychain="$RUNNER_TEMP/lackey-signing.keychain-db"
-          keychain_password=$(openssl rand -hex 16)
-          echo "$MACOS_SIGNING_CERT" | base64 --decode > "$RUNNER_TEMP/signing.p12"
-          security create-keychain -p "$keychain_password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$keychain_password" "$keychain"
-          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -P "$MACOS_SIGNING_CERT_PASSWORD" -T /usr/bin/codesign
-          rm -f "$RUNNER_TEMP/signing.p12"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
-          # tauri passes only -s <identity>, not --keychain, so codesign looks for the private key through the search list
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          sha1=$(security find-certificate -c "lackey Code Signing" -Z "$keychain" | awk '/^SHA-1 hash:/ {print $3}')
-          if [ "$sha1" != "$MACOS_SIGNING_CERT_SHA1" ]; then
-            echo "::error::signing certificate SHA-1 '$sha1' does not match MACOS_SIGNING_CERT_SHA1; changing it would revoke every user's Accessibility grant"
-            exit 1
-          fi
-          # Overrides signingIdentity "-" in tauri.conf.json
-          echo "APPLE_SIGNING_IDENTITY=$sha1" >> "$GITHUB_ENV"
-      # Do not add --no-sign: it would also skip signing the update packages (.sig)
       - name: Build bundles
         working-directory: apps/lackey
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: cargo tauri build ${{ matrix.args }}
-      # If the identity does not reach tauri, it still signs ad-hoc and the build succeeds; such a package would make users lose the grant after updating, so it must be stopped here
-      - name: Verify macOS signature
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          case "${{ matrix.name }}" in
-            macos-arm64) triple=aarch64-apple-darwin ;;
-            *) triple=x86_64-apple-darwin ;;
-          esac
-          # The .app name follows productName in tauri.conf.json
-          product=$(python3 -c "import json; print(json.load(open('apps/lackey/tauri.conf.json'))['productName'])")
-          app="target/$triple/release/bundle/macos/$product.app"
-          codesign --verify --strict --verbose=2 "$app"
-          requirement=$(codesign -d -r- "$app" 2>&1 | sed -n 's/^designated => //p')
-          echo "designated requirement: $requirement"
-          if [ "$HAS_MACOS_CERT" = "true" ]; then
-            shopt -s nocasematch
-            case "$requirement" in
-              *"certificate root = H\"$MACOS_SIGNING_CERT_SHA1\""*) ;;
-              *) echo "::error::app is not signed with the lackey certificate"; exit 1 ;;
-            esac
-          fi
       - name: Collect bundles
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          # Installers / update packages and their .sig files (AppImage is no longer collected)
+          # Updates are off (see docs/04-releasing.md), so there are only installers: no .sig files and no .app.tar.gz
           find target -path '*/bundle/*' \( -name '*.deb' -o -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} dist/ \;
-          find target -path '*/bundle/*' \( -name '*.deb.sig' -o -name '*.msi.sig' -o -name '*-setup.exe.sig' \) -exec cp {} dist/ \;
-          # The macOS update package is called <productName>.app.tar.gz, without version or architecture; rename it per architecture to tell them apart
-          case "${{ matrix.name }}" in
-            macos-arm64) arch=aarch64; triple=aarch64-apple-darwin ;;
-            macos-x86_64) arch=x64; triple=x86_64-apple-darwin ;;
-            *) arch=; triple= ;;
-          esac
-          if [ -n "$arch" ]; then
-            product=$(python3 -c "import json; print(json.load(open('apps/lackey/tauri.conf.json'))['productName'])")
-            version=$(python3 -c "import json; print(json.load(open('apps/lackey/tauri.conf.json'))['version'])")
-            src="target/$triple/release/bundle/macos"
-            cp "$src/$product.app.tar.gz" "dist/${product}_${version}_${arch}.app.tar.gz"
-            cp "$src/$product.app.tar.gz.sig" "dist/${product}_${version}_${arch}.app.tar.gz.sig"
-          fi
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:
@@ -170,27 +88,17 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      # Triggered by a tag: the version comes from the tag; generate latest.json and attach it to the draft release
-      - name: Generate latest.json (tag)
+      # The tag must match the version in tauri.conf.json and Cargo.toml.
+      # The tag name is passed through an environment variable and quoted, not spliced into the script (so the shell cannot execute a tag like `v$(…)`)
+      - name: Check the version
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        # The tag name is passed through an environment variable and quoted, not spliced into the script (so the shell cannot execute a tag like `v$(…)`)
         env:
           RELEASE_TAG: ${{ github.ref_name }}
-        run: python3 tools/make_latest_json.py --artifacts dist --out dist/latest.json --tag "$RELEASE_TAG"
+          PYTHONPATH: tools
+        run: python3 -c 'import os; from make_latest_json import check_version, read_versions; print(check_version(os.environ["RELEASE_TAG"], *read_versions()))'
       - name: Attach to release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           draft: true
           files: dist/*
-      # Triggered manually: the version comes from tauri.conf.json; only upload latest.json for inspection, no release
-      - name: Generate latest.json (manual)
-        if: github.event_name == 'workflow_dispatch'
-        run: python3 tools/make_latest_json.py --artifacts dist --out dist/latest.json --version-from-conf
-      - name: Upload latest.json
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: latest-json
-          path: dist/latest.json
-          if-no-files-found: error

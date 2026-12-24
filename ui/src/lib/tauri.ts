@@ -12,7 +12,7 @@ export type UiEvent =
   | { kind: "layers"; active: number[] } | { kind: "keymapChanged" } | { kind: "showUpdates" };
 /** Mirrors the JSON of Rust's `UpdateState` one to one (tag = `state`, camelCase). */
 export type UpdateState =
-  | { state: "unsupported"; reason: "fromSource" | "bundle" }
+  | { state: "unsupported"; reason: "disabled" | "fromSource" | "bundle" }
   | { state: "idle" } | { state: "checking" } | { state: "upToDate" }
   | { state: "available"; version: string }
   | { state: "downloading"; downloaded: number; total: number | null }

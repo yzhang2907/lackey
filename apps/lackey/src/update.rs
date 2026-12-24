@@ -15,6 +15,11 @@ use tauri_plugin_updater::UpdaterExt;
 
 use crate::{text, App};
 
+/// Whether this app may look for updates. Off, because Lackey has no releases and no update signing
+/// key of its own yet: `plugins.updater.pubkey` in `tauri.conf.json` is still the key of HaloKey,
+/// the project Lackey is based on. See `docs/04-releasing.md` for how to turn it on.
+pub const UPDATES_ENABLED: bool = false;
+
 /// Update state; serialized and passed straight to the front end (distinguished by the `state`
 /// field).
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -34,6 +39,8 @@ pub enum UpdateState {
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum UnsupportedReason {
+    /// Updates are turned off for the whole app (`UPDATES_ENABLED`).
+    Disabled,
     /// Running directly from source (not from an installer package).
     FromSource,
     /// Unsupported package type (AppImage, Rpm and so on).
@@ -259,7 +266,11 @@ impl Default for Updates {
             eprintln!("[lackey] could not get the executable path, so path-based update support detection will not work: {e}");
             PathBuf::new()
         });
-        let reason = unsupported_reason(tauri::utils::platform::bundle_type(), &exe);
+        let reason = if UPDATES_ENABLED {
+            unsupported_reason(tauri::utils::platform::bundle_type(), &exe)
+        } else {
+            Some(UnsupportedReason::Disabled)
+        };
         Updates {
             state: Mutex::new(initial_state(reason)),
             checking: AtomicBool::new(false),
@@ -560,6 +571,9 @@ fn restore_service(app: &AppHandle) {
 /// for updates automatically" from the settings. The async runtime does not expose a timer, so
 /// sleep in a separate thread and leave the check itself to Tauri's async runtime.
 pub fn spawn_loop(app: AppHandle) {
+    if !UPDATES_ENABLED {
+        return;
+    }
     let spawned = std::thread::Builder::new()
         .name("lackey-update".into())
         .spawn(move || {
@@ -637,6 +651,23 @@ mod tests {
         assert_eq!(
             unsupported_reason(Some(BundleType::App), plain),
             Some(UnsupportedReason::FromSource)
+        );
+    }
+
+    #[test]
+    fn updates_are_off_and_no_check_can_start() {
+        let updates = Updates::default();
+        let off = UpdateState::Unsupported {
+            reason: UnsupportedReason::Disabled,
+        };
+        assert_eq!(updates.current(), off);
+        for manual in [true, false] {
+            assert_eq!(updates.begin_check(manual).err(), Some(off.clone()));
+        }
+        assert_eq!(updates.begin_install(), InstallStart::NothingToInstall);
+        assert_eq!(
+            serde_json::to_value(&off).unwrap(),
+            serde_json::json!({ "state": "unsupported", "reason": "disabled" })
         );
     }
 

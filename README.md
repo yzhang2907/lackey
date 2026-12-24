@@ -4,6 +4,8 @@
 
 Lackey is a free, open-source app for the Ulanzi Vibe Key (AU05). It lets you choose what the three keys and the knob do. It also controls the lights, noise reduction and power settings.
 
+Lackey is based on [HaloKey](https://github.com/jiangzhuo/halokey) by jiangzhuo. It is a separate project, so please report problems with Lackey here and not to HaloKey.
+
 Lackey is at an early stage. It works on Linux. The macOS and Windows versions build, but nobody has tested them with a real device yet.
 
 ![Keymap page](docs/screenshots/keymap-en.png)
@@ -33,7 +35,7 @@ Some features depend on your system:
 |---|---|
 | Linux | Follow [Install on Linux](docs/install-linux.md). It covers Debian, Ubuntu, Arch, CachyOS and Fedora |
 | macOS | Follow [Install on macOS](docs/install-macos.md) |
-| Windows | Download the `.exe` or `.msi` file from the [Releases page](https://github.com/yzhang2907/lackey/releases) and run it |
+| Windows | There is no download yet |
 
 ## Use Lackey
 
@@ -55,9 +57,7 @@ On Linux, Lackey keeps your settings in `~/.config/lackey/keymap.json`. There ar
 
 ## Updates
 
-If you installed Lackey from a package, it looks for updates when it starts and every six hours. It asks you before it installs anything. You can turn this off in Settings.
-
-If you built Lackey yourself, it does not look for updates. Get the new code and build it again.
+Lackey does not look for updates. Get the new code and build it again.
 
 ## Command line
 
@@ -90,8 +90,9 @@ If you want to change the code, read [AGENTS.md](AGENTS.md) for the project rule
 
 ## Thanks
 
-Lackey uses work from these projects. They all use the MIT license. The license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Lackey uses work from these projects. They all use the MIT license. The license texts are in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+- [HaloKey](https://github.com/jiangzhuo/halokey) by jiangzhuo is the app that Lackey started from. Most of the code comes from it.
 - [olanzi](https://github.com/MrCroxx/olanzi) by Croxx is a macOS app for the same device. Most of what Lackey knows about the device comes from its notes. Lackey also uses some of its code and tests, and a keymap format based on its format.
 - [vibed](https://github.com/ihavespoons/vibed) by Ben Gittins is a macOS background service. It showed how the mouse, power, microphone, standby and light commands work.
 - [Open VibeKey](https://github.com/palaemonboy/OpenVibeKey) by palaemonboy is a macOS app. The picture of the device in the settings window comes from it.

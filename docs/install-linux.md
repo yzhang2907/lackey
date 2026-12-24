@@ -3,21 +3,13 @@
 
 > 📚 Docs set: [README](../README.md) · **Install on Linux** · [Install on macOS](install-macos.md)
 
-If you use Debian or Ubuntu, install the package. If you use another system, build Lackey from the source code.
+There is no package to download yet, so build Lackey from the source code.
 
 ---
 
-## 1. Debian and Ubuntu
+## 1. Build from source
 
-1. Download the `.deb` file from the [Releases page](https://github.com/yzhang2907/lackey/releases). There is one for x86_64 and one for arm64.
-2. Install it with `sudo apt install ./lackey_*.deb`.
-3. Unplug the receiver and plug it in again.
-
-The package installs everything that Lackey needs. You can skip the next section.
-
-## 2. Build from source
-
-### 2.1 Install the tools
+### 1.1 Install the tools
 
 Get Rust from [rustup.rs](https://rustup.rs). Use Node.js 22.12 or later. Then install the system libraries.
 
@@ -40,7 +32,7 @@ sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel l
 sudo dnf group install c-development
 ```
 
-### 2.2 Allow access to the device
+### 1.2 Allow access to the device
 
 Linux only lets the root user talk to the receiver. This rule gives access to your user account too. You only need to add it once. Run these commands in the Lackey folder:
 
@@ -51,7 +43,7 @@ sudo udevadm control --reload
 
 Unplug the receiver and plug it in again.
 
-### 2.3 Build and start the app
+### 1.3 Build and start the app
 
 Build the `ui` folder first, because it becomes part of the app.
 
@@ -66,6 +58,17 @@ cargo build --release -p lackey-app
 
 When you get new code, run the same commands again.
 
+## 2. Move from HaloKey
+
+Lackey keeps its settings in its own folder. If you used HaloKey before, quit both apps and copy your settings:
+
+```sh
+mkdir -p ~/.config/lackey
+cp ~/.config/halokey/*.json ~/.config/lackey/
+```
+
+This replaces any settings that you already made in Lackey. Do not run Lackey and HaloKey at the same time, because each press then counts twice.
+
 ## 3. If something does not work
 
 | Problem | What to do |
@@ -73,4 +76,4 @@ When you get new code, run the same commands again.
 | Lackey cannot find the receiver | Run `cargo run -p lackey-cli -- list`. If the list is empty, check that you added the rule and plugged the receiver in again |
 | You cannot see the tray icon | On GNOME, you may need an extension to show tray icons. On other desktops, check that the appindicator library is installed |
 | App switching does not find an app | On Wayland, Lackey only finds apps that run through XWayland |
-| Each press counts twice | Two copies of Lackey are running. Quit one of them |
+| Each press counts twice | Two copies of Lackey are running, or HaloKey is running too. Quit one of them |

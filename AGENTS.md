@@ -1,5 +1,7 @@
 # AGENTS.md · Project memory
 
+> Lackey is a fork of [HaloKey](https://github.com/jiangzhuo/halokey) by jiangzhuo. Keep the `LICENSE` file, `THIRD_PARTY_NOTICES.md` and the credit in the README. The files in `docs/superpowers/` and `docs/evidence/` are from HaloKey and keep the old name.
+
 > Project-level memory, loaded automatically at the start of every session. Read this before changing any convention.
 
 ---
@@ -33,7 +35,7 @@
 ## 3. Tech stack
 
 Rust workspace + Tauri 2. The frontend is in `ui/`: Svelte 5 + Vite + TypeScript (`npm test` / `npm run check`). The debug build `cargo run -p lackey-app --no-default-features` loads the Vite dev server at `http://localhost:5177` (run `npm run dev` first). `cargo build --release -p lackey-app` (default feature `custom-protocol`) and `cargo tauri build` embed `ui/dist`; the latter runs `npm run build` itself, the former needs a manual `npm run build` first. **Every cargo command (including `cargo test` / `cargo clippy`) requires `ui/dist` to exist**, otherwise `build.rs` stops with an error that says so. For the crate layout and data flow see `docs/01-architecture.md`.
-With `bundle.createUpdaterArtifacts` enabled, a local `cargo tauri build` needs `TAURI_SIGNING_PRIVATE_KEY`; otherwise add `--no-sign` (it skips the update signature, which is fine for local use).
+In-app updates are off: `UPDATES_ENABLED` in `apps/lackey/src/update.rs` and `bundle.createUpdaterArtifacts` in `tauri.conf.json` are both false. `docs/04-releasing.md` says what is needed to turn them on.
 Platform-specific code is allowed only in the platform modules of `crates/input`, `crates/wm` and `crates/hid`, and in `apps/lackey`.
 
 ## 4. Protocol invariants (use them as they are, do not derive them again)
@@ -60,7 +62,7 @@ Platform-specific code is allowed only in the platform modules of `crates/input`
 | `pkill -f` kills the current shell if its command line contains the same string | Use `pgrep` for an exact match |
 | Blank window with NVIDIA + WebKitGTK | Set `WEBKIT_DISABLE_DMABUF_RENDERER=1` (already built into the app) |
 | `cargo build -p` does not rebuild other bins | Run `cargo build --workspace` before verifying CLI behavior, otherwise you are using an old binary |
-| The product display name is Lackey, identifiers are always lowercase lackey | `productName` = Lackey (the macOS / Windows app name and the installer file names follow it); the bundle id, executables, crates, config directory and repository name stay lowercase. On Linux, `tauri.linux.conf.json` changes productName back to `lackey`, because the deb package name is generated from it and must be lowercase, and changing it would leave existing users unable to upgrade; the display name in the application menu comes from `packaging/linux/lackey.desktop`. The Windows MSI upgradeCode is fixed to the value computed from the old name |
+| The product display name is Lackey, identifiers are always lowercase lackey | `productName` = Lackey (the macOS / Windows app name and the installer file names follow it); the bundle id, executables, crates, config directory and repository name stay lowercase. On Linux, `tauri.linux.conf.json` changes productName back to `lackey`, because the deb package name is generated from it and must be lowercase; the display name in the application menu comes from `packaging/linux/lackey.desktop`. The Windows MSI upgradeCode belongs to Lackey; do not change it, and do not reuse the one from HaloKey, or the installer would replace that app |
 
 ## 6. Safety rules
 

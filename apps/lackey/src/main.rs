@@ -1749,9 +1749,12 @@ mod tests {
     }
 
     #[test]
-    fn updater_is_configured_for_github_releases() {
+    fn updater_never_points_at_another_project() {
         let conf = tauri_conf();
-        assert_eq!(conf["bundle"]["createUpdaterArtifacts"], true);
+        assert_eq!(
+            conf["bundle"]["createUpdaterArtifacts"],
+            super::update::UPDATES_ENABLED
+        );
         let up = &conf["plugins"]["updater"];
         assert_eq!(
             up["endpoints"],

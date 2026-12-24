@@ -39,6 +39,13 @@ describe("update card", () => {
     await render();
     expect(text()).toContain("Running from source; updates are not automatic");
   });
+  it("shows only a note when updates are turned off", async () => {
+    setMockUpdate({ state: "unsupported", reason: "disabled" });
+    await render();
+    expect(text()).toContain("Lackey does not look for updates yet");
+    expect(button("Check for updates")).toBeUndefined();
+    expect(document.querySelector("input[type=checkbox]")).toBeNull();
+  });
   it("explains unsupported bundles", async () => {
     setMockUpdate({ state: "unsupported", reason: "bundle" });
     await render();

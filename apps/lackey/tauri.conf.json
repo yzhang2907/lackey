@@ -47,7 +47,7 @@
   },
   "bundle": {
     "active": true,
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "targets": "all",
     "icon": [
       "icons/128x128@2x.png",
@@ -68,7 +68,7 @@
       "signingIdentity": "-"
     },
     "windows": {
-      "wix": { "upgradeCode": "82718a53-e696-51f1-ae42-86599578288b" }
+      "wix": { "upgradeCode": "d7d5f456-b684-5918-979f-6e3a9b8713a9" }
     },
     "category": "Utility",
     "shortDescription": "Control center for the Ulanzi Vibe Key (AU05)",

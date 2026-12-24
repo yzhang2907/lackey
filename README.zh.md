@@ -4,6 +4,8 @@
 
 Lackey 是一个免费的开源应用，用来设置 Ulanzi Vibe Key（AU05）。你可以决定三个按键和旋钮各做什么，也可以调整灯光、降噪和电源设置。
 
+Lackey 基于 jiangzhuo 的 [HaloKey](https://github.com/jiangzhuo/halokey)。它是一个独立的项目，所以 Lackey 的问题请在这里报告，不要报告给 HaloKey。
+
 Lackey 还在早期阶段。Linux 版可以用。macOS 版和 Windows 版能编译，但还没有人用真机测试过。
 
 ![键位页](docs/screenshots/keymap-zh.png)
@@ -33,7 +35,7 @@ Lackey 还在早期阶段。Linux 版可以用。macOS 版和 Windows 版能编�
 |---|---|
 | Linux | 看[在 Linux 上安装](docs/install-linux.zh.md)。里面有 Debian、Ubuntu、Arch、CachyOS 和 Fedora 的步骤 |
 | macOS | 看[在 macOS 上安装](docs/install-macos.zh.md) |
-| Windows | 从 [Releases 页面](https://github.com/yzhang2907/lackey/releases)下载 `.exe` 或 `.msi` 文件，然后运行它 |
+| Windows | 还没有可以下载的安装包 |
 
 ## 使用 Lackey
 
@@ -55,9 +57,7 @@ Lackey 运行时，你的设置才有效。一次只运行一个 Lackey。如果
 
 ## 更新
 
-如果你用安装包安装了 Lackey，它会在启动时检查更新，之后每六小时检查一次。安装之前它会先问你。你可以在设置里关闭检查。
-
-如果 Lackey 是你自己编译的，它不会检查更新。请获取新代码，再编译一次。
+Lackey 不会检查更新。请获取新代码，再编译一次。
 
 ## 命令行
 
@@ -90,8 +90,9 @@ cargo run -p lackey-cli -- run --config docs/examples/knob-moves-pointer.json
 
 ## 致谢
 
-Lackey 用到了下面这些项目的成果。它们都使用 MIT 许可证。许可证全文在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Lackey 用到了下面这些项目的成果。它们都使用 MIT 许可证。许可证全文在 [LICENSE](LICENSE) 和 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+- [HaloKey](https://github.com/jiangzhuo/halokey) 的作者是 jiangzhuo，Lackey 就是从它开始的。大部分代码来自它。
 - [olanzi](https://github.com/MrCroxx/olanzi) 的作者是 Croxx，它是同一设备的 macOS 应用。Lackey 对设备的了解大多来自它的笔记。Lackey 还用了它的一部分代码和测试，键位格式也由它的格式改来。
 - [vibed](https://github.com/ihavespoons/vibed) 的作者是 Ben Gittins，它是一个 macOS 后台服务。它弄清了鼠标、电源、麦克风、待机和灯光命令的用法。
 - [Open VibeKey](https://github.com/palaemonboy/OpenVibeKey) 的作者是 palaemonboy，它是一个 macOS 应用。设置窗口里的设备图片来自它。

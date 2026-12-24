@@ -4,6 +4,8 @@
 
 Lackey は、Ulanzi Vibe Key（AU05）を設定するための無料のオープンソースアプリです。3 つのキーとノブの動作を自由に決められます。ライト、ノイズリダクション、電源の設定も変えられます。
 
+Lackey は、jiangzhuo さんの [HaloKey](https://github.com/jiangzhuo/halokey) をもとにしています。別のプロジェクトなので、Lackey の問題は HaloKey ではなく、ここに報告してください。
+
 Lackey はまだ開発の初期段階です。Linux では動きます。macOS 版と Windows 版はビルドできますが、実機で試した人はまだいません。
 
 ![キーマップ画面](docs/screenshots/keymap-en.png)
@@ -33,7 +35,7 @@ Lackey はまだ開発の初期段階です。Linux では動きます。macOS �
 |---|---|
 | Linux | [Install on Linux](docs/install-linux.md)（英語）を見てください。Debian、Ubuntu、Arch、CachyOS、Fedora の手順があります |
 | macOS | [Install on macOS](docs/install-macos.md)（英語）を見てください |
-| Windows | [Releases ページ](https://github.com/yzhang2907/lackey/releases)から `.exe` か `.msi` をダウンロードして実行します |
+| Windows | ダウンロードできるものはまだありません |
 
 ## 使い方
 
@@ -55,9 +57,7 @@ Linux では、設定は `~/.config/lackey/keymap.json` に保存されます。
 
 ## アップデート
 
-パッケージからインストールした Lackey は、起動したときと、その後 6 時間ごとにアップデートを確認します。インストールの前には必ず確認します。この機能は設定でオフにできます。
-
-自分でビルドした Lackey は、アップデートを確認しません。新しいコードを取得して、もう一度ビルドしてください。
+Lackey はアップデートを確認しません。新しいコードを取得して、もう一度ビルドしてください。
 
 ## コマンドライン
 
@@ -90,8 +90,9 @@ cargo run -p lackey-cli -- run --config docs/examples/knob-moves-pointer.json
 
 ## 謝辞
 
-Lackey は、次のプロジェクトの成果を使っています。どれも MIT ライセンスです。ライセンスの全文は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
+Lackey は、次のプロジェクトの成果を使っています。どれも MIT ライセンスです。ライセンスの全文は [LICENSE](LICENSE) と [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
 
+- [HaloKey](https://github.com/jiangzhuo/halokey) は、jiangzhuo さんが作ったアプリで、Lackey の出発点です。コードの大部分はここから来ています。
 - [olanzi](https://github.com/MrCroxx/olanzi) は、Croxx さんが作った同じデバイス用の macOS アプリです。デバイスについての知識の多くは、このプロジェクトの記録から来ています。コードとテストの一部も使っていて、キーマップの形式もここから作りました。
 - [vibed](https://github.com/ihavespoons/vibed) は、Ben Gittins さんが作った macOS の常駐サービスです。マウス、電源、マイク、スタンバイ、ライトのコマンドの使い方は、ここからわかりました。
 - [Open VibeKey](https://github.com/palaemonboy/OpenVibeKey) は、palaemonboy さんが作った macOS アプリです。設定ウィンドウのデバイスの画像はここから来ています。
