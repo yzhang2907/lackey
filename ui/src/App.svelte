@@ -43,6 +43,17 @@
   const currentError = $derived(eventError ?? snapshot?.lastError ?? null);
   const shownError = $derived(currentError && currentError !== dismissedError ? currentError : null);
 
+  // 键位请求同样编号：慢的旧请求不能用旧键位盖掉新的。有未保存改动时 loadSaved 只更新 saved，不动草稿。
+  let keymapSeq = 0;
+  let appliedKeymapSeq = 0;
+  async function loadKeymap() {
+    const request = ++keymapSeq;
+    const map = await api.getKeymap();
+    if (request < appliedKeymapSeq) return;
+    appliedKeymapSeq = request;
+    draft = loadSaved(draft, map);
+  }
+
   async function refresh() {
     const seq = errorSeq;
     const request = ++snapshotSeq;
@@ -56,7 +67,7 @@
       }
     } catch (e) { console.error(e); }
     // 键位来自配置文件，与接收器是否在线无关：离线也要能编辑。
-    if (!draft.map) try { draft = loadSaved(draft, await api.getKeymap()); } catch { /* 还没有键位（等待接收器），下次再试 */ }
+    if (!draft.map) try { await loadKeymap(); } catch { /* 还没有键位（等待接收器），下次再试 */ }
   }
   onMount(() => {
     refresh();
@@ -68,7 +79,8 @@
     window.addEventListener("halokey-lang", relang);
     let un: (() => void) | undefined;
     subscribe((e) => {
-      if (e.kind === "connected") api.getKeymap().then((m) => { draft = loadSaved(draft, m); });
+      // keymapChanged：本体醒来后才读到的设备键位，或刚保存的键位。
+      if (e.kind === "connected" || e.kind === "keymapChanged") loadKeymap().catch((err) => console.error(err));
       if (e.kind === "layers") activeLayers = e.active;
       // 托盘菜单 / 通知点击：切到设置页并滚到"更新"一节。
       if (e.kind === "showUpdates") { editing = null; page = "settings"; tick().then(() => document.getElementById("updates")?.scrollIntoView()); }

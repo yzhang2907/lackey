@@ -68,6 +68,8 @@ enum UiEvent {
     Layers {
         active: Vec<u8>,
     },
+    /// 运行时换了键位，界面重新读一次。
+    KeymapChanged,
     /// 托盘"安装更新"：设置窗口切到设置页的"更新"一节。
     ShowUpdates,
 }
@@ -229,6 +231,7 @@ fn forward(app: &AppHandle, event: Event) {
             }
             UiEvent::Layers { active }
         }
+        Event::KeymapChanged => UiEvent::KeymapChanged,
     };
     let _ = app.emit("halokey", ui);
 }
@@ -1626,10 +1629,14 @@ mod tests {
     }
 
     #[test]
-    fn show_updates_event_matches_the_frontend_contract() {
+    fn payloadless_events_match_the_frontend_contract() {
         assert_eq!(
             serde_json::to_value(UiEvent::ShowUpdates).unwrap(),
             serde_json::json!({ "kind": "showUpdates" })
+        );
+        assert_eq!(
+            serde_json::to_value(UiEvent::KeymapChanged).unwrap(),
+            serde_json::json!({ "kind": "keymapChanged" })
         );
     }
 

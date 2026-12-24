@@ -120,6 +120,8 @@ pub enum Event {
     Stopped,
     /// 活动层集合变化（从底到顶）。
     Layers(Vec<u8>),
+    /// 换上了新的主机键位（用户保存，或本体醒来后补读到设备表）；内容在快照里。
+    KeymapChanged,
 }
 
 /// 发给设备线程的命令。
@@ -238,6 +240,42 @@ fn online_recheck_interval(holding: bool, last_failed: bool) -> Duration {
     }
 }
 
+/// 启动时没读到设备键位、暂用出厂映射：等本体在线后补读，失败就退避。
+struct PendingKeymap {
+    next_attempt: Instant,
+    backoff: Duration,
+    /// 最近报过的错误；同样的错误不重复报，读到或用户换了键位后据此清掉。
+    error: String,
+}
+
+impl PendingKeymap {
+    const MIN_BACKOFF: Duration = Duration::from_secs(2);
+    const MAX_BACKOFF: Duration = Duration::from_secs(30);
+
+    fn new(error: String, now: Instant) -> PendingKeymap {
+        PendingKeymap {
+            next_attempt: now,
+            backoff: Self::MIN_BACKOFF,
+            error,
+        }
+    }
+
+    /// 重新连上了：马上可以再读。
+    fn reset(&mut self, now: Instant) {
+        self.next_attempt = now;
+        self.backoff = Self::MIN_BACKOFF;
+    }
+
+    /// 又没读到：排下一次；返回这条错误是否要报出来（和上次不同才报）。
+    fn failed(&mut self, error: &str, now: Instant) -> bool {
+        self.next_attempt = now + self.backoff;
+        self.backoff = (self.backoff * 2).min(Self::MAX_BACKOFF);
+        let new = self.error != error;
+        self.error = error.to_string();
+        new
+    }
+}
+
 /// 新键位已装上：写进快照；启动时的键位文件错误已不成立，还在显示就清掉。
 fn keymap_installed(snapshot: &mut Snapshot, map: HostKeymap, startup_error: Option<&str>) {
     snapshot.keymap = Some(map);
@@ -347,6 +385,8 @@ struct Worker {
     last_activity: Instant,
     paused: bool,
     lighting: LightingScheduler,
+    /// 还欠一次设备键位读取；跨重连保留，用户自己设了键位就作废。
+    keymap_pending: Option<PendingKeymap>,
 }
 
 struct HaloState {
@@ -390,6 +430,7 @@ impl Worker {
             last_activity: Instant::now(),
             paused: false,
             lighting: LightingScheduler::new(),
+            keymap_pending: None,
         }
     }
 
@@ -526,7 +567,7 @@ impl Worker {
             }
             match self.commands.recv_timeout(remaining) {
                 Ok(Command::Stop) => return true,
-                Ok(Command::SetKeymap(map)) => self.set_keymap(map),
+                Ok(Command::SetKeymap(map)) => self.set_user_keymap(map),
                 Ok(Command::ReadKeys(reply)) => {
                     let _ = reply.send(Err(not_connected()));
                 }
@@ -576,6 +617,52 @@ impl Worker {
         let startup_error = self.config.startup_error.clone();
         self.update(|s| keymap_installed(s, map, startup_error.as_deref()));
         self.refresh_layers();
+        (self.on_event)(Event::KeymapChanged);
+    }
+
+    /// 用户给的键位：优先于设备表，不再补读。
+    fn set_user_keymap(&mut self, map: HostKeymap) {
+        self.settle_pending_keymap();
+        self.set_keymap(map);
+    }
+
+    /// 不再需要补读设备键位；相关的错误还在显示就清掉。
+    fn settle_pending_keymap(&mut self) {
+        if let Some(pending) = self.keymap_pending.take() {
+            self.update(|s| clear_error_if(s, &pending.error));
+        }
+    }
+
+    /// 是否该补读设备键位：还欠着、到了时间、本体在线。
+    fn keymap_read_due(&self, now: Instant) -> bool {
+        self.keymap_pending
+            .as_ref()
+            .is_some_and(|p| now >= p.next_attempt)
+            && self.snapshot().online == Some(true)
+    }
+
+    /// 处理一次补读的结果。
+    fn late_keymap(&mut self, result: Result<HostKeymap, String>, now: Instant) {
+        match result {
+            Ok(map) => {
+                self.settle_pending_keymap();
+                self.set_keymap(map);
+            }
+            Err(e) => {
+                let error = tr!(
+                    "本体在线，但读不到键位，仍用出厂映射，稍后再试：{e}",
+                    "The key unit is online but its keymap could not be read; still using the factory mapping and will try again: {e}",
+                    "本体はオンラインですがキーマップを読み取れません。出荷時の割り当てのまま、後でもう一度試します：{e}"
+                );
+                let report = self
+                    .keymap_pending
+                    .as_mut()
+                    .is_some_and(|p| p.failed(&error, now));
+                if report {
+                    self.fail(error);
+                }
+            }
+        }
     }
 
     /// 活动层集合刷新：快照、事件、背光调度。
@@ -599,22 +686,25 @@ impl Worker {
 
     fn session(&mut self, transport: &mut Transport, mut watch: Option<InputWatch>) -> Flow {
         // 本体可能在待机，读不到键位不算失败：先用默认表接管，等它醒来再读。
-        let mut keymap_pending = false;
         if self.config.keymap.is_none() && self.snapshot().keymap.is_none() {
             match read_keymap(transport) {
                 Ok(map) => self.set_keymap(map),
                 Err(e) => {
-                    self.fail(tr!(
+                    let error = tr!(
                         "本体暂时没有回复键位（可能在待机），先用出厂映射：{e}",
                         "The key unit did not return its keymap (it may be asleep); using the factory mapping for now: {e}",
                         "本体からキーマップが返ってきません（スタンバイ中かもしれません）。ひとまず出荷時の割り当てを使います：{e}"
-                    ));
+                    );
+                    self.fail(error.clone());
                     self.set_keymap(HostKeymap::default_keymap());
-                    keymap_pending = true;
+                    self.keymap_pending = Some(PendingKeymap::new(error, Instant::now()));
                 }
             }
         } else if let Some(map) = self.snapshot().keymap {
             let _ = self.router.configure(Some(map));
+            if let Some(pending) = self.keymap_pending.as_mut() {
+                pending.reset(Instant::now());
+            }
         }
         if let Err(e) = transport
             .set_software_online(true)
@@ -644,7 +734,7 @@ impl Worker {
         loop {
             match self.commands.try_recv() {
                 Ok(Command::Stop) => return Flow::Stop,
-                Ok(Command::SetKeymap(map)) => self.set_keymap(map),
+                Ok(Command::SetKeymap(map)) => self.set_user_keymap(map),
                 Ok(Command::ReadKeys(reply)) => {
                     let _ = reply.send(read_keys(transport).map_err(|e| e.to_string()));
                     self.drain_stray();
@@ -797,12 +887,10 @@ impl Worker {
                 last_online_check = Instant::now();
             }
             // 本体醒来后补读设备键位（只在启动时没读到、且用户没给配置的情况下）。
-            if keymap_pending && self.snapshot().online == Some(true) {
-                if let Ok(map) = read_keymap(transport) {
-                    self.set_keymap(map);
-                    keymap_pending = false;
-                }
+            if self.keymap_read_due(Instant::now()) {
+                let result = read_keymap(transport).map_err(|e| e.to_string());
                 self.drain_stray();
+                self.late_keymap(result, Instant::now());
             }
             if self.paused {
                 // 暂停期间只被动监听标准 HID 接口；设备活动就重新接管。
@@ -1665,7 +1753,7 @@ mod tests {
         worker: Worker,
         keys: Arc<Mutex<Vec<(u8, bool)>>>,
         events: Arc<Mutex<Vec<Event>>>,
-        _commands: Sender<Command>,
+        commands: Sender<Command>,
     }
 
     impl Rig {
@@ -1695,7 +1783,7 @@ mod tests {
                 worker,
                 keys,
                 events,
-                _commands: commands,
+                commands,
             }
         }
 
@@ -1846,5 +1934,73 @@ mod tests {
         assert_eq!(online_recheck_interval(false, false), ONLINE_RECHECK);
         assert_eq!(online_recheck_interval(true, false), ONLINE_RECHECK_HOLDING);
         assert_eq!(online_recheck_interval(true, true), ONLINE_RECHECK);
+    }
+
+    /// 首次启动时本体在睡：出厂映射加待补读。
+    fn asleep_at_startup() -> (Rig, Instant) {
+        let mut rig = Rig::new();
+        let now = Instant::now();
+        rig.worker.fail("待机".into());
+        rig.worker.set_keymap(HostKeymap::default_keymap());
+        rig.worker.keymap_pending = Some(PendingKeymap::new("待机".into(), now));
+        rig.events.lock().unwrap().clear();
+        (rig, now)
+    }
+
+    impl Rig {
+        fn count(&self, matches: fn(&Event) -> bool) -> usize {
+            let events = self.events.lock().unwrap();
+            events.iter().filter(|e| matches(e)).count()
+        }
+    }
+
+    #[test]
+    fn the_device_keymap_is_read_once_the_unit_is_online() {
+        let (mut rig, now) = asleep_at_startup();
+        assert!(!rig.worker.keymap_read_due(now), "还不在线");
+        rig.worker.set_online(true);
+        assert!(rig.worker.keymap_read_due(now));
+        rig.worker.late_keymap(Ok(test_keymap()), now);
+        assert_eq!(rig.worker.snapshot().keymap, Some(test_keymap()));
+        assert_eq!(rig.worker.snapshot().last_error, None);
+        assert_eq!(rig.count(|e| matches!(e, Event::KeymapChanged)), 1);
+        assert!(!rig.worker.keymap_read_due(now), "读到了就不再读");
+    }
+
+    #[test]
+    fn a_keymap_saved_while_disconnected_cancels_the_late_read() {
+        let (mut rig, now) = asleep_at_startup();
+        rig.commands
+            .send(Command::SetKeymap(test_keymap()))
+            .unwrap();
+        assert!(!rig.worker.wait_or_stop(Duration::from_millis(5)));
+        rig.worker.set_online(true);
+        assert!(!rig.worker.keymap_read_due(now + PendingKeymap::MAX_BACKOFF));
+        assert_eq!(rig.worker.snapshot().keymap, Some(test_keymap()));
+        assert_eq!(rig.worker.snapshot().last_error, None);
+    }
+
+    #[test]
+    fn failed_late_reads_back_off_and_report_each_error_once() {
+        let (mut rig, mut now) = asleep_at_startup();
+        rig.worker.set_online(true);
+        for seconds in [2, 4, 8, 16, 30, 30] {
+            assert!(rig.worker.keymap_read_due(now));
+            rig.worker.late_keymap(Err("超时".into()), now);
+            let wait = Duration::from_secs(seconds);
+            assert!(!rig
+                .worker
+                .keymap_read_due(now + wait - Duration::from_millis(1)));
+            now += wait;
+        }
+        let is_error = |e: &Event| matches!(e, Event::Error(_));
+        assert_eq!(rig.count(is_error), 1, "同样的错误只报一次");
+        assert!(rig.worker.snapshot().last_error.unwrap().contains("超时"));
+        rig.worker.late_keymap(Err("帧不对".into()), now);
+        assert_eq!(rig.count(is_error), 2);
+        assert_eq!(rig.count(|e| matches!(e, Event::KeymapChanged)), 0);
+        // 读到后错误消失。
+        rig.worker.late_keymap(Ok(test_keymap()), now);
+        assert_eq!(rig.worker.snapshot().last_error, None);
     }
 }

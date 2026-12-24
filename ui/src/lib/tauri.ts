@@ -9,7 +9,7 @@ export type UiEvent =
   | { kind: "battery"; percent: number | null; millivolts: number; charging: boolean | null }
   | { kind: "haloShow"; halo: Halo; selected: number; size?: number } | { kind: "haloSelect"; selected: number } | { kind: "haloHide" }
   | { kind: "error"; text: string } | { kind: "paused" } | { kind: "resumed" } | { kind: "stopped" }
-  | { kind: "layers"; active: number[] } | { kind: "showUpdates" };
+  | { kind: "layers"; active: number[] } | { kind: "keymapChanged" } | { kind: "showUpdates" };
 /** 与 Rust `UpdateState` 的 JSON 一一对应（tag = `state`，camelCase）。 */
 export type UpdateState =
   | { state: "unsupported"; reason: "fromSource" | "bundle" }
