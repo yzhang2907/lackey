@@ -1,7 +1,7 @@
 # 03 · Configuration Format
 > 🌐 [中文](03-config-format.zh.md)
 
-> 📚 Docs set: [README](../README.md) · [01 Architecture](01-architecture.md) · [02 Protocol Notes](02-protocol-notes.md) · **03 Configuration Format**
+> 📚 Docs set: [README](../README.md) · [01 Architecture](01-architecture.md) · [02 Protocol Notes](02-protocol-notes.md) · **03 Configuration Format** · [04 Releasing](04-releasing.md)
 
 HaloKey keeps one JSON file, `~/.config/halokey/keymap.json` on Linux. The settings window edits it; `halokey run --config` and `halokey export-keymap` use the same shape. The shape is derived from olanzi's `HostKeymap` but the file is HaloKey's own: version is always 6 and olanzi files are not accepted.
 

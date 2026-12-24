@@ -1,7 +1,7 @@
 # 03 · 配置格式
 > 🌐 [English](03-config-format.md)
 
-> 📚 文档集：[README](../README.zh.md) · [01 架构](01-architecture.zh.md) · [02 协议笔记](02-protocol-notes.zh.md) · **03 配置格式**
+> 📚 文档集：[README](../README.zh.md) · [01 架构](01-architecture.zh.md) · [02 协议笔记](02-protocol-notes.zh.md) · **03 配置格式** · [04 发版](04-releasing.zh.md)
 
 HaloKey 只保存一个 JSON 文件，Linux 上在 `~/.config/halokey/keymap.json`。设置窗口编辑它；`halokey run --config` 和 `halokey export-keymap` 用同一种结构。结构源自 olanzi 的 `HostKeymap`，但文件是 HaloKey 自己的：版本固定为 6，不接受 olanzi 的文件。
 
