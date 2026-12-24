@@ -1,7 +1,7 @@
 //! Ported from olanzi's `GestureRouterTests`; the behavior must be identical.
 
-use halokey_host::gesture::event;
-use halokey_host::{
+use lackey_host::gesture::event;
+use lackey_host::{
     ControlActionMap, GestureRouter, HostKeymap, KeyEntry, LongPressBehavior, Transition,
 };
 
@@ -37,10 +37,10 @@ fn map(with_double: bool, with_long: bool, behavior: LongPressBehavior) -> HostK
     )
 }
 
-fn down(i: u8) -> halokey_proto::VendorKeyEvent {
+fn down(i: u8) -> lackey_proto::VendorKeyEvent {
     event(i, true)
 }
-fn up(i: u8) -> halokey_proto::VendorKeyEvent {
+fn up(i: u8) -> lackey_proto::VendorKeyEvent {
     event(i, false)
 }
 fn begin(i: u8, entries: Vec<KeyEntry>) -> Transition {
@@ -326,7 +326,7 @@ fn burst_starts_at_threshold_holds_forty_milliseconds_and_waits_eighty_after_up(
 
 #[test]
 fn momentary_layer_is_immediate_and_release_restores_base() {
-    use halokey_host::{HostAction, HostLayer};
+    use lackey_host::{HostAction, HostLayer};
     let mut m = map(false, false, HOLD);
     m.controls[0].press_action = Some(HostAction::MomentaryLayer(1));
     m.layers.push(HostLayer {
@@ -361,7 +361,7 @@ fn momentary_layer_is_immediate_and_release_restores_base() {
 
 #[test]
 fn scroll_on_the_knob_executes_once_per_tick_even_with_burst() {
-    use halokey_host::{HostAction, ScrollDelta};
+    use lackey_host::{HostAction, ScrollDelta};
     let fast = HostAction::Scroll(ScrollDelta { dx: 0, dy: 4 });
     let mut m = map(false, false, HOLD);
     m.controls[4].press_action = Some(fast.clone());
@@ -377,10 +377,10 @@ fn scroll_on_the_knob_executes_once_per_tick_even_with_burst() {
     assert_eq!(r.advance(1.0), vec![]);
 }
 
-// ---- Locked layers (TG / TO) and one-shot layers (OSL): halokey extensions, not in olanzi ----
+// ---- Locked layers (TG / TO) and one-shot layers (OSL): lackey extensions, not in olanzi ----
 
 fn with_layer(mut m: HostKeymap, id: u8, controls: Vec<ControlActionMap>) -> HostKeymap {
-    m.layers.push(halokey_host::HostLayer {
+    m.layers.push(lackey_host::HostLayer {
         id,
         controls,
         lighting: None,
@@ -390,7 +390,7 @@ fn with_layer(mut m: HostKeymap, id: u8, controls: Vec<ControlActionMap>) -> Hos
 
 #[test]
 fn toggle_layer_flips_on_each_press_and_survives_release() {
-    use halokey_host::HostAction;
+    use lackey_host::HostAction;
     let mut m = map(false, false, HOLD);
     m.controls[0].press_action = Some(HostAction::ToggleLayer(1));
     let m = with_layer(m, 1, vec![ControlActionMap::new(1, double())]);
@@ -412,7 +412,7 @@ fn toggle_layer_flips_on_each_press_and_survives_release() {
 
 #[test]
 fn to_layer_replaces_locked_layers_keeps_held_momentary_and_to_zero_returns_to_base() {
-    use halokey_host::HostAction;
+    use lackey_host::HostAction;
     let mut m = map(false, false, HOLD);
     m.controls[0].press_action = Some(HostAction::ToggleLayer(1));
     m.controls[1].press_action = Some(HostAction::ToLayer(2));
@@ -442,7 +442,7 @@ fn to_layer_replaces_locked_layers_keeps_held_momentary_and_to_zero_returns_to_b
 
 #[test]
 fn one_shot_layer_applies_to_the_next_press_only() {
-    use halokey_host::HostAction;
+    use lackey_host::HostAction;
     let mut m = map(false, false, HOLD);
     m.controls[0].press_action = Some(HostAction::OneShotLayer(1));
     let m = with_layer(m, 1, vec![ControlActionMap::new(1, double())]);
@@ -458,7 +458,7 @@ fn one_shot_layer_applies_to_the_next_press_only() {
 
 #[test]
 fn one_shot_layer_covers_a_continuous_knob_turn_then_drops_after_a_pause() {
-    use halokey_host::HostAction;
+    use lackey_host::HostAction;
     let mut m = map(false, false, HOLD);
     m.controls[0].press_action = Some(HostAction::OneShotLayer(2));
     let m = with_layer(m, 2, vec![ControlActionMap::new(4, long())]);
@@ -483,7 +483,7 @@ fn one_shot_layer_covers_a_continuous_knob_turn_then_drops_after_a_pause() {
 
 #[test]
 fn layer_switches_on_double_and_long_press_fire_when_the_gesture_resolves() {
-    use halokey_host::HostAction;
+    use lackey_host::HostAction;
     let mut m = map(false, false, HOLD);
     m.controls[0].double_press_action = Some(HostAction::ToggleLayer(1));
     m.controls[0].long_press_action = Some(HostAction::ToLayer(3));
@@ -503,7 +503,7 @@ fn layer_switches_on_double_and_long_press_fire_when_the_gesture_resolves() {
 
 #[test]
 fn cancel_keeps_locked_layers_drops_one_shot_and_new_configuration_resets_both() {
-    use halokey_host::HostAction;
+    use lackey_host::HostAction;
     let mut m = map(false, false, HOLD);
     m.controls[0].press_action = Some(HostAction::ToggleLayer(1));
     m.controls[1].press_action = Some(HostAction::OneShotLayer(2));
@@ -526,10 +526,10 @@ fn cancel_keeps_locked_layers_drops_one_shot_and_new_configuration_resets_both()
 
 #[test]
 fn example_knob_modes_cycles_with_knob_press_and_one_shot_tabs() {
-    use halokey_host::LightMode;
+    use lackey_host::LightMode;
     let m =
         HostKeymap::from_json(include_bytes!("../../../docs/examples/knob-modes.json")).unwrap();
-    let wheel_down = vec![KeyEntry::mouse(halokey_proto::MouseCode::WheelDown)];
+    let wheel_down = vec![KeyEntry::mouse(lackey_proto::MouseCode::WheelDown)];
     let right = vec![KeyEntry::new(0x4F)];
     let redo = vec![
         KeyEntry::new(0xE0),
@@ -644,7 +644,7 @@ fn toggle_long_press_latches_at_threshold_and_survives_release() {
 
 #[test]
 fn latched_control_unlatches_whatever_the_active_layer_says() {
-    use halokey_host::HostAction;
+    use lackey_host::HostAction;
     // Layer 1 changes control 0 to a long-press burst and control 2 to MO(2); control 1 switches
     // layers with TG(1), and control 3 is OSL(3).
     let mut base = toggle_map(false, false);
@@ -712,7 +712,7 @@ fn cancel_index_clears_only_that_latch() {
 
 #[test]
 fn toggle_without_anything_holdable_only_taps() {
-    use halokey_proto::MouseCode;
+    use lackey_proto::MouseCode;
     for entries in [
         vec![],
         vec![KeyEntry::new(0)],

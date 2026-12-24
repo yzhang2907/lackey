@@ -57,7 +57,7 @@ let memory: HostKeymap = JSON.parse(JSON.stringify(example));
 /** For tests: reset all in-memory mocks (they are module singletons, so test cases would otherwise affect each other). */
 export function resetMocks() { memory = JSON.parse(JSON.stringify(example)); mockActive = []; mockSettings = defaultSettings(); mockInfo = defaultInfo(); mockPower = defaultPower(); mockUpdate = { state: "idle" }; mockUpdateHandlers.clear(); }
 let mockActive: number[] = [];
-const mockSnapshot = (): UiSnapshot => ({ connected: true, online: true, battery: [60, 3791, false], heartbeats: 1024, echoes: 1024, injected: 58, lastError: null, configPath: "~/.config/halokey/keymap.json", paused: false, standby: false, link: true, activeLayers: mockActive, effectiveLighting: null, version: "0.1.0" });
+const mockSnapshot = (): UiSnapshot => ({ connected: true, online: true, battery: [60, 3791, false], heartbeats: 1024, echoes: 1024, injected: 58, lastError: null, configPath: "~/.config/lackey/keymap.json", paused: false, standby: false, link: true, activeLayers: mockActive, effectiveLighting: null, version: "0.1.0" });
 function mockValidate(map: HostKeymap): void {
   const idx = new Set(map.controls.map((c) => c.index));
   if (map.controls.length !== 6 || idx.size !== 6) throw "The config must contain exactly the six controls, each only once.";
@@ -125,12 +125,12 @@ export async function subscribe(handler: (e: UiEvent) => void): Promise<() => vo
     return () => clearInterval(timer);
   }
   const { listen } = await import("@tauri-apps/api/event");
-  return listen<UiEvent>("halokey", (ev) => handler(ev.payload));
+  return listen<UiEvent>("lackey", (ev) => handler(ev.payload));
 }
 
-/** Subscribe to update states pushed by Rust (the `halokey-update` channel); in a browser only the mock pushes events. */
+/** Subscribe to update states pushed by Rust (the `lackey-update` channel); in a browser only the mock pushes events. */
 export async function subscribeUpdate(handler: (s: UpdateState) => void): Promise<() => void> {
   if (!isTauri()) { mockUpdateHandlers.add(handler); return () => { mockUpdateHandlers.delete(handler); }; }
   const { listen } = await import("@tauri-apps/api/event");
-  return listen<UpdateState>("halokey-update", (ev) => handler(ev.payload));
+  return listen<UpdateState>("lackey-update", (ev) => handler(ev.payload));
 }

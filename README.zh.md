@@ -1,10 +1,10 @@
-# HaloKey
+# Lackey
 
 > 🌐 [English](README.md) · [日本語](README.ja.md)
 
-HaloKey 是一个免费的开源应用，用来设置 Ulanzi Vibe Key（AU05）。你可以决定三个按键和旋钮各做什么，也可以调整灯光、降噪和电源设置。
+Lackey 是一个免费的开源应用，用来设置 Ulanzi Vibe Key（AU05）。你可以决定三个按键和旋钮各做什么，也可以调整灯光、降噪和电源设置。
 
-HaloKey 还在早期阶段。Linux 版可以用。macOS 版和 Windows 版能编译，但还没有人用真机测试过。
+Lackey 还在早期阶段。Linux 版可以用。macOS 版和 Windows 版能编译，但还没有人用真机测试过。
 
 ![键位页](docs/screenshots/keymap-zh.png)
 
@@ -33,11 +33,11 @@ HaloKey 还在早期阶段。Linux 版可以用。macOS 版和 Windows 版能编
 |---|---|
 | Linux | 看[在 Linux 上安装](docs/install-linux.zh.md)。里面有 Debian、Ubuntu、Arch、CachyOS 和 Fedora 的步骤 |
 | macOS | 看[在 macOS 上安装](docs/install-macos.zh.md) |
-| Windows | 从 [Releases 页面](https://github.com/jiangzhuo/halokey/releases)下载 `.exe` 或 `.msi` 文件，然后运行它 |
+| Windows | 从 [Releases 页面](https://github.com/yzhang2907/lackey/releases)下载 `.exe` 或 `.msi` 文件，然后运行它 |
 
-## 使用 HaloKey
+## 使用 Lackey
 
-HaloKey 启动时不显示窗口。点击托盘或菜单栏里的图标，再选择"打开设置"。
+Lackey 启动时不显示窗口。点击托盘或菜单栏里的图标，再选择"打开设置"。
 
 要修改一个按键：
 
@@ -47,35 +47,35 @@ HaloKey 启动时不显示窗口。点击托盘或菜单栏里的图标，再选
 
 如果想让顶部按键按住空格，再按一次才松开，先选择"顶部按键"，再选择"单击"。选择空格，然后选择"切换按住"。
 
-HaloKey 运行时，你的设置才有效。一次只运行一个 HaloKey。如果同时运行两个，每次按键都会算两次。
+Lackey 运行时，你的设置才有效。一次只运行一个 Lackey。如果同时运行两个，每次按键都会算两次。
 
-在 Linux 上，HaloKey 把设置保存在 `~/.config/halokey/keymap.json`。`docs/examples` 里有示例文件。想试用的话，打开"设置"页，点击"导入"。这会替换你现在的键位，想保留的话请先导出。
+在 Linux 上，Lackey 把设置保存在 `~/.config/lackey/keymap.json`。`docs/examples` 里有示例文件。想试用的话，打开"设置"页，点击"导入"。这会替换你现在的键位，想保留的话请先导出。
 
 ![设置页](docs/screenshots/settings-en.png)
 
 ## 更新
 
-如果你用安装包安装了 HaloKey，它会在启动时检查更新，之后每六小时检查一次。安装之前它会先问你。你可以在设置里关闭检查。
+如果你用安装包安装了 Lackey，它会在启动时检查更新，之后每六小时检查一次。安装之前它会先问你。你可以在设置里关闭检查。
 
-如果 HaloKey 是你自己编译的，它不会检查更新。请获取新代码，再编译一次。
+如果 Lackey 是你自己编译的，它不会检查更新。请获取新代码，再编译一次。
 
 ## 命令行
 
 你也可以在终端里使用设备。下面的命令只从设备读取：
 
 ```sh
-cargo run -p halokey-cli -- list      # 查找接收器
-cargo run -p halokey-cli -- status    # 显示电量，以及设备是否开机
-cargo run -p halokey-cli -- keys      # 显示设备里保存的键位
+cargo run -p lackey-cli -- list      # 查找接收器
+cargo run -p lackey-cli -- status    # 显示电量，以及设备是否开机
+cargo run -p lackey-cli -- keys      # 显示设备里保存的键位
 ```
 
-下面的命令不打开窗口，直接运行 HaloKey。使用之前请先退出应用。
+下面的命令不打开窗口，直接运行 Lackey。使用之前请先退出应用。
 
 ```sh
-cargo run -p halokey-cli -- run --config docs/examples/knob-moves-pointer.json
+cargo run -p lackey-cli -- run --config docs/examples/knob-moves-pointer.json
 ```
 
-要查看所有命令，运行 `cargo run -p halokey-cli -- --help`。使用 `set-key` 时要小心，它会修改设备里保存的键位。请记下它显示的旧值，这样以后可以改回来。
+要查看所有命令，运行 `cargo run -p lackey-cli -- --help`。使用 `set-key` 时要小心，它会修改设备里保存的键位。请记下它显示的旧值，这样以后可以改回来。
 
 ## 文档
 
@@ -90,13 +90,13 @@ cargo run -p halokey-cli -- run --config docs/examples/knob-moves-pointer.json
 
 ## 致谢
 
-HaloKey 用到了下面这些项目的成果。它们都使用 MIT 许可证。许可证全文在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Lackey 用到了下面这些项目的成果。它们都使用 MIT 许可证。许可证全文在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-- [olanzi](https://github.com/MrCroxx/olanzi) 的作者是 Croxx，它是同一设备的 macOS 应用。HaloKey 对设备的了解大多来自它的笔记。HaloKey 还用了它的一部分代码和测试，键位格式也由它的格式改来。
+- [olanzi](https://github.com/MrCroxx/olanzi) 的作者是 Croxx，它是同一设备的 macOS 应用。Lackey 对设备的了解大多来自它的笔记。Lackey 还用了它的一部分代码和测试，键位格式也由它的格式改来。
 - [vibed](https://github.com/ihavespoons/vibed) 的作者是 Ben Gittins，它是一个 macOS 后台服务。它弄清了鼠标、电源、麦克风、待机和灯光命令的用法。
 - [Open VibeKey](https://github.com/palaemonboy/OpenVibeKey) 的作者是 palaemonboy，它是一个 macOS 应用。设置窗口里的设备图片来自它。
 
-HaloKey 是社区项目。它不是 Ulanzi 或 Kehwin 做的，也没有得到它们的认可。HaloKey 不包含也不加载它们的任何软件。
+Lackey 是社区项目。它不是 Ulanzi 或 Kehwin 做的，也没有得到它们的认可。Lackey 不包含也不加载它们的任何软件。
 
 ## 许可证
 

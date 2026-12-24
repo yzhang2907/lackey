@@ -1,12 +1,12 @@
 [workspace]
 resolver = "2"
-members = ["crates/i18n", "crates/proto", "crates/hid", "crates/host", "crates/input", "crates/wm", "crates/runtime", "crates/cli", "apps/halokey"]
+members = ["crates/i18n", "crates/proto", "crates/hid", "crates/host", "crates/input", "crates/wm", "crates/runtime", "crates/cli", "apps/lackey"]
 
 [workspace.package]
 version = "0.1.6"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/jiangzhuo/halokey"
+repository = "https://github.com/yzhang2907/lackey"
 authors = ["jiangzhuo"]
 
 [workspace.lints.clippy]

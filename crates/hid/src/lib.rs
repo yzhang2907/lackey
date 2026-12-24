@@ -15,9 +15,9 @@ use std::ffi::CString;
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use halokey_i18n::tr;
-use halokey_proto::frame::{self, Plaintext};
-use halokey_proto::{keyconfig, status, Battery, KeyConfigReply, KeyEntry};
+use lackey_i18n::tr;
+use lackey_proto::frame::{self, Plaintext};
+use lackey_proto::{keyconfig, status, Battery, KeyConfigReply, KeyEntry};
 
 pub use hidapi::HidApi;
 
@@ -31,7 +31,7 @@ pub enum Error {
     /// No matching reply arrived within the given time.
     Timeout,
     /// Malformed reply.
-    Protocol(halokey_proto::Error),
+    Protocol(lackey_proto::Error),
     /// The content read back after a write differs from what was written.
     ReadbackMismatch {
         /// The entries that were meant to be written.
@@ -73,8 +73,8 @@ impl From<hidapi::HidError> for Error {
     }
 }
 
-impl From<halokey_proto::Error> for Error {
-    fn from(e: halokey_proto::Error) -> Self {
+impl From<lackey_proto::Error> for Error {
+    fn from(e: lackey_proto::Error) -> Self {
         Error::Protocol(e)
     }
 }
@@ -105,9 +105,9 @@ impl DeviceId {
     /// Whether this is the vendor channel: prefer the usage page, and fall back to the interface
     /// number on backends that cannot enumerate usage pages.
     fn is_vendor_channel(info: &hidapi::DeviceInfo) -> bool {
-        info.vendor_id() == halokey_proto::VENDOR_ID
-            && info.product_id() == halokey_proto::PRODUCT_ID
-            && (info.usage_page() == halokey_proto::VENDOR_USAGE_PAGE
+        info.vendor_id() == lackey_proto::VENDOR_ID
+            && info.product_id() == lackey_proto::PRODUCT_ID
+            && (info.usage_page() == lackey_proto::VENDOR_USAGE_PAGE
                 || (info.usage_page() == 0 && info.interface_number() == 3))
     }
 }
@@ -331,8 +331,8 @@ impl InputWatch {
         let info = api
             .device_list()
             .find(|d| {
-                d.vendor_id() == halokey_proto::VENDOR_ID
-                    && d.product_id() == halokey_proto::PRODUCT_ID
+                d.vendor_id() == lackey_proto::VENDOR_ID
+                    && d.product_id() == lackey_proto::PRODUCT_ID
                     && d.interface_number() == 2
                     && d.serial_number().map(str::to_owned) == vendor.serial
             })

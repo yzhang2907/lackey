@@ -16,8 +16,8 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO_URL = "https://github.com/jiangzhuo/halokey"
-PRODUCT_NAMES = ("HaloKey", "halokey")
+REPO_URL = "https://github.com/yzhang2907/lackey"
+PRODUCT_NAMES = ("Lackey", "lackey")
 
 # Platform key -> artifact file name regex (keys are the updater's {os}-{arch}-{installer})
 PLATFORMS = {
@@ -87,7 +87,7 @@ def build_manifest(version: str, artifacts: Path, pubkey: str) -> dict:
     anything missing, ambiguous or signed with another key is collected and raised as one ValueError."""
     expected = pubkey_key_id(pubkey)
     # Only accept artifacts whose file name starts with the current version, so leftovers of old versions are not used by mistake.
-    # The file name prefix follows productName: HaloKey on macOS / Windows; Linux deb package names must be lowercase, so halokey there.
+    # The file name prefix follows productName: Lackey on macOS / Windows; Linux deb package names must be lowercase, so lackey there.
     prefixes = tuple(f"{name}_{version}_" for name in PRODUCT_NAMES)
     names = sorted(
         p.name for p in artifacts.iterdir() if p.is_file() and p.name.startswith(prefixes)
@@ -126,7 +126,7 @@ def build_manifest(version: str, artifacts: Path, pubkey: str) -> dict:
 
 
 def read_tauri_conf() -> dict:
-    return json.loads((ROOT / "apps/halokey/tauri.conf.json").read_text())
+    return json.loads((ROOT / "apps/lackey/tauri.conf.json").read_text())
 
 
 def read_versions() -> tuple[str, str]:

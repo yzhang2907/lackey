@@ -1,7 +1,7 @@
 //! Named configs that can be exported / imported. Version 2 embeds [`HostKeymap`]; version 1 has
 //! only six single keycodes and is migrated on import.
 
-use halokey_i18n::tr;
+use lackey_i18n::tr;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{is_uuid, KeyEntry};

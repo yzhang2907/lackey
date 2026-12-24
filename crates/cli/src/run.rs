@@ -1,13 +1,13 @@
-//! `halokey run`: headless daemon built on the device service in `halokey-runtime`.
+//! `lackey run`: headless daemon built on the device service in `lackey-runtime`.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use halokey_hid::Transport;
-use halokey_host::{HostKeymap, HostProfile};
-use halokey_runtime::{Backends, Config, Event, Service};
+use lackey_hid::Transport;
+use lackey_host::{HostKeymap, HostProfile};
+use lackey_runtime::{Backends, Config, Event, Service};
 
 /// Run options.
 pub struct Options {
@@ -38,7 +38,7 @@ fn load_config(path: &PathBuf) -> Result<HostKeymap, Box<dyn std::error::Error>>
 pub fn keymap_from_device(
     transport: &mut Transport,
 ) -> Result<HostKeymap, Box<dyn std::error::Error>> {
-    halokey_runtime::read_keymap(transport)
+    lackey_runtime::read_keymap(transport)
 }
 
 /// Block and run until Ctrl-C.
@@ -63,7 +63,7 @@ pub fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
             serial: options.serial,
             idle_timeout: (options.idle_minutes > 0)
                 .then(|| Duration::from_secs(options.idle_minutes * 60)),
-            halo_timeout: halokey_runtime::HALO_TIMEOUT,
+            halo_timeout: lackey_runtime::HALO_TIMEOUT,
             startup_error: None,
         },
         Backends::platform(),

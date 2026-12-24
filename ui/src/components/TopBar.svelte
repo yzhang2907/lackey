@@ -11,7 +11,7 @@
   <div class="logo">
     <!-- Halo logo: a ring with a centre dot, not a menu button. -->
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="9" cy="9" r="2" fill="var(--accent)"/></svg>
-    HALOKEY
+    LACKEY
   </div>
   <nav>
     <button class:on={page === "keymap"} onclick={() => onNavigate("keymap")}><Icon name="keyboard" /> {t("Keymap")}<i class="dot" class:show={dirty} title={dirty ? t("Unsaved") : ""}></i></button>

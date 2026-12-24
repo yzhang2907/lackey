@@ -21,9 +21,9 @@ use core_graphics::event::{
 };
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
 use core_graphics::geometry::CGPoint;
-use halokey_host::KeyEntry;
-use halokey_i18n::tr;
-use halokey_proto::MouseCode;
+use lackey_host::KeyEntry;
+use lackey_i18n::tr;
+use lackey_proto::MouseCode;
 
 use crate::hid_usage::macos_keycode;
 use crate::{press_order, Error, Injector, MouseButton};
@@ -81,9 +81,9 @@ impl CgEventInjector {
         let prompt = !PROMPTED.swap(true, Ordering::Relaxed);
         if !accessibility_trusted(prompt) {
             return Err(io_err(&tr!(
-                "没有辅助功能权限：请在「系统设置 → 隐私与安全性 → 辅助功能」里允许 HaloKey（如果列表里的 HaloKey 已经是打开的，例如刚更新过，请先用「−」删掉再重新添加），授权后等两三秒再按一下键即可生效",
-                "No Accessibility permission: allow HaloKey under System Settings → Privacy & Security → Accessibility (if HaloKey is already listed and on, for example right after an update, remove it with \"−\" and add it again). After granting, wait a couple of seconds and press a key; it takes effect without a restart",
-                "アクセシビリティの権限がありません：「システム設定 → プライバシーとセキュリティ → アクセシビリティ」で HaloKey を許可してください（一覧の HaloKey がすでにオンの場合、たとえばアップデート直後は「−」で削除してから追加し直してください）。許可したら数秒待ってからキーを押すと有効になります"
+                "没有辅助功能权限：请在「系统设置 → 隐私与安全性 → 辅助功能」里允许 Lackey（如果列表里的 Lackey 已经是打开的，例如刚更新过，请先用「−」删掉再重新添加），授权后等两三秒再按一下键即可生效",
+                "No Accessibility permission: allow Lackey under System Settings → Privacy & Security → Accessibility (if Lackey is already listed and on, for example right after an update, remove it with \"−\" and add it again). After granting, wait a couple of seconds and press a key; it takes effect without a restart",
+                "アクセシビリティの権限がありません：「システム設定 → プライバシーとセキュリティ → アクセシビリティ」で Lackey を許可してください（一覧の Lackey がすでにオンの場合、たとえばアップデート直後は「−」で削除してから追加し直してください）。許可したら数秒待ってからキーを押すと有効になります"
             )));
         }
         let source = CGEventSource::new(CGEventSourceStateID::HIDSystemState).map_err(|()| {

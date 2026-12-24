@@ -3,7 +3,7 @@
 
 > 📚 Docs set: [README](../README.md) · **01 Architecture** · [02 Protocol Notes](02-protocol-notes.md) · [03 Configuration Format](03-config-format.md) · [04 Releasing](04-releasing.md)
 
-Design notes for HaloKey. Everything here is a plan unless marked **[CONFIRMED]**, which means it was measured on hardware.
+Design notes for Lackey. Everything here is a plan unless marked **[CONFIRMED]**, which means it was measured on hardware.
 
 ---
 
@@ -11,8 +11,8 @@ Design notes for HaloKey. Everything here is a plan unless marked **[CONFIRMED]*
 
 1. One codebase for Linux, macOS and Windows; platform-specific code lives only in adapter crates.
 2. No vendor binaries: the TEA protocol is implemented from the public reverse-engineering record.
-3. Host-side execution: while HaloKey runs, the device sends raw control events and the host decides what happens, which is what makes layers, gestures, the halo menu and pointer movement possible.
-4. The device keeps working as a plain keyboard when HaloKey is not running, using whatever six-slot table was last written to it.
+3. Host-side execution: while Lackey runs, the device sends raw control events and the host decides what happens, which is what makes layers, gestures, the halo menu and pointer movement possible.
+4. The device keeps working as a plain keyboard when Lackey is not running, using whatever six-slot table was last written to it.
 
 ## 2. Crates
 
@@ -32,7 +32,7 @@ crates/wm        trait Launcher { launch(app) -> Activation, is_frontmost(app), 
                  Linux: X11 EWMH now, Wayland per compositor later · macOS: NSWorkspace · Windows: Win32
 crates/runtime   the device service: one thread owning transport, heartbeat, router, injector,
                  runner; commands in, snapshots and events out. Shared by the CLI and the app.
-apps/halokey     Tauri 2: tray, settings window (webview), halo overlay window, CLI subcommands
+apps/lackey     Tauri 2: tray, settings window (webview), halo overlay window, CLI subcommands
 ui/              Svelte 5 + Vite front end for both windows (`index.html`, `halo.html` → `ui/dist`)
 ```
 
@@ -48,7 +48,7 @@ device ──vendor event──▶ hid ──▶ host (gesture router, layers) �
                                                                    └─▶ shell command
 ```
 
-The heartbeat keeps the device in vendor-event mode. When HaloKey stops, suspends, or the machine sleeps, it hands control back so the firmware types its stored table again. If the key unit drops off while the receiver stays plugged in, HaloKey releases every key it is holding; it asks the receiver whether the unit is online every 10 s, or every 2 s while a key is held.
+The heartbeat keeps the device in vendor-event mode. When Lackey stops, suspends, or the machine sleeps, it hands control back so the firmware types its stored table again. If the key unit drops off while the receiver stays plugged in, Lackey releases every key it is holding; it asks the receiver whether the unit is online every 10 s, or every 2 s while a key is held.
 
 ## 4. The halo overlay
 
@@ -81,7 +81,7 @@ The heartbeat keeps the device in vendor-event mode. When HaloKey stops, suspend
 ## 7. Milestones
 
 1. `proto` with unit tests from the evidence logs; `hid` reads the six-slot table on all three platforms. **Linux done 2026-10-16**; macOS and Windows still to be run on hardware.
-2. Headless daemon: heartbeat, vendor events, keyboard and mouse injection, olanzi keymap import. **Linux: `halokey run` verified on hardware 2026-10-16** (key 1 typed `f`, key 2 sent Enter, knob scrolled a page, and with `docs/examples/knob-moves-pointer.json` the knob moved the pointer)). App switching and macros verified on GNOME/X11 2026-10-16 with `docs/examples/switch-apps-and-macro.json`: keys raised Text Editor and Chrome, knob press switched to the editor and typed `hi`. **Milestone 2 complete on Linux.**
-3. Tray and settings window. **Done on Linux 2026-10-16** (`apps/halokey`, Tauri 2.12, vanilla HTML/JS, JSON editor plus a form-based action and halo editor, device panel, autostart toggle, write-to-device backup). **Front end rebuilt 2026-10-17** (phase 1 of the redesign): Svelte 5 + Vite + TypeScript in `ui/`, olanzi-style keymap page (layer bar, product render, gesture cards, categorised palette, save/undo with Rust-side validation) and a read-only settings page; per-layer backlight, halo editor and the remaining settings writes follow in later phases.
+2. Headless daemon: heartbeat, vendor events, keyboard and mouse injection, olanzi keymap import. **Linux: `lackey run` verified on hardware 2026-10-16** (key 1 typed `f`, key 2 sent Enter, knob scrolled a page, and with `docs/examples/knob-moves-pointer.json` the knob moved the pointer)). App switching and macros verified on GNOME/X11 2026-10-16 with `docs/examples/switch-apps-and-macro.json`: keys raised Text Editor and Chrome, knob press switched to the editor and typed `hi`. **Milestone 2 complete on Linux.**
+3. Tray and settings window. **Done on Linux 2026-10-16** (`apps/lackey`, Tauri 2.12, vanilla HTML/JS, JSON editor plus a form-based action and halo editor, device panel, autostart toggle, write-to-device backup). **Front end rebuilt 2026-10-17** (phase 1 of the redesign): Svelte 5 + Vite + TypeScript in `ui/`, olanzi-style keymap page (layer bar, product render, gesture cards, categorised palette, save/undo with Rust-side validation) and a read-only settings page; per-layer backlight, halo editor and the remaining settings writes follow in later phases.
 4. Halo overlay. **Done on Linux 2026-10-16**: non-focusable transparent window driven by runtime events; rotation selects, press confirms, keys cancel, 4 s idle closes; nested halos verified. **Wheel redesign + halo editor 2026-10-18** (phase 3): Surface-Dial style wedge wheel with size / position / timeout settings; full-page halo editor. **Combo recording, APP and macro editors 2026-10-18** (phase 4). **Japanese UI, English by default 2026-10-18** (phase 5).
 5. Lighting, microphone, power settings; packaging, signing, auto-update. **Lighting read/write and device info done 2026-10-16**; `cargo tauri build` produces a `.deb` with the udev rule. Microphone and standby writes done. **Auto-update done 2026-10-24**: deb, macOS .app and Windows NSIS/MSI installs check, notify, and install after confirmation (builds run from source never update); CI signs the update artifacts and creates a draft release, which the maintainer publishes after checking it. **macOS self-signed signing done 2026-10-25**: release builds are signed with a fixed self-signed certificate, so the Accessibility grant survives updates. Developer ID notarization and Windows code signing remain.

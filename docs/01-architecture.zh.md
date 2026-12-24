@@ -3,7 +3,7 @@
 
 > 📚 文档集：[README](../README.zh.md) · **01 架构** · [02 协议笔记](02-protocol-notes.zh.md) · [03 配置格式](03-config-format.zh.md) · [04 发版](04-releasing.zh.md)
 
-HaloKey 的设计笔记。除非标注 **[CONFIRMED]**（表示在真机上实测过），这里的一切都是计划。
+Lackey 的设计笔记。除非标注 **[CONFIRMED]**（表示在真机上实测过），这里的一切都是计划。
 
 ---
 
@@ -11,8 +11,8 @@ HaloKey 的设计笔记。除非标注 **[CONFIRMED]**（表示在真机上实�
 
 1. 一套代码覆盖 Linux、macOS 和 Windows；平台相关代码只存在于适配 crate 里。
 2. 不含厂商二进制：TEA 协议按公开的逆向记录自行实现。
-3. 主机侧执行：HaloKey 运行时设备只上报原始控件事件，由主机决定发生什么，分层、手势、光环菜单和指针移动都靠这一点。
-4. HaloKey 不运行时设备照样是一个普通键盘，使用最后一次写入的六格表。
+3. 主机侧执行：Lackey 运行时设备只上报原始控件事件，由主机决定发生什么，分层、手势、光环菜单和指针移动都靠这一点。
+4. Lackey 不运行时设备照样是一个普通键盘，使用最后一次写入的六格表。
 
 ## 2. Crate 划分
 
@@ -32,7 +32,7 @@ crates/wm        trait Launcher { launch(app) -> Activation, is_frontmost(app), 
                  Linux：先做 X11 EWMH，Wayland 之后按合成器适配 · macOS：NSWorkspace · Windows：Win32
 crates/runtime   设备服务：一个线程拥有传输、心跳、路由、注入器、执行器；
                  命令进、快照与事件出。命令行与桌面应用共用。
-apps/halokey     Tauri 2：托盘、设置窗（webview）、光环悬浮窗、CLI 子命令
+apps/lackey     Tauri 2：托盘、设置窗（webview）、光环悬浮窗、CLI 子命令
 ui/              两个窗口共用的 Svelte 5 + Vite 前端（`index.html`、`halo.html` → `ui/dist`）
 ```
 
@@ -48,7 +48,7 @@ device ──vendor event──▶ hid ──▶ host (gesture router, layers) �
                                                                    └─▶ shell command
 ```
 
-心跳让设备保持在厂商事件模式。HaloKey 停止、挂起或机器睡眠时交还控制权，固件重新按存储的表直出。本体掉线而接收器还插着时，HaloKey 松开所有按住的键；它每 10 秒向接收器查一次本体是否在线，有键按住时每 2 秒查一次。
+心跳让设备保持在厂商事件模式。Lackey 停止、挂起或机器睡眠时交还控制权，固件重新按存储的表直出。本体掉线而接收器还插着时，Lackey 松开所有按住的键；它每 10 秒向接收器查一次本体是否在线，有键按住时每 2 秒查一次。
 
 ## 4. 光环悬浮层
 
@@ -81,7 +81,7 @@ device ──vendor event──▶ hid ──▶ host (gesture router, layers) �
 ## 7. 里程碑
 
 1. `proto` 带基于证据日志的单元测试；`hid` 在三个平台上读出六格表。**Linux 已于 2026-10-16 完成**；macOS 与 Windows 仍待真机运行。
-2. 无界面守护进程：心跳、厂商事件、键盘和鼠标注入、导入 olanzi 键位。**Linux 的 `halokey run` 已于 2026-10-16 真机验证**（键 1 打出 `f`，键 2 发出 Enter，旋钮滚动页面，换上 `docs/examples/knob-moves-pointer.json` 后旋钮移动了指针））。切换应用与宏已于 2026-10-16 在 GNOME/X11 上用 `docs/examples/switch-apps-and-macro.json` 验证：按键拉起 Text Editor 与 Chrome，旋钮按下切回编辑器并打出 `hi`。**里程碑 2 在 Linux 上完成。**
-3. 托盘和设置窗。**Linux 已于 2026-10-16 完成**（`apps/halokey`，Tauri 2.12，原生 HTML/JS，JSON 编辑器加表单式动作与光环编辑器、设备面板、登录启动开关、写入设备备用）。**前端已于 2026-10-17 重做**（重设计第 1 期）：`ui/` 改为 Svelte 5 + Vite + TypeScript，olanzi 风格的键位页（Layer 条、实物渲染图、手势卡片、分类键码面板、带 Rust 校验的保存 / 撤销）和只读的设置页；分层背光、光环编辑器和其余设置写入在后续各期。
+2. 无界面守护进程：心跳、厂商事件、键盘和鼠标注入、导入 olanzi 键位。**Linux 的 `lackey run` 已于 2026-10-16 真机验证**（键 1 打出 `f`，键 2 发出 Enter，旋钮滚动页面，换上 `docs/examples/knob-moves-pointer.json` 后旋钮移动了指针））。切换应用与宏已于 2026-10-16 在 GNOME/X11 上用 `docs/examples/switch-apps-and-macro.json` 验证：按键拉起 Text Editor 与 Chrome，旋钮按下切回编辑器并打出 `hi`。**里程碑 2 在 Linux 上完成。**
+3. 托盘和设置窗。**Linux 已于 2026-10-16 完成**（`apps/lackey`，Tauri 2.12，原生 HTML/JS，JSON 编辑器加表单式动作与光环编辑器、设备面板、登录启动开关、写入设备备用）。**前端已于 2026-10-17 重做**（重设计第 1 期）：`ui/` 改为 Svelte 5 + Vite + TypeScript，olanzi 风格的键位页（Layer 条、实物渲染图、手势卡片、分类键码面板、带 Rust 校验的保存 / 撤销）和只读的设置页；分层背光、光环编辑器和其余设置写入在后续各期。
 4. 光环悬浮层。**Linux 已于 2026-10-16 完成**：不可聚焦的透明窗口由运行时事件驱动；旋转选择、按下确认、按键取消、空闲 4 秒关闭；多级光环已验证。**转盘重做 + 光环编辑器 2026-10-18**（第 3 期）：Surface Dial 式扇形转盘，可设大小 / 位置 / 超时；整页光环编辑器。**组合键录制、APP 与宏编辑器 2026-10-18**（第 4 期）。**日文界面、默认英文 2026-10-18**（第 5 期）。
 5. 灯光、麦克风、电源设置；打包、签名、自动更新。**灯光读写与设备信息已于 2026-10-16 完成**；`cargo tauri build` 可产出带 udev 规则的 `.deb`。麦克风与待机写入已完成。**自动更新已于 2026-10-24 完成**：deb、macOS .app、Windows NSIS / MSI 安装版会检查、提醒并在确认后安装（源码运行不更新）；CI 为更新包签名并创建草稿 release，维护者检查后再发布。**macOS 自签名签名已于 2026-10-25 完成**：发布版用一张固定的自签名证书签名，更新后辅助功能授权仍然有效。Developer ID 公证与 Windows 代码签名待做。

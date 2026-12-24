@@ -1,9 +1,9 @@
 //! Per-layer backlight: field round trips, version, validation, effective backlight resolution,
 //! mapping to the device record.
-use halokey_host::{
+use lackey_host::{
     Error, HostAction, HostKeymap, HostLayer, LayerLighting, LightEffect, LightMode,
 };
-use halokey_proto::{IndicatorLight, Lighting};
+use lackey_proto::{IndicatorLight, Lighting};
 
 fn effects(mode: LightMode, brightness: u8) -> LayerLighting {
     LayerLighting {

@@ -1,5 +1,5 @@
-//! HaloKey desktop app: tray, settings window, halo overlay. All device logic runs in the
-//! `halokey-runtime` thread.
+//! Lackey desktop app: tray, settings window, halo overlay. All device logic runs in the
+//! `lackey-runtime` thread.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
@@ -10,10 +10,10 @@ mod update;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use halokey_host::{HostAction, HostKeymap, HostProfile};
-use halokey_i18n::tr;
-use halokey_proto::{IndicatorLight, Lighting};
-use halokey_runtime::{Backends, Command, Config, DeviceInfo, Event, PowerInfo, Service, Snapshot};
+use lackey_host::{HostAction, HostKeymap, HostProfile};
+use lackey_i18n::tr;
+use lackey_proto::{IndicatorLight, Lighting};
+use lackey_runtime::{Backends, Command, Config, DeviceInfo, Event, PowerInfo, Service, Snapshot};
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
@@ -52,7 +52,7 @@ enum UiEvent {
         charging: Option<bool>,
     },
     HaloShow {
-        halo: halokey_host::Halo,
+        halo: lackey_host::Halo,
         selected: usize,
         /// Outer diameter of the wheel in pixels.
         size: u32,
@@ -94,7 +94,7 @@ struct UiSnapshot {
     idle_minutes: u64,
     /// MO layers currently held, bottom to top.
     active_layers: Vec<u8>,
-    effective_lighting: Option<halokey_host::LayerLighting>,
+    effective_lighting: Option<lackey_host::LayerLighting>,
     /// App version (Cargo.toml), shown in the "About" row of the settings page.
     version: String,
 }
@@ -126,7 +126,7 @@ fn config_path() -> PathBuf {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .unwrap_or_else(|| PathBuf::from("."));
-    base.join("halokey").join("keymap.json")
+    base.join("lackey").join("keymap.json")
 }
 
 fn load_keymap(path: &std::path::Path) -> Result<Option<HostKeymap>, String> {
@@ -143,10 +143,10 @@ fn load_keymap(path: &std::path::Path) -> Result<Option<HostKeymap>, String> {
     }
 }
 
-/// With `HALOKEY_DEBUG=1`, print every key event and gesture transition to stderr (for
+/// With `LACKEY_DEBUG=1`, print every key event and gesture transition to stderr (for
 /// troubleshooting).
 fn debug_log() -> bool {
-    std::env::var_os("HALOKEY_DEBUG").is_some()
+    std::env::var_os("LACKEY_DEBUG").is_some()
 }
 
 fn forward(app: &AppHandle, event: Event) {
@@ -156,7 +156,7 @@ fn forward(app: &AppHandle, event: Event) {
         Event::Key(e, at) => {
             if debug_log() {
                 eprintln!(
-                    "[halokey] key event: {} pressed={} at={at:.3}",
+                    "[lackey] key event: {} pressed={} at={at:.3}",
                     e.control.name(),
                     e.pressed
                 );
@@ -170,7 +170,7 @@ fn forward(app: &AppHandle, event: Event) {
         }
         Event::Transitions(ts) => {
             if debug_log() {
-                eprintln!("[halokey] gesture transitions: {ts:?}");
+                eprintln!("[lackey] gesture transitions: {ts:?}");
             }
             return;
         }
@@ -219,27 +219,27 @@ fn forward(app: &AppHandle, event: Event) {
             UiEvent::HaloHide
         }
         Event::Error(text) => {
-            eprintln!("[halokey] runtime error: {text}");
+            eprintln!("[lackey] runtime error: {text}");
             UiEvent::Error { text }
         }
         Event::Paused => {
-            eprintln!("[halokey] idle, control handed back");
+            eprintln!("[lackey] idle, control handed back");
             UiEvent::Paused
         }
         Event::Resumed => {
-            eprintln!("[halokey] device activity, taking control again");
+            eprintln!("[lackey] device activity, taking control again");
             UiEvent::Resumed
         }
         Event::Stopped => UiEvent::Stopped,
         Event::Layers(active) => {
             if debug_log() {
-                eprintln!("[halokey] active layers: {active:?}");
+                eprintln!("[lackey] active layers: {active:?}");
             }
             UiEvent::Layers { active }
         }
         Event::KeymapChanged => UiEvent::KeymapChanged,
     };
-    let _ = app.emit("halokey", ui);
+    let _ = app.emit("lackey", ui);
 }
 
 #[tauri::command]
@@ -268,10 +268,10 @@ fn get_keymap(state: State<'_, App>) -> Result<serde_json::Value, String> {
 /// incomplete, `error` gives the reason instead of failing. The X11 round trips are synchronous, so
 /// they run on the blocking thread pool rather than tying up an async runtime worker.
 #[tauri::command]
-async fn list_windows() -> halokey_wm::WindowList {
-    tauri::async_runtime::spawn_blocking(halokey_wm::list_windows)
+async fn list_windows() -> lackey_wm::WindowList {
+    tauri::async_runtime::spawn_blocking(lackey_wm::list_windows)
         .await
-        .unwrap_or_else(|e| halokey_wm::WindowList {
+        .unwrap_or_else(|e| lackey_wm::WindowList {
             windows: Vec::new(),
             error: Some(e.to_string()),
         })
@@ -292,7 +292,7 @@ fn save_keymap(state: State<'_, App>, keymap: serde_json::Value) -> Result<(), S
     let map = HostKeymap::from_json(&bytes).map_err(|e| e.to_string())?;
     for c in &map.controls {
         eprintln!(
-            "[halokey] saving keymap: control {} press = {:?}",
+            "[lackey] saving keymap: control {} press = {:?}",
             c.index,
             c.effective_press()
         );
@@ -334,7 +334,7 @@ fn startup_keymap(path: &Path) -> (Option<HostKeymap>, Option<String>) {
                 None,
                 Some(tr!(
                     "启动时读不了键位文件 {path}：{e}。现在用的是设备里的键位；原文件没动，在键位页保存时会先把它备份。",
-                    "Could not read the keymap file {path} at startup: {e}. HaloKey is using the keys stored on the device; the file is untouched and will be backed up before you save on the Keymap page.",
+                    "Could not read the keymap file {path} at startup: {e}. Lackey is using the keys stored on the device; the file is untouched and will be backed up before you save on the Keymap page.",
                     "起動時にキーマップファイル {path} を読み込めませんでした：{e}。いまはデバイスに保存されたキーを使っています。元のファイルはそのままで、キーマップ画面で保存するときに先にバックアップします。"
                 )),
             )
@@ -379,7 +379,7 @@ fn install_keymap(state: &App, map: HostKeymap) -> Result<serde_json::Value, Str
     })?;
     let normalized = write_keymap_file(&state.config_path, &map)?;
     if !service.send(Command::SetKeymap(map)) {
-        return Err(tr!("文件已替换，但设备线程已退出；重启 HaloKey 后生效", "The file was replaced, but the device thread has stopped; restart HaloKey to apply it", "ファイルは置き換えましたが、デバイスのスレッドが停止しています。HaloKey を再起動すると反映されます"));
+        return Err(tr!("文件已替换，但设备线程已退出；重启 Lackey 后生效", "The file was replaced, but the device thread has stopped; restart Lackey to apply it", "ファイルは置き換えましたが、デバイスのスレッドが停止しています。Lackey を再起動すると反映されます"));
     }
     Ok(normalized)
 }
@@ -446,7 +446,7 @@ fn backup_unreadable_keymap(path: &Path) -> Result<PathBuf, String> {
                 use std::io::Write;
                 file.write_all(&bytes).map_err(fail)?;
                 eprintln!(
-                    "[halokey] unreadable keymap file backed up to {}",
+                    "[lackey] unreadable keymap file backed up to {}",
                     backup.display()
                 );
                 return Ok(backup);
@@ -546,14 +546,14 @@ fn load_default_keymap(state: State<'_, App>) -> Result<serde_json::Value, Strin
 #[tauri::command]
 async fn keymap_from_device(state: State<'_, App>) -> Result<serde_json::Value, String> {
     let replies = ask(&state, Command::ReadKeys, 12)??;
-    let bindings: Vec<(u8, Vec<halokey_host::KeyEntry>)> = replies
+    let bindings: Vec<(u8, Vec<lackey_host::KeyEntry>)> = replies
         .into_iter()
         .map(|r| {
             (
                 r.index,
                 r.entries
                     .iter()
-                    .map(|e| halokey_host::KeyEntry {
+                    .map(|e| lackey_host::KeyEntry {
                         kind: e.kind.byte(),
                         code: e.code,
                     })
@@ -1013,7 +1013,7 @@ fn set_settings(
     // The language changed: switch the backend messages at once and rebuild the tray menu, keeping
     // the "Install update" item when an update can be installed.
     if patch.get("lang").is_some() {
-        halokey_i18n::set(text::resolve_lang(&settings.lang));
+        lackey_i18n::set(text::resolve_lang(&settings.lang));
         let available = app.state::<update::Updates>().available_version();
         refresh_tray_menu(&app, available.as_deref());
     }
@@ -1128,16 +1128,16 @@ fn autostart_path() -> Result<PathBuf, String> {
         .map(PathBuf::from)
         .or_else(|| home.map(|h| h.join(".config")))
         .unwrap_or_else(|| PathBuf::from("."));
-    Ok(base.join("autostart").join("halokey.desktop"))
+    Ok(base.join("autostart").join("lackey.desktop"))
 }
 
 /// Label of the LaunchAgent, identical to the bundle identifier.
-const LAUNCH_AGENT_LABEL: &str = "dev.halokey.app";
+const LAUNCH_AGENT_LABEL: &str = "dev.lackey.app";
 
 /// XDG autostart entry with Exec pointing to `exe`.
 fn desktop_entry(exe: &Path) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName=halokey\nComment=Ulanzi Vibe Key control center\nExec={}\nIcon=halokey-app\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+        "[Desktop Entry]\nType=Application\nName=lackey\nComment=Ulanzi Vibe Key control center\nExec={}\nIcon=lackey-app\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
         exe.display()
     )
 }
@@ -1198,7 +1198,7 @@ fn set_autostart(enabled: bool) -> Result<bool, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let entry = if cfg!(target_os = "macos") {
         if is_translocated(&exe) {
-            return Err(tr!("HaloKey 正从临时位置运行（App Translocation），这个路径下次登录就失效了。请先把 HaloKey 拖进「应用程序」文件夹，再打开它开启登录启动", "HaloKey is running from a temporary location (App Translocation), which will not exist at next login. Drag HaloKey into the Applications folder, open it from there, then turn on Launch at login", "HaloKey が一時的な場所から実行されています（App Translocation）。この場所は次回ログイン時には使えません。HaloKey を「アプリケーション」フォルダにドラッグし、そこから開いてからログイン時の起動をオンにしてください"));
+            return Err(tr!("Lackey 正从临时位置运行（App Translocation），这个路径下次登录就失效了。请先把 Lackey 拖进「应用程序」文件夹，再打开它开启登录启动", "Lackey is running from a temporary location (App Translocation), which will not exist at next login. Drag Lackey into the Applications folder, open it from there, then turn on Launch at login", "Lackey が一時的な場所から実行されています（App Translocation）。この場所は次回ログイン時には使えません。Lackey を「アプリケーション」フォルダにドラッグし、そこから開いてからログイン時の起動をオンにしてください"));
         }
         launch_agent_plist(&exe)
     } else {
@@ -1236,19 +1236,19 @@ async fn write_device_keys(state: State<'_, App>) -> Result<Vec<String>, String>
             ));
             continue;
         };
-        let entries: Vec<halokey_proto::KeyEntry> = entries
+        let entries: Vec<lackey_proto::KeyEntry> = entries
             .iter()
             .filter(|e| e.code != 0 || e.kind != 2)
-            .map(|e| halokey_proto::KeyEntry::from_bytes(e.kind, e.code))
+            .map(|e| lackey_proto::KeyEntry::from_bytes(e.kind, e.code))
             .collect();
         let entries = if entries.is_empty() {
-            vec![halokey_proto::KeyEntry::keyboard(0x01)]
+            vec![lackey_proto::KeyEntry::keyboard(0x01)]
         } else {
             entries
         };
-        if entries.len() > halokey_proto::keyconfig::MAX_ENTRIES {
+        if entries.len() > lackey_proto::keyconfig::MAX_ENTRIES {
             let index = control.index;
-            let max = halokey_proto::keyconfig::MAX_ENTRIES;
+            let max = lackey_proto::keyconfig::MAX_ENTRIES;
             report.push(tr!(
                 "控件 {index}：条目超过 {max} 个，跳过",
                 "Control {index}: more than {max} entries, skipped",
@@ -1293,8 +1293,8 @@ fn show_main(app: &AppHandle) {
 /// the update notification go through here.
 fn show_updates(app: &AppHandle) {
     show_main(app);
-    if let Err(e) = app.emit("halokey", UiEvent::ShowUpdates) {
-        eprintln!("[halokey] could not send showUpdates: {e}");
+    if let Err(e) = app.emit("lackey", UiEvent::ShowUpdates) {
+        eprintln!("[lackey] could not send showUpdates: {e}");
     }
 }
 
@@ -1347,16 +1347,16 @@ fn main() {
             // macOS: show only the menu bar icon, without a Dock or Cmd-Tab entry.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            // For debugging: HALOKEY_SHOW_MAIN=1 shows the settings window at startup, saving a
+            // For debugging: LACKEY_SHOW_MAIN=1 shows the settings window at startup, saving a
             // click on the tray.
-            if std::env::var_os("HALOKEY_SHOW_MAIN").is_some() {
+            if std::env::var_os("LACKEY_SHOW_MAIN").is_some() {
                 show_main(app.handle());
             }
             // Backend messages (errors, status) follow the UI language; set it before starting the
             // device service, so that errors reported right at startup are in the right language
             // too
             let lang = text::resolve_lang(&load_settings(&app.state::<App>().config_path).lang);
-            halokey_i18n::set(lang);
+            lackey_i18n::set(lang);
             let service = spawn_service(app.handle());
             *app.state::<App>().service.lock().expect("state lock") = Some(service);
 
@@ -1364,7 +1364,7 @@ fn main() {
             TrayIconBuilder::with_id("tray")
                 .icon(TRAY_ICON)
                 .icon_as_template(cfg!(target_os = "macos"))
-                .tooltip("HaloKey")
+                .tooltip("Lackey")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
@@ -1393,7 +1393,7 @@ fn main() {
                     show_updates(&handle);
                 }
             }) {
-                eprintln!("[halokey] could not register the notification click callback: {e}");
+                eprintln!("[lackey] could not register the notification click callback: {e}");
             }
             // Start the background checks only after the tray is built, so there is a tray to
             // update when a new version is found.
@@ -1417,7 +1417,7 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("HaloKey failed to start");
+        .expect("Lackey failed to start");
 }
 
 /// Common error for commands when the device service is not up (or is restarting).
@@ -1443,11 +1443,11 @@ mod tests {
     #[test]
     fn launch_agent_runs_the_exe_once_at_login() {
         let plist = super::launch_agent_plist(std::path::Path::new(
-            "/Applications/halokey.app/Contents/MacOS/halokey-app",
+            "/Applications/lackey.app/Contents/MacOS/lackey-app",
         ));
-        assert!(plist.contains("<string>dev.halokey.app</string>"));
+        assert!(plist.contains("<string>dev.lackey.app</string>"));
         assert!(
-            plist.contains("<string>/Applications/halokey.app/Contents/MacOS/halokey-app</string>")
+            plist.contains("<string>/Applications/lackey.app/Contents/MacOS/lackey-app</string>")
         );
         assert!(plist.contains("<key>RunAtLoad</key>\n\t<true/>"));
         assert!(!plist.contains("KeepAlive"));
@@ -1456,25 +1456,25 @@ mod tests {
     #[test]
     fn launch_agent_escapes_xml_in_the_path() {
         let plist =
-            super::launch_agent_plist(std::path::Path::new("/Users/a&b/<x>.app/halokey-app"));
-        assert!(plist.contains("<string>/Users/a&amp;b/&lt;x&gt;.app/halokey-app</string>"));
+            super::launch_agent_plist(std::path::Path::new("/Users/a&b/<x>.app/lackey-app"));
+        assert!(plist.contains("<string>/Users/a&amp;b/&lt;x&gt;.app/lackey-app</string>"));
     }
 
     #[test]
     fn translocated_paths_are_detected() {
         assert!(super::is_translocated(std::path::Path::new(
-            "/private/var/folders/xy/abc/T/AppTranslocation/1234-ABCD/d/halokey.app/Contents/MacOS/halokey-app"
+            "/private/var/folders/xy/abc/T/AppTranslocation/1234-ABCD/d/lackey.app/Contents/MacOS/lackey-app"
         )));
         assert!(!super::is_translocated(std::path::Path::new(
-            "/Applications/halokey.app/Contents/MacOS/halokey-app"
+            "/Applications/lackey.app/Contents/MacOS/lackey-app"
         )));
     }
 
     #[test]
     fn desktop_entry_points_at_the_exe() {
-        let entry = super::desktop_entry(std::path::Path::new("/usr/bin/halokey-app"));
+        let entry = super::desktop_entry(std::path::Path::new("/usr/bin/lackey-app"));
         assert!(entry.starts_with("[Desktop Entry]\n"));
-        assert!(entry.contains("\nExec=/usr/bin/halokey-app\n"));
+        assert!(entry.contains("\nExec=/usr/bin/lackey-app\n"));
     }
 
     #[test]
@@ -1599,7 +1599,7 @@ mod tests {
         // take no lock: a write must replace the file as a whole, so a reader gets either the old
         // file or the new one, never an empty or half-written one.
         let dir = std::env::temp_dir().join(format!(
-            "halokey-settings-atomic-{}-{}",
+            "lackey-settings-atomic-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1651,7 +1651,7 @@ mod tests {
         // once: each must build on the latest file, so that both sides' last changes survive, and
         // so do unknown keys.
         let dir = std::env::temp_dir().join(format!(
-            "halokey-settings-{}-{}",
+            "lackey-settings-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1756,7 +1756,7 @@ mod tests {
         assert_eq!(
             up["endpoints"],
             serde_json::json!([
-                "https://github.com/jiangzhuo/halokey/releases/latest/download/latest.json"
+                "https://github.com/yzhang2907/lackey/releases/latest/download/latest.json"
             ])
         );
         assert_eq!(up["windows"]["installMode"], "passive");
@@ -1766,7 +1766,7 @@ mod tests {
     /// A fresh temporary directory for each test.
     fn scratch_dir(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "halokey-{tag}-{}-{}",
+            "lackey-{tag}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1824,7 +1824,7 @@ mod tests {
     /// Two macros of 32 steps with 24 keys each: they pass validation but exceed 32 KiB even when
     /// written compactly.
     fn oversized_keymap() -> super::HostKeymap {
-        use halokey_host::{KeyEntry, MacroStep, NamedHostAction};
+        use lackey_host::{KeyEntry, MacroStep, NamedHostAction};
         let step = MacroStep::Keyboard((4..28).map(KeyEntry::new).collect());
         let mut map = super::HostKeymap::default_keymap();
         for slot in 0..2u8 {

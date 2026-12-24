@@ -1,4 +1,4 @@
-//! `halokey` command line: enumerate receivers, query status, read and write the key table, monitor
+//! `lackey` command line: enumerate receivers, query status, read and write the key table, monitor
 //! the vendor channel.
 //!
 //! Read commands are always safe; `set-key` writes persistently to the device and automatically
@@ -10,9 +10,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand, ValueEnum};
-use halokey_hid::{enumerate, HidApi, Transport};
-use halokey_proto::frame::Plaintext;
-use halokey_proto::{
+use lackey_hid::{enumerate, HidApi, Transport};
+use lackey_proto::frame::Plaintext;
+use lackey_proto::{
     status, Control, EntryKind, KeyConfigReply, KeyEntry, MouseCode, VendorKeyEvent,
 };
 
@@ -20,7 +20,7 @@ const REPLY_TIMEOUT: Duration = Duration::from_millis(1500);
 
 #[derive(Parser)]
 #[command(
-    name = "halokey",
+    name = "lackey",
     version,
     about = "Command-line tool for the Ulanzi Vibe Key (AU05)"
 )]
@@ -143,7 +143,7 @@ enum OnOff {
 fn main() {
     // The command-line tool's own output is English only, so library messages (errors and so on)
     // use English too
-    halokey_i18n::set(halokey_i18n::Lang::Zh);
+    lackey_i18n::set(lackey_i18n::Lang::Zh);
     let cli = Cli::parse();
     if let Err(e) = run(cli) {
         eprintln!("✗ {e}");
@@ -159,7 +159,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             println!(
                 "No Vibe Key receiver vendor channel found (VID fff1 / PID 00dd, usage page fffc)."
             );
-            println!("On Linux, make sure /dev/hidraw* is readable and writable; see packaging/linux/70-halokey.rules.");
+            println!("On Linux, make sure /dev/hidraw* is readable and writable; see packaging/linux/70-lackey.rules.");
         }
         for d in devices {
             println!(
@@ -179,7 +179,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 .as_ref()
                 .is_none_or(|s| d.serial.as_deref() == Some(s))
         })
-        .ok_or(halokey_hid::Error::NoDevice)?;
+        .ok_or(lackey_hid::Error::NoDevice)?;
     let mut transport = Transport::open(&api, &id)?;
     transport.set_sink(Some(Box::new(|frame: &Plaintext| {
         println!("  (other frame) {}", describe(frame));
@@ -204,7 +204,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                     b.charging
                         .map_or("unknown", |c| if c { "yes" } else { "no" })
                 ),
-                Err(halokey_hid::Error::Timeout) => {
+                Err(lackey_hid::Error::Timeout) => {
                     println!("Battery: no reply (normal when the key unit is off)")
                 }
                 Err(e) => return Err(e.into()),
@@ -215,7 +215,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             for control in Control::ALL {
                 let line = match transport.read_key(control.index(), REPLY_TIMEOUT) {
                     Ok(reply) => entries_text(&reply),
-                    Err(halokey_hid::Error::Timeout) => "(no reply)".to_string(),
+                    Err(lackey_hid::Error::Timeout) => "(no reply)".to_string(),
                     Err(e) => return Err(e.into()),
                 };
                 println!("{:<6} {:<10} {}", control.index(), control.name(), line);
@@ -229,7 +229,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             light_brightness,
             work_time,
         } => {
-            use halokey_proto::settings;
+            use lackey_proto::settings;
             let read =
                 |t: &mut Transport| -> Result<settings::Lighting, Box<dyn std::error::Error>> {
                     let f = t.transact(&settings::LIGHTING_REQUEST, REPLY_TIMEOUT, |f| {
@@ -284,7 +284,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         Command::Mic { enable, access } => {
-            use halokey_proto::settings;
+            use lackey_proto::settings;
             let read = |t: &mut Transport| -> Result<bool, Box<dyn std::error::Error>> {
                 let f = t.transact(&settings::MIC_ENABLE_REQUEST, REPLY_TIMEOUT, |f| {
                     settings::is_mic_enable_reply(f)

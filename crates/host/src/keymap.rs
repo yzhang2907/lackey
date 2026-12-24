@@ -3,7 +3,7 @@
 //! Layer 0 is the complete base mapping of the six controls; Layers 1–3 are sparse overrides, where
 //! controls not recorded, or gestures marked as transparent, inherit from lower active layers. The
 //! version number is determined by the content: whichever features are used decide the version
-//! written. Version 6 is a halokey extension (pointer movement, mouse page entries, TG / TO / OSL
+//! written. Version 6 is a lackey extension (pointer movement, mouse page entries, TG / TO / OSL
 //! layer switches); olanzi rejects it, which is exactly what we want.
 
 use std::collections::{BTreeSet, HashSet};
@@ -144,12 +144,12 @@ pub struct HostLayer {
 /// Host keymap.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostKeymap {
-    /// Always [`HostKeymap::VERSION`]; halokey's own format, not interchangeable with olanzi.
+    /// Always [`HostKeymap::VERSION`]; lackey's own format, not interchangeable with olanzi.
     pub version: u32,
     pub controls: Vec<ControlActionMap>,
     pub action_library: Vec<NamedHostAction>,
     pub layers: Vec<HostLayer>,
-    /// Halo menus (a halokey extension).
+    /// Halo menus (a lackey extension).
     pub halos: Vec<Halo>,
     /// Layer 0 backlight; missing = leave the lights alone.
     pub lighting: Option<LayerLighting>,
@@ -187,7 +187,7 @@ impl HostKeymap {
     /// action" here; when written back to the device, an empty entry still maps to 0x01.
     pub fn default_keymap() -> HostKeymap {
         HostKeymap::new(
-            halokey_proto::Control::FACTORY_CODES
+            lackey_proto::Control::FACTORY_CODES
                 .iter()
                 .enumerate()
                 .map(|(i, code)| {

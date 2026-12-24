@@ -3,7 +3,7 @@
 use std::process::Command;
 use std::time::Instant;
 
-use halokey_host::{Activation, ApplicationTarget, Launcher};
+use lackey_host::{Activation, ApplicationTarget, Launcher};
 use x11rb::connection::Connection;
 use x11rb::properties::WmClass;
 use x11rb::protocol::xproto::{AtomEnum, ClientMessageEvent, ConnectionExt, EventMask, Window};
@@ -170,12 +170,12 @@ impl Launcher for X11Launcher {
     fn poll(&mut self) {
         let pending = std::mem::take(&mut self.pending);
         for (target, activation, started) in pending {
-            if activation.state() != halokey_host::ActivationState::Pending {
+            if activation.state() != lackey_host::ActivationState::Pending {
                 continue;
             }
             if let Some(window) = self.find_window(&target) {
                 activation.complete(self.activate(window));
-            } else if started.elapsed().as_secs_f64() > halokey_host::runner::ACTIVATION_TIMEOUT {
+            } else if started.elapsed().as_secs_f64() > lackey_host::runner::ACTIVATION_TIMEOUT {
                 activation.complete(false);
             } else {
                 self.pending.push((target, activation, started));
@@ -241,7 +241,7 @@ pub fn list_windows() -> Result<Vec<crate::WindowInfo>, Box<dyn std::error::Erro
 
 #[cfg(test)]
 mod tests {
-    /// Needs a real X connection; run it by hand with `cargo test -p halokey-wm -- --ignored
+    /// Needs a real X connection; run it by hand with `cargo test -p lackey-wm -- --ignored
     /// --nocapture`.
     #[test]
     #[ignore]

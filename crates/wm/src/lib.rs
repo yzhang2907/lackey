@@ -1,4 +1,4 @@
-//! Platform backends for switching to / launching apps, implementing `halokey-host`'s [`Launcher`].
+//! Platform backends for switching to / launching apps, implementing `lackey-host`'s [`Launcher`].
 //!
 //! Linux: X11 EWMH (`_NET_CLIENT_LIST` / `WM_CLASS` / `_NET_ACTIVE_WINDOW`); Wayland has no common
 //! protocol and will be adapted per compositor later. The macOS (NSWorkspace + `open`) and Windows
@@ -10,8 +10,8 @@
 
 #![deny(unsafe_code)]
 
-use halokey_host::{Activation, ApplicationTarget, Launcher};
-use halokey_i18n::tr;
+use lackey_host::{Activation, ApplicationTarget, Launcher};
+use lackey_i18n::tr;
 use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "macos")]

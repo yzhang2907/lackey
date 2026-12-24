@@ -4,7 +4,7 @@
 //! exist but are unused.
 
 use crate::Error;
-use halokey_i18n::tr;
+use lackey_i18n::tr;
 
 /// A physical control. `as u8` gives the key table index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

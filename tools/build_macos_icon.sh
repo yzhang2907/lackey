@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Compiles apps/halokey/icons/AppIcon.icon (Icon Composer format) into apps/halokey/icons/Assets.car.
+# Compiles apps/lackey/icons/AppIcon.icon (Icon Composer format) into apps/lackey/icons/Assets.car.
 # macOS 26 only recognises native icons inside Assets.car; with just an icns, the system shrinks the icon and shows it on a grey plate.
 # Needs actool from Xcode 26 or newer. The output is committed to the repository, so CI does not have to compile it.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-icons="$root/apps/halokey/icons"
+icons="$root/apps/lackey/icons"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 

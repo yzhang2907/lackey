@@ -2,13 +2,13 @@
 //!
 //! Scans the source of the app, the CLI and the library crates; anywhere else it is an offender,
 //! including comments, terminal logs (`eprintln!` / `println!`) and `expect` / `panic!` messages.
-//! Exceptions: test code marked `#[cfg(test)]`, and `apps/halokey/src/text.rs`, which writes out
+//! Exceptions: test code marked `#[cfg(test)]`, and `apps/lackey/src/text.rs`, which writes out
 //! all three languages for the language given by its caller.
 
 use std::path::{Path, PathBuf};
 
 const SCANNED: &[&str] = &[
-    "apps/halokey/src",
+    "apps/lackey/src",
     "crates/cli/src",
     "crates/hid/src",
     "crates/host/src",
@@ -19,7 +19,7 @@ const SCANNED: &[&str] = &[
     "crates/wm/src",
 ];
 
-const SKIPPED_FILES: &[&str] = &["apps/halokey/src/text.rs"];
+const SKIPPED_FILES: &[&str] = &["apps/lackey/src/text.rs"];
 
 /// Han characters, kana, and CJK or full-width punctuation.
 fn is_cjk(c: char) -> bool {

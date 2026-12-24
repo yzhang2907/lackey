@@ -76,7 +76,7 @@
     const syncLang = () => { api.setSettings({ lang: lang() }).catch((e) => console.error(e)); };
     const relang = () => { langTick++; syncLang(); };
     syncLang();
-    window.addEventListener("halokey-lang", relang);
+    window.addEventListener("lackey-lang", relang);
     let un: (() => void) | undefined;
     subscribe((e) => {
       // keymapChanged: device keys that could only be read once the key unit woke up, or a keymap that was just saved.
@@ -87,7 +87,7 @@
       // Don't wait for the next poll: show it right away, even if the same text was dismissed before.
       if (e.kind === "error") { errorSeq++; eventError = e.text; dismissedError = null; }
     }).then((u) => { un = u; });
-    return () => { clearInterval(timer); window.removeEventListener("halokey-lang", relang); un?.(); };
+    return () => { clearInterval(timer); window.removeEventListener("lackey-lang", relang); un?.(); };
   });
 </script>
 

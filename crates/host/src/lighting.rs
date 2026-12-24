@@ -1,7 +1,7 @@
 //! Per-layer backlight: the effects of the four lights on each layer, and the mapping to the
 //! device's light record.
 
-use halokey_proto::{IndicatorLight, Lighting};
+use lackey_proto::{IndicatorLight, Lighting};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;

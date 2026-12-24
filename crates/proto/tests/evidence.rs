@@ -1,8 +1,8 @@
 //! Regression tests from evidence logs captured on real hardware: olanzi
 //! `docs/evidence/2026-10-16-linux-hidraw-mouse-type.log`.
 
-use halokey_proto::keyconfig::{self, ACCESS_READ_REPLY};
-use halokey_proto::{frame, status, Control, EntryKind, KeyEntry, MouseCode, VendorKeyEvent};
+use lackey_proto::keyconfig::{self, ACCESS_READ_REPLY};
+use lackey_proto::{frame, status, Control, EntryKind, KeyEntry, MouseCode, VendorKeyEvent};
 
 fn hex(text: &str) -> Vec<u8> {
     text.split_whitespace()

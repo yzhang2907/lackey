@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { resolveTheme, applyTheme, setTheme, getTheme } from "../theme";
 
-afterEach(() => { document.documentElement.removeAttribute("data-theme"); document.documentElement.classList.remove("light-system"); try { localStorage.removeItem("halokey.theme"); } catch { /* */ } });
+afterEach(() => { document.documentElement.removeAttribute("data-theme"); document.documentElement.classList.remove("light-system"); try { localStorage.removeItem("lackey.theme"); } catch { /* */ } });
 
 describe("theme", () => {
   it("defaults to dark unless a valid preference was saved", () => {

@@ -6,6 +6,6 @@ Comment={{comment}}
 Exec={{exec}}
 StartupWMClass={{exec}}
 Icon={{icon}}
-Name=HaloKey
+Name=Lackey
 Terminal=false
 Type=Application

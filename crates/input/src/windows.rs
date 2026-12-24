@@ -3,8 +3,8 @@
 
 #![allow(unsafe_code)]
 
-use halokey_host::KeyEntry;
-use halokey_proto::MouseCode;
+use lackey_host::KeyEntry;
+use lackey_proto::MouseCode;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN,

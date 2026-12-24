@@ -50,12 +50,12 @@ PUBKEY = fake_pubkey()
 
 def package_names(version):
     return [
-        f"halokey_{version}_amd64.deb",
-        f"halokey_{version}_arm64.deb",
-        f"HaloKey_{version}_aarch64.app.tar.gz",
-        f"HaloKey_{version}_x64.app.tar.gz",
-        f"HaloKey_{version}_x64-setup.exe",
-        f"HaloKey_{version}_x64_en-US.msi",
+        f"lackey_{version}_amd64.deb",
+        f"lackey_{version}_arm64.deb",
+        f"Lackey_{version}_aarch64.app.tar.gz",
+        f"Lackey_{version}_x64.app.tar.gz",
+        f"Lackey_{version}_x64-setup.exe",
+        f"Lackey_{version}_x64_en-US.msi",
     ]
 
 
@@ -70,7 +70,7 @@ def fake_artifacts(test, version, skip=None, skip_sig=None):
         (d / name).write_bytes(b"binary")
         if name != skip_sig:
             (d / f"{name}.sig").write_text(fake_signature(name))
-    (d / f"HaloKey_{version}_aarch64.dmg").write_bytes(b"dmg")
+    (d / f"Lackey_{version}_aarch64.dmg").write_bytes(b"dmg")
     return d
 
 
@@ -84,34 +84,34 @@ class MakeLatestJson(unittest.TestCase):
         deb = m["platforms"]["linux-aarch64-deb"]
         self.assertEqual(
             deb["url"],
-            "https://github.com/jiangzhuo/halokey/releases/download/v0.2.0/halokey_0.2.0_arm64.deb",
+            "https://github.com/yzhang2907/lackey/releases/download/v0.2.0/lackey_0.2.0_arm64.deb",
         )
-        self.assertEqual(deb["signature"], fake_signature("halokey_0.2.0_arm64.deb"))
-        # The file name prefix is HaloKey on macOS / Windows and lowercase halokey for Linux debs; both must be accepted
-        self.assertTrue(m["platforms"]["darwin-aarch64-app"]["url"].endswith("/HaloKey_0.2.0_aarch64.app.tar.gz"))
+        self.assertEqual(deb["signature"], fake_signature("lackey_0.2.0_arm64.deb"))
+        # The file name prefix is Lackey on macOS / Windows and lowercase lackey for Linux debs; both must be accepted
+        self.assertTrue(m["platforms"]["darwin-aarch64-app"]["url"].endswith("/Lackey_0.2.0_aarch64.app.tar.gz"))
 
     def test_unknown_prefix_ignored(self):
-        d = fake_artifacts(self, "0.2.0", skip="HaloKey_0.2.0_x64-setup.exe")
+        d = fake_artifacts(self, "0.2.0", skip="Lackey_0.2.0_x64-setup.exe")
         (d / "Other_0.2.0_x64-setup.exe").write_bytes(b"x")
         (d / "Other_0.2.0_x64-setup.exe.sig").write_text(fake_signature("Other_0.2.0_x64-setup.exe"))
         with self.assertRaisesRegex(ValueError, "windows-x86_64-nsis"):
             build_manifest("0.2.0", d, PUBKEY)
 
     def test_missing_platform_fails(self):
-        d = fake_artifacts(self, "0.2.0", skip="halokey_0.2.0_arm64.deb")
+        d = fake_artifacts(self, "0.2.0", skip="lackey_0.2.0_arm64.deb")
         with self.assertRaisesRegex(ValueError, "linux-aarch64-deb"):
             build_manifest("0.2.0", d, PUBKEY)
 
     def test_missing_signature_fails(self):
-        d = fake_artifacts(self, "0.2.0", skip_sig="HaloKey_0.2.0_x64-setup.exe")
+        d = fake_artifacts(self, "0.2.0", skip_sig="Lackey_0.2.0_x64-setup.exe")
         with self.assertRaisesRegex(ValueError, "windows-x86_64-nsis"):
             build_manifest("0.2.0", d, PUBKEY)
 
     def test_ambiguous_platform_fails(self):
         d = fake_artifacts(self, "0.2.0")
         # A second file of the same version also matches the amd64.deb regex
-        (d / "halokey_0.2.0_extra_amd64.deb").write_bytes(b"x")
-        (d / "halokey_0.2.0_extra_amd64.deb.sig").write_text("s")
+        (d / "lackey_0.2.0_extra_amd64.deb").write_bytes(b"x")
+        (d / "lackey_0.2.0_extra_amd64.deb.sig").write_text("s")
         with self.assertRaisesRegex(ValueError, "linux-x86_64-deb"):
             build_manifest("0.2.0", d, PUBKEY)
 
@@ -125,14 +125,14 @@ class MakeLatestJson(unittest.TestCase):
 
     def test_stale_files_do_not_shadow_current(self):
         d = fake_artifacts(self, "0.2.0")
-        (d / "halokey_0.1.9_amd64.deb").write_bytes(b"x")
-        (d / "halokey_0.1.9_amd64.deb.sig").write_text("s")
+        (d / "lackey_0.1.9_amd64.deb").write_bytes(b"x")
+        (d / "lackey_0.1.9_amd64.deb.sig").write_text("s")
         m = build_manifest("0.2.0", d, PUBKEY)
         self.assertIn("0.2.0", m["platforms"]["linux-x86_64-deb"]["url"])
 
     def test_signature_from_another_key_fails_naming_the_file(self):
         d = fake_artifacts(self, "0.2.0")
-        name = "HaloKey_0.2.0_x64-setup.exe"
+        name = "Lackey_0.2.0_x64-setup.exe"
         (d / f"{name}.sig").write_text(fake_signature(name, OTHER_KEY_ID))
         with self.assertRaises(ValueError) as cm:
             build_manifest("0.2.0", d, PUBKEY)
@@ -153,8 +153,8 @@ class MakeLatestJson(unittest.TestCase):
 
     def test_unparsable_signature_fails_naming_the_file(self):
         d = fake_artifacts(self, "0.2.0")
-        (d / "halokey_0.2.0_amd64.deb.sig").write_text("SIG-not-minisign")
-        with self.assertRaisesRegex(ValueError, r"halokey_0\.2\.0_amd64\.deb\.sig"):
+        (d / "lackey_0.2.0_amd64.deb.sig").write_text("SIG-not-minisign")
+        with self.assertRaisesRegex(ValueError, r"lackey_0\.2\.0_amd64\.deb\.sig"):
             build_manifest("0.2.0", d, PUBKEY)
 
     def test_unparsable_pubkey_fails(self):

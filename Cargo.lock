@@ -1606,109 +1606,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "halokey-app"
-version = "0.1.6"
-dependencies = [
- "halokey-host",
- "halokey-i18n",
- "halokey-proto",
- "halokey-runtime",
- "halokey-wm",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-notification",
- "tauri-plugin-opener",
- "tauri-plugin-updater",
-]
-
-[[package]]
-name = "halokey-cli"
-version = "0.1.6"
-dependencies = [
- "clap",
- "ctrlc",
- "halokey-hid",
- "halokey-host",
- "halokey-i18n",
- "halokey-input",
- "halokey-proto",
- "halokey-runtime",
- "halokey-wm",
- "serde_json",
-]
-
-[[package]]
-name = "halokey-hid"
-version = "0.1.6"
-dependencies = [
- "halokey-i18n",
- "halokey-proto",
- "hidapi",
-]
-
-[[package]]
-name = "halokey-host"
-version = "0.1.6"
-dependencies = [
- "halokey-i18n",
- "halokey-proto",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "halokey-i18n"
-version = "0.1.6"
-
-[[package]]
-name = "halokey-input"
-version = "0.1.6"
-dependencies = [
- "core-foundation 0.10.1",
- "core-graphics",
- "evdev",
- "halokey-host",
- "halokey-i18n",
- "halokey-proto",
- "windows",
-]
-
-[[package]]
-name = "halokey-proto"
-version = "0.1.6"
-dependencies = [
- "halokey-i18n",
-]
-
-[[package]]
-name = "halokey-runtime"
-version = "0.1.6"
-dependencies = [
- "halokey-hid",
- "halokey-host",
- "halokey-i18n",
- "halokey-input",
- "halokey-proto",
- "halokey-wm",
-]
-
-[[package]]
-name = "halokey-wm"
-version = "0.1.6"
-dependencies = [
- "halokey-host",
- "halokey-i18n",
- "objc2-app-kit",
- "objc2-foundation",
- "serde",
- "windows",
- "x11rb",
-]
-
-[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2273,6 +2170,109 @@ checksum = "0fbe853b403ae61a04233030ae8a79d94975281ed9770a1f9e246732b534b28d"
 dependencies = [
  "bitflags 2.13.2",
  "serde",
+]
+
+[[package]]
+name = "lackey-app"
+version = "0.1.6"
+dependencies = [
+ "lackey-host",
+ "lackey-i18n",
+ "lackey-proto",
+ "lackey-runtime",
+ "lackey-wm",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-notification",
+ "tauri-plugin-opener",
+ "tauri-plugin-updater",
+]
+
+[[package]]
+name = "lackey-cli"
+version = "0.1.6"
+dependencies = [
+ "clap",
+ "ctrlc",
+ "lackey-hid",
+ "lackey-host",
+ "lackey-i18n",
+ "lackey-input",
+ "lackey-proto",
+ "lackey-runtime",
+ "lackey-wm",
+ "serde_json",
+]
+
+[[package]]
+name = "lackey-hid"
+version = "0.1.6"
+dependencies = [
+ "hidapi",
+ "lackey-i18n",
+ "lackey-proto",
+]
+
+[[package]]
+name = "lackey-host"
+version = "0.1.6"
+dependencies = [
+ "lackey-i18n",
+ "lackey-proto",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lackey-i18n"
+version = "0.1.6"
+
+[[package]]
+name = "lackey-input"
+version = "0.1.6"
+dependencies = [
+ "core-foundation 0.10.1",
+ "core-graphics",
+ "evdev",
+ "lackey-host",
+ "lackey-i18n",
+ "lackey-proto",
+ "windows",
+]
+
+[[package]]
+name = "lackey-proto"
+version = "0.1.6"
+dependencies = [
+ "lackey-i18n",
+]
+
+[[package]]
+name = "lackey-runtime"
+version = "0.1.6"
+dependencies = [
+ "lackey-hid",
+ "lackey-host",
+ "lackey-i18n",
+ "lackey-input",
+ "lackey-proto",
+ "lackey-wm",
+]
+
+[[package]]
+name = "lackey-wm"
+version = "0.1.6"
+dependencies = [
+ "lackey-host",
+ "lackey-i18n",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "serde",
+ "windows",
+ "x11rb",
 ]
 
 [[package]]

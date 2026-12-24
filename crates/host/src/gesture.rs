@@ -2,12 +2,12 @@
 //!
 //! Monotonic time is injected by the caller; this reads no system clock, touches no device and
 //! emits no events. It corresponds line by line to olanzi's `GestureRouter`, with the behavior
-//! guaranteed by the same test suite; locked layers (TG / TO) and one-shot layers (OSL) are halokey
+//! guaranteed by the same test suite; locked layers (TG / TO) and one-shot layers (OSL) are lackey
 //! extensions.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use halokey_proto::{Control, MouseCode, VendorKeyEvent};
+use lackey_proto::{Control, MouseCode, VendorKeyEvent};
 
 use crate::action::{HostAction, KeyEntry};
 use crate::keymap::{ControlActionMap, HostKeymap, LongPressBehavior};

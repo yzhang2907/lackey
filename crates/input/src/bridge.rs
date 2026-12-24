@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use halokey_host::{HostAction, KeyEntry, Transition};
+use lackey_host::{HostAction, KeyEntry, Transition};
 
 use crate::{Error, Injector};
 
@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn left_mouse_button_code_zero_is_pressed_and_released() {
-        let left = KeyEntry::mouse(halokey_proto::MouseCode::Button(1));
+        let left = KeyEntry::mouse(lackey_proto::MouseCode::Button(1));
         assert_eq!((left.kind, left.code), (0x07, 0));
         let mut rec = RecordingInjector::default();
         let mut bridge = KeyBridge::new();
@@ -242,20 +242,20 @@ mod tests {
     }
 
     /// A router where controls 0 and 1 both have their press set to toggle hold Space.
-    fn space_toggle_router() -> halokey_host::GestureRouter {
-        let mut map = halokey_host::HostKeymap::default_keymap();
+    fn space_toggle_router() -> lackey_host::GestureRouter {
+        let mut map = lackey_host::HostKeymap::default_keymap();
         for control in &mut map.controls[..2] {
             control.press = vec![k(0x2C)];
-            control.press_behavior = halokey_host::LongPressBehavior::Toggle;
+            control.press_behavior = lackey_host::LongPressBehavior::Toggle;
         }
-        let mut router = halokey_host::GestureRouter::new();
+        let mut router = lackey_host::GestureRouter::new();
         router.configure(Some(map));
         router
     }
 
     #[test]
     fn toggles_sharing_a_key_release_it_only_when_both_are_off() {
-        use halokey_host::gesture::event;
+        use lackey_host::gesture::event;
         let mut router = space_toggle_router();
         let mut rec = RecordingInjector::default();
         let mut bridge = KeyBridge::new();
@@ -304,7 +304,7 @@ mod tests {
 
     #[test]
     fn failed_toggle_press_is_released_and_leaves_no_latch() {
-        use halokey_host::gesture::event;
+        use lackey_host::gesture::event;
         let mut router = space_toggle_router();
         let mut bridge = KeyBridge::new();
         let mut failing = FailingPress::default();

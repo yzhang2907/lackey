@@ -1,5 +1,5 @@
 [package]
-name = "halokey-hid"
+name = "lackey-hid"
 description = "hidapi transport for the Ulanzi Vibe Key (AU05) vendor channel."
 version.workspace = true
 edition.workspace = true
@@ -8,8 +8,8 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-halokey-i18n = { path = "../i18n" }
-halokey-proto = { path = "../proto" }
+lackey-i18n = { path = "../i18n" }
+lackey-proto = { path = "../proto" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 hidapi = { version = "2.6.7", default-features = false, features = ["linux-native-basic-udev"] }

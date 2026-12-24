@@ -1,4 +1,4 @@
-use halokey_host::{Error, HostKeymap};
+use lackey_host::{Error, HostKeymap};
 
 #[test]
 fn only_version_6_is_accepted_and_written() {

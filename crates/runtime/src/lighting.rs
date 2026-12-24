@@ -2,7 +2,7 @@
 //! effective backlight changes.
 use std::time::{Duration, Instant};
 
-use halokey_host::LayerLighting;
+use lackey_host::LayerLighting;
 
 // Wired up in the runtime's main loop (see refresh_layers / the connection loop in lib.rs).
 pub(crate) const DEBOUNCE: Duration = Duration::from_millis(100);
@@ -92,7 +92,7 @@ impl LightingScheduler {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use halokey_host::{LightEffect, LightMode};
+    use lackey_host::{LightEffect, LightMode};
 
     fn l(b: u8) -> LayerLighting {
         LayerLighting {

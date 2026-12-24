@@ -1,7 +1,7 @@
 //! Device service: one dedicated thread owns the vendor channel, heartbeat, gesture state machine,
 //! injector and action runner.
 //!
-//! The command line's `halokey run` and the desktop app share this layer. The outside sends
+//! The command line's `lackey run` and the desktop app share this layer. The outside sends
 //! commands, reads snapshots and receives events through [`Service`]; the device thread never
 //! blocks on the UI, and the UI never touches the device directly.
 //!
@@ -17,17 +17,17 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use halokey_hid::{HidApi, InputWatch, Transport};
-use halokey_host::runner::KEYBOARD_OWNER;
-use halokey_host::{
+use lackey_hid::{HidApi, InputWatch, Transport};
+use lackey_host::runner::KEYBOARD_OWNER;
+use lackey_host::{
     ActionRunner, GestureRouter, Halo, HostAction, HostKeymap, KeyEntry, Launcher, LayerLighting,
     MacroKeys, Transition,
 };
-use halokey_i18n::tr;
-use halokey_input::{Injector, KeyBridge, RecordingInjector};
-use halokey_proto::frame::Plaintext;
-use halokey_proto::settings::NoiseReductionSetting;
-use halokey_proto::{settings, status, Battery, Control, KeyConfigReply, Lighting, VendorKeyEvent};
+use lackey_i18n::tr;
+use lackey_input::{Injector, KeyBridge, RecordingInjector};
+use lackey_proto::frame::Plaintext;
+use lackey_proto::settings::NoiseReductionSetting;
+use lackey_proto::{settings, status, Battery, Control, KeyConfigReply, Lighting, VendorKeyEvent};
 use lighting::{layer_backlight_allowed, LightingScheduler};
 
 /// Heartbeat interval.
@@ -141,7 +141,7 @@ pub enum Command {
     /// Write one slot and read it back.
     WriteKey(
         u8,
-        Vec<halokey_proto::KeyEntry>,
+        Vec<lackey_proto::KeyEntry>,
         Sender<Result<KeyConfigReply, String>>,
     ),
     /// Query the battery.
@@ -194,7 +194,7 @@ pub struct DeviceInfo {
 /// Injector factory. May be called more than once: after a first failure (for example, macOS has
 /// not granted the Accessibility permission yet) it is retried from time to time.
 pub type InjectorFactory =
-    Box<dyn FnMut() -> Result<Box<dyn Injector>, halokey_input::Error> + Send>;
+    Box<dyn FnMut() -> Result<Box<dyn Injector>, lackey_input::Error> + Send>;
 
 /// Factories that build the injector and launcher; called on the device thread.
 pub struct Backends {
@@ -206,8 +206,8 @@ impl Backends {
     /// Default backends for the current platform.
     pub fn platform() -> Backends {
         Backends {
-            injector: Box::new(halokey_input::open_default),
-            launcher: Box::new(halokey_wm::open_default),
+            injector: Box::new(lackey_input::open_default),
+            launcher: Box::new(lackey_wm::open_default),
         }
     }
 }
@@ -227,7 +227,7 @@ impl InjectorRetry {
 
     /// Returns `None` if the interval since the last attempt has not passed; otherwise calls the
     /// factory again.
-    fn attempt(&mut self, now: Instant) -> Option<Result<Box<dyn Injector>, halokey_input::Error>> {
+    fn attempt(&mut self, now: Instant) -> Option<Result<Box<dyn Injector>, lackey_input::Error>> {
         if now.duration_since(self.last_attempt) < Self::INTERVAL {
             return None;
         }
@@ -328,7 +328,7 @@ impl Service {
         let snapshot = Arc::new(Mutex::new(initial_snapshot(&config)));
         let shared = snapshot.clone();
         let thread = std::thread::Builder::new()
-            .name("halokey-device".into())
+            .name("lackey-device".into())
             .spawn(move || {
                 let mut worker = Worker::new(config, backends, rx, shared, on_event);
                 worker.run();
@@ -375,7 +375,7 @@ struct MacroKeyBridge<'a> {
 }
 
 impl MacroKeys for MacroKeyBridge<'_> {
-    type Error = halokey_input::Error;
+    type Error = lackey_input::Error;
     fn press(&mut self, entries: &[KeyEntry]) -> Result<(), Self::Error> {
         self.bridge.press(self.injector, KEYBOARD_OWNER, entries)
     }
@@ -533,7 +533,7 @@ impl Worker {
                     continue;
                 }
             };
-            let id = halokey_hid::enumerate(&api).into_iter().find(|d| {
+            let id = lackey_hid::enumerate(&api).into_iter().find(|d| {
                 self.config
                     .serial
                     .as_ref()
@@ -1353,7 +1353,7 @@ impl Worker {
     }
 }
 
-fn read_keys(transport: &mut Transport) -> Result<Vec<KeyConfigReply>, halokey_hid::Error> {
+fn read_keys(transport: &mut Transport) -> Result<Vec<KeyConfigReply>, lackey_hid::Error> {
     Control::ALL
         .iter()
         .map(|c| transport.read_key(c.index(), REPLY_TIMEOUT))
@@ -1465,8 +1465,8 @@ fn write_layer_lighting(transport: &mut Transport, desired: &LayerLighting) -> R
             writes.push(settings::lighting_write_frame(&target, 0x08, i as u8));
         }
     }
-    if std::env::var_os("HALOKEY_DEBUG").is_some() {
-        eprintln!("[halokey] backlight: current {current:?}\n[halokey] backlight: target {target:?}\n[halokey] backlight: {} writes", writes.len());
+    if std::env::var_os("LACKEY_DEBUG").is_some() {
+        eprintln!("[lackey] backlight: current {current:?}\n[lackey] backlight: target {target:?}\n[lackey] backlight: {} writes", writes.len());
     }
     for request in &writes {
         transport
@@ -1757,7 +1757,7 @@ mod tests {
             factory: Box::new(move || {
                 // The first retry still fails, the second succeeds.
                 if counter.fetch_add(1, Ordering::SeqCst) == 0 {
-                    Err(halokey_input::Error::Unsupported("test"))
+                    Err(lackey_input::Error::Unsupported("test"))
                 } else {
                     Ok(Box::new(RecordingInjector::default()) as Box<dyn Injector>)
                 }
@@ -1796,25 +1796,25 @@ mod tests {
     }
 
     impl Injector for SharedInjector {
-        fn press(&mut self, entries: &[KeyEntry]) -> Result<(), halokey_input::Error> {
+        fn press(&mut self, entries: &[KeyEntry]) -> Result<(), lackey_input::Error> {
             self.log(entries, true);
             Ok(())
         }
-        fn release(&mut self, entries: &[KeyEntry]) -> Result<(), halokey_input::Error> {
+        fn release(&mut self, entries: &[KeyEntry]) -> Result<(), lackey_input::Error> {
             self.log(entries, false);
             Ok(())
         }
         fn mouse_button(
             &mut self,
-            _: halokey_input::MouseButton,
+            _: lackey_input::MouseButton,
             _: bool,
-        ) -> Result<(), halokey_input::Error> {
+        ) -> Result<(), lackey_input::Error> {
             Ok(())
         }
-        fn wheel(&mut self, _: i32, _: i32) -> Result<(), halokey_input::Error> {
+        fn wheel(&mut self, _: i32, _: i32) -> Result<(), lackey_input::Error> {
             Ok(())
         }
-        fn pointer_move(&mut self, _: i32, _: i32) -> Result<(), halokey_input::Error> {
+        fn pointer_move(&mut self, _: i32, _: i32) -> Result<(), lackey_input::Error> {
             Ok(())
         }
     }
@@ -1839,7 +1839,7 @@ mod tests {
                 startup_error: None,
             };
             let backends = Backends {
-                injector: Box::new(|| Err(halokey_input::Error::Unsupported("test"))),
+                injector: Box::new(|| Err(lackey_input::Error::Unsupported("test"))),
                 launcher: Box::new(|| unreachable!("tests do not launch apps")),
             };
             let (commands, rx) = mpsc::channel();
@@ -2093,7 +2093,7 @@ mod tests {
     #[test]
     fn a_toggled_hold_ends_when_the_link_drops_or_the_keymap_is_saved() {
         let mut map = test_keymap();
-        map.controls[1].press_behavior = halokey_host::LongPressBehavior::Toggle;
+        map.controls[1].press_behavior = lackey_host::LongPressBehavior::Toggle;
         let endings: [fn(&mut Worker, HostKeymap); 3] = [
             |w, _| w.set_online(false),
             |w, _| w.release_all_input(false), // unplugging the receiver: teardown goes through here

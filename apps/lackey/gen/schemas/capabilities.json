@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"settings window and halo overlay","local":true,"windows":["main","halo"],"permissions":["core:default","core:event:default","core:window:default","core:window:allow-show","core:window:allow-hide","core:window:allow-set-focus","core:window:allow-center"]}}

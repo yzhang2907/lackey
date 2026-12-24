@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- App icon source. The sizes under apps/halokey/icons are generated with `cargo tauri icon ui/icon.svg -o <temp dir>`; copy back only the files the desktop app uses (not android/ or ios/). -->
-  <!-- The native macOS 26 icon is a separate file, apps/halokey/icons/AppIcon.icon (its foreground layer is this file without the base plate, scaled up to fill). When this file changes, update that one too, then run tools/build_macos_icon.sh to regenerate Assets.car. -->
+  <!-- App icon source. The sizes under apps/lackey/icons are generated with `cargo tauri icon ui/icon.svg -o <temp dir>`; copy back only the files the desktop app uses (not android/ or ios/). -->
+  <!-- The native macOS 26 icon is a separate file, apps/lackey/icons/AppIcon.icon (its foreground layer is this file without the base plate, scaled up to fill). When this file changes, update that one too, then run tools/build_macos_icon.sh to regenerate Assets.car. -->
   <!-- Terracotta base plate with a margin of 100 on every side (macOS icon grid). -->
   <rect x="100" y="100" width="824" height="824" rx="185" fill="#d98f6c"/>
   <!-- Halo -->

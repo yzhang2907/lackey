@@ -1,12 +1,12 @@
 //! Linux: creates a virtual keyboard + mouse through `/dev/uinput`, recognized by both X11 and
 //! Wayland.
 //!
-//! Needs read and write permission for `/dev/uinput`; see `packaging/linux/70-halokey.rules`.
+//! Needs read and write permission for `/dev/uinput`; see `packaging/linux/70-lackey.rules`.
 
 use evdev::uinput::VirtualDevice;
 use evdev::{AttributeSet, EventType, InputEvent, KeyCode, RelativeAxisCode};
-use halokey_host::KeyEntry;
-use halokey_proto::MouseCode;
+use lackey_host::KeyEntry;
+use lackey_proto::MouseCode;
 
 use crate::hid_usage::linux_keycode;
 use crate::{press_order, Error, Injector, MouseButton};
@@ -34,7 +34,7 @@ fn button_code(button: MouseButton) -> Option<KeyCode> {
 }
 
 impl UinputInjector {
-    /// Create a virtual device named `halokey`, registering all mappable keys, five mouse buttons
+    /// Create a virtual device named `lackey`, registering all mappable keys, five mouse buttons
     /// and four relative axes.
     pub fn open() -> Result<UinputInjector, Error> {
         let mut keys = AttributeSet::<KeyCode>::new();
@@ -56,7 +56,7 @@ impl UinputInjector {
             axes.insert(axis);
         }
         let device = VirtualDevice::builder()?
-            .name("halokey")
+            .name("lackey")
             .with_keys(&keys)?
             .with_relative_axes(&axes)?
             .build()?;

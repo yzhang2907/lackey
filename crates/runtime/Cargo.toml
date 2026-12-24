@@ -1,6 +1,6 @@
 [package]
-name = "halokey-runtime"
-description = "The halokey device service: one thread that owns the vendor channel, heartbeat, gesture router, injector and action runner."
+name = "lackey-runtime"
+description = "The lackey device service: one thread that owns the vendor channel, heartbeat, gesture router, injector and action runner."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,12 +8,12 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-halokey-i18n = { path = "../i18n" }
-halokey-proto = { path = "../proto" }
-halokey-hid = { path = "../hid" }
-halokey-host = { path = "../host" }
-halokey-input = { path = "../input" }
-halokey-wm = { path = "../wm" }
+lackey-i18n = { path = "../i18n" }
+lackey-proto = { path = "../proto" }
+lackey-hid = { path = "../hid" }
+lackey-host = { path = "../host" }
+lackey-input = { path = "../input" }
+lackey-wm = { path = "../wm" }
 
 [lints]
 workspace = true

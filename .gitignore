@@ -6,7 +6,7 @@ Cargo.lock.bak
 # Tauri / Node
 node_modules/
 dist/
-apps/halokey/src-tauri/gen/
+apps/lackey/src-tauri/gen/
 *.log
 
 # Editors / OS
@@ -20,7 +20,7 @@ __pycache__/
 .venv/
 
 # Tauri
-apps/halokey/gen/
+apps/lackey/gen/
 
 # evidence logs are documentation, not build output
 !docs/evidence/*.log

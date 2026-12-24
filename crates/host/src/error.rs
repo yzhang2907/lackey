@@ -1,6 +1,6 @@
 use core::fmt;
 
-use halokey_i18n::tr;
+use lackey_i18n::tr;
 
 /// Config validation errors that the UI can show directly; the text follows the current language
 /// (the Chinese matches olanzi).

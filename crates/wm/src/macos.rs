@@ -8,7 +8,7 @@
 use std::process::Command;
 use std::time::Instant;
 
-use halokey_host::{Activation, ApplicationTarget, Launcher};
+use lackey_host::{Activation, ApplicationTarget, Launcher};
 use objc2_app_kit::NSWorkspace;
 
 /// NSWorkspace launcher.
@@ -79,12 +79,12 @@ impl Launcher for WorkspaceLauncher {
     fn poll(&mut self) {
         let pending = std::mem::take(&mut self.pending);
         for (target, activation, started) in pending {
-            if activation.state() != halokey_host::ActivationState::Pending {
+            if activation.state() != lackey_host::ActivationState::Pending {
                 continue;
             }
             if Self::frontmost_matches(&target) {
                 activation.complete(true);
-            } else if started.elapsed().as_secs_f64() > halokey_host::runner::ACTIVATION_TIMEOUT {
+            } else if started.elapsed().as_secs_f64() > lackey_host::runner::ACTIVATION_TIMEOUT {
                 activation.complete(false);
             } else {
                 self.pending.push((target, activation, started));

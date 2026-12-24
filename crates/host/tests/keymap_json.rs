@@ -1,6 +1,6 @@
 //! Compatibility with olanzi's export format, and `HostKeymap` validation.
 
-use halokey_host::{
+use lackey_host::{
     ApplicationTarget, ControlActionMap, Error, HostAction, HostKeymap, HostLayer, HostProfile,
     KeyEntry, LongPressBehavior, MacroStep, NamedHostAction,
 };
@@ -11,7 +11,7 @@ fn keymap() -> HostKeymap {
 
 #[test]
 fn device_migration_preserves_combos_and_sorts_controls() {
-    let mut bindings: Vec<(u8, Vec<KeyEntry>)> = halokey_proto::Control::FACTORY_CODES
+    let mut bindings: Vec<(u8, Vec<KeyEntry>)> = lackey_proto::Control::FACTORY_CODES
         .iter()
         .enumerate()
         .map(|(i, c)| (i as u8, vec![KeyEntry::new(*c)]))
@@ -283,7 +283,7 @@ fn tap_counts_are_validated_and_extensions_round_trip() {
     assert_eq!(stale.validate(), Err(Error::UnsupportedVersion));
     // Pointer movement and mouse page entries round-trip as usual.
     let mut extended = keymap();
-    extended.controls[4].press_action = Some(HostAction::PointerMove(halokey_host::PointerDelta {
+    extended.controls[4].press_action = Some(HostAction::PointerMove(lackey_host::PointerDelta {
         dx: 20,
         dy: 0,
     }));
@@ -297,29 +297,29 @@ fn tap_counts_are_validated_and_extensions_round_trip() {
     // Scrolling: the knob sends N notches at once per notch turned; it can also go in a halo
     // option.
     let mut fast = keymap();
-    fast.controls[4].press_action = Some(HostAction::Scroll(halokey_host::ScrollDelta {
+    fast.controls[4].press_action = Some(HostAction::Scroll(lackey_host::ScrollDelta {
         dx: 0,
         dy: 5,
     }));
-    fast.halos = vec![halokey_host::Halo {
+    fast.halos = vec![lackey_host::Halo {
         id: "h".into(),
         name: "h".into(),
-        options: vec![halokey_host::HaloOption {
+        options: vec![lackey_host::HaloOption {
             label: "up".into(),
-            action: HostAction::Scroll(halokey_host::ScrollDelta { dx: 0, dy: -5 }),
+            action: HostAction::Scroll(lackey_host::ScrollDelta { dx: 0, dy: -5 }),
         }],
     }];
     assert!(fast.validate().is_ok());
     let text = String::from_utf8(fast.to_json().unwrap()).unwrap();
     assert!(text.contains(r#""scroll":{"_0":{"dx":0,"dy":5}}"#));
     assert_eq!(HostKeymap::from_json(text.as_bytes()).unwrap(), fast);
-    fast.controls[5].press_action = Some(HostAction::Scroll(halokey_host::ScrollDelta {
+    fast.controls[5].press_action = Some(HostAction::Scroll(lackey_host::ScrollDelta {
         dx: 0,
         dy: 0,
     }));
     assert_eq!(fast.validate(), Err(Error::InvalidScrollDelta));
     let mut wheel = keymap();
-    wheel.controls[5].press = vec![KeyEntry::mouse(halokey_proto::MouseCode::WheelUp)];
+    wheel.controls[5].press = vec![KeyEntry::mouse(lackey_proto::MouseCode::WheelUp)];
     assert!(wheel.validate().is_ok());
     let future = r#"{"version":9,"controls":[],"doublePressWindow":0.25,"longPressThreshold":0.5}"#;
     assert_eq!(
@@ -334,7 +334,7 @@ fn tap_counts_are_validated_and_extensions_round_trip() {
 }
 
 /// A real keymap file from a Linux machine in 2026-11 (with a halo, an action library and one
-/// layer). HaloKey saves in an indented format: the file is 34 KB, but only 8.6 KB of content
+/// layer). Lackey saves in an indented format: the file is 34 KB, but only 8.6 KB of content
 /// without the indentation. The 32 KiB limit used to apply to the file size, so it could not be
 /// read back after a restart and the app silently switched to the factory keymap on the device.
 const PRETTY_34K: &[u8] = include_bytes!("fixtures/keymap-pretty-34k.json");
@@ -421,7 +421,7 @@ fn profile_round_trip_and_legacy_codes_migration() {
 
 #[test]
 fn halos_are_validated_and_referenced_by_id() {
-    use halokey_host::{Halo, HaloOption};
+    use lackey_host::{Halo, HaloOption};
     let mut map = keymap();
     map.halos.push(Halo {
         id: "apps".into(),

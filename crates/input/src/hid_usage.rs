@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn every_allowed_device_code_except_no_action_has_a_linux_key() {
         for code in 0u8..=255 {
-            let allowed = halokey_proto::keyconfig::is_allowed_keyboard_code(code);
+            let allowed = lackey_proto::keyconfig::is_allowed_keyboard_code(code);
             match (allowed, linux_keycode(code)) {
                 (true, None) => {
                     assert_eq!(code, 0, "allowed keycode 0x{code:02X} has no Linux mapping")

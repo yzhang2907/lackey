@@ -1,10 +1,10 @@
-# HaloKey
+# Lackey
 
 > 🌐 [English](README.md) · [中文](README.zh.md)
 
-HaloKey は、Ulanzi Vibe Key（AU05）を設定するための無料のオープンソースアプリです。3 つのキーとノブの動作を自由に決められます。ライト、ノイズリダクション、電源の設定も変えられます。
+Lackey は、Ulanzi Vibe Key（AU05）を設定するための無料のオープンソースアプリです。3 つのキーとノブの動作を自由に決められます。ライト、ノイズリダクション、電源の設定も変えられます。
 
-HaloKey はまだ開発の初期段階です。Linux では動きます。macOS 版と Windows 版はビルドできますが、実機で試した人はまだいません。
+Lackey はまだ開発の初期段階です。Linux では動きます。macOS 版と Windows 版はビルドできますが、実機で試した人はまだいません。
 
 ![キーマップ画面](docs/screenshots/keymap-en.png)
 
@@ -33,11 +33,11 @@ HaloKey はまだ開発の初期段階です。Linux では動きます。macOS 
 |---|---|
 | Linux | [Install on Linux](docs/install-linux.md)（英語）を見てください。Debian、Ubuntu、Arch、CachyOS、Fedora の手順があります |
 | macOS | [Install on macOS](docs/install-macos.md)（英語）を見てください |
-| Windows | [Releases ページ](https://github.com/jiangzhuo/halokey/releases)から `.exe` か `.msi` をダウンロードして実行します |
+| Windows | [Releases ページ](https://github.com/yzhang2907/lackey/releases)から `.exe` か `.msi` をダウンロードして実行します |
 
 ## 使い方
 
-HaloKey は起動してもウィンドウを開きません。トレイかメニューバーのアイコンをクリックして、「設定を開く」を選びます。
+Lackey は起動してもウィンドウを開きません。トレイかメニューバーのアイコンをクリックして、「設定を開く」を選びます。
 
 ボタンの動作を変えるには：
 
@@ -47,35 +47,35 @@ HaloKey は起動してもウィンドウを開きません。トレイかメニ
 
 上のキーを押すとスペースを押したままにし、もう一度押すと離すようにするには、「上キー」を選んでから「押す」を選びます。スペースを選び、「押して切替」を選びます。
 
-設定は、HaloKey が動いている間だけ有効です。HaloKey は 1 つだけ起動してください。2 つ起動すると、1 回押すたびに 2 回入力されます。
+設定は、Lackey が動いている間だけ有効です。Lackey は 1 つだけ起動してください。2 つ起動すると、1 回押すたびに 2 回入力されます。
 
-Linux では、設定は `~/.config/halokey/keymap.json` に保存されます。`docs/examples` にサンプルがあります。試すには、「設定」画面を開いて「インポート」をクリックします。今のキーマップは置き換わるので、残したい場合は先にエクスポートしてください。
+Linux では、設定は `~/.config/lackey/keymap.json` に保存されます。`docs/examples` にサンプルがあります。試すには、「設定」画面を開いて「インポート」をクリックします。今のキーマップは置き換わるので、残したい場合は先にエクスポートしてください。
 
 ![設定画面](docs/screenshots/settings-en.png)
 
 ## アップデート
 
-パッケージからインストールした HaloKey は、起動したときと、その後 6 時間ごとにアップデートを確認します。インストールの前には必ず確認します。この機能は設定でオフにできます。
+パッケージからインストールした Lackey は、起動したときと、その後 6 時間ごとにアップデートを確認します。インストールの前には必ず確認します。この機能は設定でオフにできます。
 
-自分でビルドした HaloKey は、アップデートを確認しません。新しいコードを取得して、もう一度ビルドしてください。
+自分でビルドした Lackey は、アップデートを確認しません。新しいコードを取得して、もう一度ビルドしてください。
 
 ## コマンドライン
 
 ターミナルからもデバイスを使えます。次のコマンドは、デバイスから読み取るだけです。
 
 ```sh
-cargo run -p halokey-cli -- list      # レシーバーを探す
-cargo run -p halokey-cli -- status    # バッテリー残量と、電源が入っているかを表示する
-cargo run -p halokey-cli -- keys      # デバイスに保存されたキーを表示する
+cargo run -p lackey-cli -- list      # レシーバーを探す
+cargo run -p lackey-cli -- status    # バッテリー残量と、電源が入っているかを表示する
+cargo run -p lackey-cli -- keys      # デバイスに保存されたキーを表示する
 ```
 
-次のコマンドは、ウィンドウなしで HaloKey を動かします。使う前にアプリを終了してください。
+次のコマンドは、ウィンドウなしで Lackey を動かします。使う前にアプリを終了してください。
 
 ```sh
-cargo run -p halokey-cli -- run --config docs/examples/knob-moves-pointer.json
+cargo run -p lackey-cli -- run --config docs/examples/knob-moves-pointer.json
 ```
 
-すべてのコマンドを見るには、`cargo run -p halokey-cli -- --help` を実行します。`set-key` はデバイスに保存されたキーを書き換えるので、注意してください。元に戻せるように、表示される古い値を控えておいてください。
+すべてのコマンドを見るには、`cargo run -p lackey-cli -- --help` を実行します。`set-key` はデバイスに保存されたキーを書き換えるので、注意してください。元に戻せるように、表示される古い値を控えておいてください。
 
 ## ドキュメント
 
@@ -90,13 +90,13 @@ cargo run -p halokey-cli -- run --config docs/examples/knob-moves-pointer.json
 
 ## 謝辞
 
-HaloKey は、次のプロジェクトの成果を使っています。どれも MIT ライセンスです。ライセンスの全文は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
+Lackey は、次のプロジェクトの成果を使っています。どれも MIT ライセンスです。ライセンスの全文は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
 
 - [olanzi](https://github.com/MrCroxx/olanzi) は、Croxx さんが作った同じデバイス用の macOS アプリです。デバイスについての知識の多くは、このプロジェクトの記録から来ています。コードとテストの一部も使っていて、キーマップの形式もここから作りました。
 - [vibed](https://github.com/ihavespoons/vibed) は、Ben Gittins さんが作った macOS の常駐サービスです。マウス、電源、マイク、スタンバイ、ライトのコマンドの使い方は、ここからわかりました。
 - [Open VibeKey](https://github.com/palaemonboy/OpenVibeKey) は、palaemonboy さんが作った macOS アプリです。設定ウィンドウのデバイスの画像はここから来ています。
 
-HaloKey はコミュニティのプロジェクトです。Ulanzi や Kehwin が作ったものではなく、承認も受けていません。両社のソフトウェアは含まず、読み込みもしません。
+Lackey はコミュニティのプロジェクトです。Ulanzi や Kehwin が作ったものではなく、承認も受けていません。両社のソフトウェアは含まず、読み込みもしません。
 
 ## ライセンス
 

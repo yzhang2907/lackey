@@ -11,7 +11,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
-use halokey_host::{Activation, ApplicationTarget, Launcher};
+use lackey_host::{Activation, ApplicationTarget, Launcher};
 use windows::core::BOOL;
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
 use windows::Win32::System::Threading::{
@@ -144,12 +144,12 @@ impl Launcher for Win32Launcher {
     fn poll(&mut self) {
         let pending = std::mem::take(&mut self.pending);
         for (target, activation, started) in pending {
-            if activation.state() != halokey_host::ActivationState::Pending {
+            if activation.state() != lackey_host::ActivationState::Pending {
                 continue;
             }
             if let Some(hwnd) = Self::find_window(&target) {
                 activation.complete(Self::activate(hwnd));
-            } else if started.elapsed().as_secs_f64() > halokey_host::runner::ACTIVATION_TIMEOUT {
+            } else if started.elapsed().as_secs_f64() > lackey_host::runner::ACTIVATION_TIMEOUT {
                 activation.complete(false);
             } else {
                 self.pending.push((target, activation, started));

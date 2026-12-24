@@ -1,12 +1,12 @@
 //! Tray menu and system notification text in three languages (matching the UI languages `en` / `zh`
 //! / `ja`). The text here is in the language given by the caller; other backend messages such as
-//! errors follow the global language through `halokey_i18n::tr!`.
+//! errors follow the global language through `lackey_i18n::tr!`.
 
-pub use halokey_i18n::Lang;
+pub use lackey_i18n::Lang;
 
 /// Unknown values are always treated as English (same as the UI's `resolveLang`).
 pub fn resolve_lang(s: &str) -> Lang {
-    halokey_i18n::resolve(s)
+    lackey_i18n::resolve(s)
 }
 
 pub struct TrayText {
@@ -43,15 +43,15 @@ pub fn install_update_label(lang: Lang, version: &str) -> String {
 pub fn update_notification(lang: Lang, version: &str) -> (String, String) {
     match lang {
         Lang::En => (
-            format!("HaloKey v{version} is available"),
+            format!("Lackey v{version} is available"),
             "Open Settings to install it.".into(),
         ),
         Lang::Zh => (
-            format!("HaloKey v{version} 可以更新了"),
+            format!("Lackey v{version} 可以更新了"),
             "打开设置即可安装。".into(),
         ),
         Lang::Ja => (
-            format!("HaloKey v{version} が利用可能です"),
+            format!("Lackey v{version} が利用可能です"),
             "設定を開いてインストールしてください。".into(),
         ),
     }

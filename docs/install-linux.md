@@ -3,17 +3,17 @@
 
 > 📚 Docs set: [README](../README.md) · **Install on Linux** · [Install on macOS](install-macos.md)
 
-If you use Debian or Ubuntu, install the package. If you use another system, build HaloKey from the source code.
+If you use Debian or Ubuntu, install the package. If you use another system, build Lackey from the source code.
 
 ---
 
 ## 1. Debian and Ubuntu
 
-1. Download the `.deb` file from the [Releases page](https://github.com/jiangzhuo/halokey/releases). There is one for x86_64 and one for arm64.
-2. Install it with `sudo apt install ./halokey_*.deb`.
+1. Download the `.deb` file from the [Releases page](https://github.com/yzhang2907/lackey/releases). There is one for x86_64 and one for arm64.
+2. Install it with `sudo apt install ./lackey_*.deb`.
 3. Unplug the receiver and plug it in again.
 
-The package installs everything that HaloKey needs. You can skip the next section.
+The package installs everything that Lackey needs. You can skip the next section.
 
 ## 2. Build from source
 
@@ -42,10 +42,10 @@ sudo dnf group install c-development
 
 ### 2.2 Allow access to the device
 
-Linux only lets the root user talk to the receiver. This rule gives access to your user account too. You only need to add it once. Run these commands in the HaloKey folder:
+Linux only lets the root user talk to the receiver. This rule gives access to your user account too. You only need to add it once. Run these commands in the Lackey folder:
 
 ```sh
-sudo cp packaging/linux/70-halokey.rules /etc/udev/rules.d/
+sudo cp packaging/linux/70-lackey.rules /etc/udev/rules.d/
 sudo udevadm control --reload
 ```
 
@@ -60,8 +60,8 @@ cd ui
 npm install
 npm run build
 cd ..
-cargo build --release -p halokey-app
-./target/release/halokey-app
+cargo build --release -p lackey-app
+./target/release/lackey-app
 ```
 
 When you get new code, run the same commands again.
@@ -70,7 +70,7 @@ When you get new code, run the same commands again.
 
 | Problem | What to do |
 |---|---|
-| HaloKey cannot find the receiver | Run `cargo run -p halokey-cli -- list`. If the list is empty, check that you added the rule and plugged the receiver in again |
+| Lackey cannot find the receiver | Run `cargo run -p lackey-cli -- list`. If the list is empty, check that you added the rule and plugged the receiver in again |
 | You cannot see the tray icon | On GNOME, you may need an extension to show tray icons. On other desktops, check that the appindicator library is installed |
-| App switching does not find an app | On Wayland, HaloKey only finds apps that run through XWayland |
-| Each press counts twice | Two copies of HaloKey are running. Quit one of them |
+| App switching does not find an app | On Wayland, Lackey only finds apps that run through XWayland |
+| Each press counts twice | Two copies of Lackey are running. Quit one of them |

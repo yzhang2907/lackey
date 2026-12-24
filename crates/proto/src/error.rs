@@ -1,6 +1,6 @@
 use core::fmt;
 
-use halokey_i18n::tr;
+use lackey_i18n::tr;
 
 /// Protocol-layer errors. They only describe facts of the "invalid frame" kind and do not include
 /// transport errors.

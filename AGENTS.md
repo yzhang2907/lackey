@@ -9,15 +9,15 @@
 | Context | Language |
 |---|---|
 | Chat with the user | **English** by default |
-| Code comments, test names and messages, logs, `halokey-cli` output, tool and script output | English |
+| Code comments, test names and messages, logs, `lackey-cli` output, tool and script output | English |
 | Internal plans and specs (`docs/superpowers/`), this file | English |
 | Commit messages | English (the repository is public) |
 | Documentation (`README`, `docs/`) | **English and Chinese (mandatory)**, see §2 |
-| Text visible in the UI | **English, Chinese and Japanese**: `t()` in the frontend, `halokey_i18n::tr!(zh, en, ja)` in the backend |
+| Text visible in the UI | **English, Chinese and Japanese**: `t()` in the frontend, `lackey_i18n::tr!(zh, en, ja)` in the backend |
 
-- Chinese appears only in the localization, nowhere else in the repository: `*.zh.md` files, the Chinese argument of `tr!(zh, en, ja)`, `apps/halokey/src/text.rs` (tray and notification text), and the `ZH` table in `ui/src/lib/i18n.ts`. Language-switch links such as `[中文](README.zh.md)` are part of it, and a test may quote a localized string only to check the localization itself.
+- Chinese appears only in the localization, nowhere else in the repository: `*.zh.md` files, the Chinese argument of `tr!(zh, en, ja)`, `apps/lackey/src/text.rs` (tray and notification text), and the `ZH` table in `ui/src/lib/i18n.ts`. Language-switch links such as `[中文](README.zh.md)` are part of it, and a test may quote a localized string only to check the localization itself.
 - Frontend: the English text is the lookup key, `t("Save locally")`; the `ZH` and `JA` tables in `ui/src/lib/i18n.ts` hold the translations. A new string needs an entry in both tables.
-- Backend: any text that can reach the UI (errors, status, prompts) is written as `halokey_i18n::tr!(zh, en, ja)`; the test `crates/i18n/tests/no_chinese_only_text.rs` fails on Chinese anywhere outside `tr!`, comments and logs included. Terminal logs and `halokey-cli` output do not need `tr!`; write them in plain English.
+- Backend: any text that can reach the UI (errors, status, prompts) is written as `lackey_i18n::tr!(zh, en, ja)`; the test `crates/i18n/tests/no_chinese_only_text.rs` fails on Chinese anywhere outside `tr!`, comments and logs included. Terminal logs and `lackey-cli` output do not need `tr!`; write them in plain English.
 
 ## 2. Bilingual documentation rules
 
@@ -32,9 +32,9 @@
 
 ## 3. Tech stack
 
-Rust workspace + Tauri 2. The frontend is in `ui/`: Svelte 5 + Vite + TypeScript (`npm test` / `npm run check`). The debug build `cargo run -p halokey-app --no-default-features` loads the Vite dev server at `http://localhost:5177` (run `npm run dev` first). `cargo build --release -p halokey-app` (default feature `custom-protocol`) and `cargo tauri build` embed `ui/dist`; the latter runs `npm run build` itself, the former needs a manual `npm run build` first. **Every cargo command (including `cargo test` / `cargo clippy`) requires `ui/dist` to exist**, otherwise `build.rs` stops with an error that says so. For the crate layout and data flow see `docs/01-architecture.md`.
+Rust workspace + Tauri 2. The frontend is in `ui/`: Svelte 5 + Vite + TypeScript (`npm test` / `npm run check`). The debug build `cargo run -p lackey-app --no-default-features` loads the Vite dev server at `http://localhost:5177` (run `npm run dev` first). `cargo build --release -p lackey-app` (default feature `custom-protocol`) and `cargo tauri build` embed `ui/dist`; the latter runs `npm run build` itself, the former needs a manual `npm run build` first. **Every cargo command (including `cargo test` / `cargo clippy`) requires `ui/dist` to exist**, otherwise `build.rs` stops with an error that says so. For the crate layout and data flow see `docs/01-architecture.md`.
 With `bundle.createUpdaterArtifacts` enabled, a local `cargo tauri build` needs `TAURI_SIGNING_PRIVATE_KEY`; otherwise add `--no-sign` (it skips the update signature, which is fine for local use).
-Platform-specific code is allowed only in the platform modules of `crates/input`, `crates/wm` and `crates/hid`, and in `apps/halokey`.
+Platform-specific code is allowed only in the platform modules of `crates/input`, `crates/wm` and `crates/hid`, and in `apps/lackey`.
 
 ## 4. Protocol invariants (use them as they are, do not derive them again)
 
@@ -60,7 +60,7 @@ Platform-specific code is allowed only in the platform modules of `crates/input`
 | `pkill -f` kills the current shell if its command line contains the same string | Use `pgrep` for an exact match |
 | Blank window with NVIDIA + WebKitGTK | Set `WEBKIT_DISABLE_DMABUF_RENDERER=1` (already built into the app) |
 | `cargo build -p` does not rebuild other bins | Run `cargo build --workspace` before verifying CLI behavior, otherwise you are using an old binary |
-| The product display name is HaloKey, identifiers are always lowercase halokey | `productName` = HaloKey (the macOS / Windows app name and the installer file names follow it); the bundle id, executables, crates, config directory and repository name stay lowercase. On Linux, `tauri.linux.conf.json` changes productName back to `halokey`, because the deb package name is generated from it and must be lowercase, and changing it would leave existing users unable to upgrade; the display name in the application menu comes from `packaging/linux/halokey.desktop`. The Windows MSI upgradeCode is fixed to the value computed from the old name |
+| The product display name is Lackey, identifiers are always lowercase lackey | `productName` = Lackey (the macOS / Windows app name and the installer file names follow it); the bundle id, executables, crates, config directory and repository name stay lowercase. On Linux, `tauri.linux.conf.json` changes productName back to `lackey`, because the deb package name is generated from it and must be lowercase, and changing it would leave existing users unable to upgrade; the display name in the application menu comes from `packaging/linux/lackey.desktop`. The Windows MSI upgradeCode is fixed to the value computed from the old name |
 
 ## 6. Safety rules
 

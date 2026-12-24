@@ -1,5 +1,5 @@
 [package]
-name = "halokey-proto"
+name = "lackey-proto"
 description = "Ulanzi Vibe Key (AU05) vendor protocol: TEA, frames, key table, status and events. Pure logic, no I/O."
 version.workspace = true
 edition.workspace = true
@@ -11,7 +11,7 @@ authors.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
-halokey-i18n = { path = "../i18n" }
+lackey-i18n = { path = "../i18n" }
 
 [lints]
 workspace = true

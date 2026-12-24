@@ -34,7 +34,7 @@ impl KeyEntry {
     }
 
     /// A mouse page entry (type `0x07`).
-    pub const fn mouse(code: halokey_proto::MouseCode) -> KeyEntry {
+    pub const fn mouse(code: lackey_proto::MouseCode) -> KeyEntry {
         KeyEntry {
             kind: 0x07,
             code: code.code(),
@@ -42,9 +42,9 @@ impl KeyEntry {
     }
 
     /// Interpretation of a mouse page entry; `None` for the keyboard page.
-    pub const fn mouse_code(self) -> Option<halokey_proto::MouseCode> {
+    pub const fn mouse_code(self) -> Option<lackey_proto::MouseCode> {
         if self.kind == 0x07 {
-            halokey_proto::MouseCode::from_code(self.code)
+            lackey_proto::MouseCode::from_code(self.code)
         } else {
             None
         }
@@ -57,7 +57,7 @@ pub const MAX_KEY_ENTRIES: usize = 24;
 /// Validate a set of entries: the keyboard page accepts only keycodes confirmed to work, the mouse
 /// page only buttons 1–5 and the wheel; empty is allowed.
 ///
-/// Mouse page entries are a halokey extension to the olanzi format: the device's own table can
+/// Mouse page entries are a lackey extension to the olanzi format: the device's own table can
 /// store them, and on the host side the injector carries them out.
 pub fn validate_entries(entries: &[KeyEntry]) -> Result<(), Error> {
     if entries.len() > MAX_KEY_ENTRIES {
@@ -65,8 +65,8 @@ pub fn validate_entries(entries: &[KeyEntry]) -> Result<(), Error> {
     }
     for entry in entries {
         let ok = match entry.kind {
-            0x02 => halokey_proto::keyconfig::is_allowed_keyboard_code(entry.code),
-            0x07 => halokey_proto::MouseCode::from_code(entry.code).is_some(),
+            0x02 => lackey_proto::keyconfig::is_allowed_keyboard_code(entry.code),
+            0x07 => lackey_proto::MouseCode::from_code(entry.code).is_some(),
             _ => false,
         };
         if !ok {
@@ -153,7 +153,7 @@ impl From<MacroStep> for MacroStepWire {
     }
 }
 
-/// Relative pointer movement (pixels). A halokey extension that olanzi does not recognize.
+/// Relative pointer movement (pixels). A lackey extension that olanzi does not recognize.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PointerDelta {
     pub dx: i32,
@@ -165,7 +165,7 @@ impl PointerDelta {
     pub const MAX_STEP: i32 = 1000;
 }
 
-/// Wheel notches, in screen coordinates: positive `dy` is down, positive `dx` is right. A halokey
+/// Wheel notches, in screen coordinates: positive `dy` is down, positive `dx` is right. A lackey
 /// extension that olanzi does not recognize.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ScrollDelta {
@@ -192,22 +192,22 @@ pub enum HostAction {
     Library(String),
     /// Activate Layer 1–3 while held.
     MomentaryLayer(u8),
-    /// Turn Layer 1–3 on / off; stays after release (QMK `TG`). A halokey extension, config
+    /// Turn Layer 1–3 on / off; stays after release (QMK `TG`). A lackey extension, config
     /// version 6.
     ToggleLayer(u8),
-    /// Leave only Layer 0–3 locked; `0` = back to the base layer (QMK `TO`). A halokey extension,
+    /// Leave only Layer 0–3 locked; `0` = back to the base layer (QMK `TO`). A lackey extension,
     /// config version 6.
     ToLayer(u8),
-    /// The next key press or the next run of knob turning uses Layer 1–3 (QMK `OSL`). A halokey
+    /// The next key press or the next run of knob turning uses Layer 1–3 (QMK `OSL`). A lackey
     /// extension, config version 6.
     OneShotLayer(u8),
-    /// Move the pointer by the given pixels on each trigger; once per knob notch. A halokey
+    /// Move the pointer by the given pixels on each trigger; once per knob notch. A lackey
     /// extension, config version 6.
     PointerMove(PointerDelta),
-    /// Scroll the given number of notches at once on each trigger; once per knob notch. A halokey
+    /// Scroll the given number of notches at once on each trigger; once per knob notch. A lackey
     /// extension, config version 6.
     Scroll(ScrollDelta),
-    /// Open a halo menu (references the config's `halos` by id). A halokey extension, config
+    /// Open a halo menu (references the config's `halos` by id). A lackey extension, config
     /// version 6.
     Halo(String),
 }

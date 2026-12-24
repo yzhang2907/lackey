@@ -1,5 +1,5 @@
 [package]
-name = "halokey-i18n"
+name = "lackey-i18n"
 description = "Language selection for user-facing backend messages (zh / en / ja), following the interface language."
 version.workspace = true
 edition.workspace = true

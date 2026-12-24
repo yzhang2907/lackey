@@ -9,7 +9,7 @@ fn main() {
     {
         panic!(
             "ui/dist does not exist: run `cd ui && npm install && npm run build` first, \
-             or use `cargo run -p halokey-app --no-default-features` during development (loads the Vite dev server)."
+             or use `cargo run -p lackey-app --no-default-features` during development (loads the Vite dev server)."
         );
     }
     tauri_build::build()

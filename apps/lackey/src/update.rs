@@ -50,7 +50,7 @@ pub const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Event sent to the settings window on a state change; the payload is `UpdateState` as JSON.
-const UPDATE_EVENT: &str = "halokey-update";
+const UPDATE_EVENT: &str = "lackey-update";
 
 /// When the total download size is unknown, report progress every this many bytes.
 const UNKNOWN_TOTAL_STEP: u64 = 256 * 1024;
@@ -156,7 +156,7 @@ pub fn release_notes_url(version: &str) -> Option<String> {
         && version
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'));
-    ok.then(|| format!("https://github.com/jiangzhuo/halokey/releases/tag/v{version}"))
+    ok.then(|| format!("https://github.com/yzhang2907/lackey/releases/tag/v{version}"))
 }
 
 /// State at startup: unsupported ways of running are always `Unsupported`; the rest start at
@@ -256,7 +256,7 @@ impl Default for Updates {
     /// The initial state depends on how the app is run (package type and executable location).
     fn default() -> Self {
         let exe = tauri::utils::platform::current_exe().unwrap_or_else(|e| {
-            eprintln!("[halokey] could not get the executable path, so path-based update support detection will not work: {e}");
+            eprintln!("[lackey] could not get the executable path, so path-based update support detection will not work: {e}");
             PathBuf::new()
         });
         let reason = unsupported_reason(tauri::utils::platform::bundle_type(), &exe);
@@ -359,7 +359,7 @@ pub fn set_state(app: &AppHandle, state: UpdateState) {
 /// installable version changed.
 fn publish(app: &AppHandle, old: &UpdateState, new: &UpdateState) {
     if let Err(e) = app.emit(UPDATE_EVENT, new) {
-        eprintln!("[halokey] could not send the update state: {e}");
+        eprintln!("[lackey] could not send the update state: {e}");
     }
     if tray_needs_refresh(old, new) {
         crate::refresh_tray_menu(app, available_version(new));
@@ -399,7 +399,7 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
         ),
         Ok(None) => (UpdateState::UpToDate, None),
         Err(e) => {
-            eprintln!("[halokey] update check failed: {e}");
+            eprintln!("[lackey] update check failed: {e}");
             (
                 state_after_check_error(&previous, manual, e.to_string()),
                 None,
@@ -442,12 +442,12 @@ fn notify_once(app: &AppHandle, version: &str, manual: bool) {
     let show = should_show_notification(manual, version, notified);
     let patch = serde_json::json!({ "updates": { "notifiedVersion": version } });
     if let Err(e) = crate::patch_settings(config_path, &patch) {
-        eprintln!("[halokey] could not record the notified version: {e}");
+        eprintln!("[lackey] could not record the notified version: {e}");
     }
     if show {
         let (title, body) = text::update_notification(text::resolve_lang(&settings.lang), version);
         if let Err(e) = app.notification().builder().title(title).body(body).show() {
-            eprintln!("[halokey] could not send the system notification: {e}");
+            eprintln!("[lackey] could not send the system notification: {e}");
         }
     }
 }
@@ -514,7 +514,7 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
         Err(e) => {
             // The device service has not been stopped yet, so just return to the installable state
             // and report
-            eprintln!("[halokey] could not download the update: {e}");
+            eprintln!("[lackey] could not download the update: {e}");
             set_state(app, state_after_install_error(&version));
             return Err(install_error_message(&e, ui_lang(app)));
         }
@@ -533,11 +533,11 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     let message = match installed {
         Ok(Ok(())) => app.restart(),
         Ok(Err(e)) => {
-            eprintln!("[halokey] could not install the update: {e}");
+            eprintln!("[lackey] could not install the update: {e}");
             install_error_message(&e, ui_lang(app))
         }
         Err(e) => {
-            eprintln!("[halokey] could not install the update: {e}");
+            eprintln!("[lackey] could not install the update: {e}");
             e.to_string()
         }
     };
@@ -561,7 +561,7 @@ fn restore_service(app: &AppHandle) {
 /// sleep in a separate thread and leave the check itself to Tauri's async runtime.
 pub fn spawn_loop(app: AppHandle) {
     let spawned = std::thread::Builder::new()
-        .name("halokey-update".into())
+        .name("lackey-update".into())
         .spawn(move || {
             std::thread::sleep(FIRST_CHECK_DELAY);
             loop {
@@ -575,12 +575,12 @@ pub fn spawn_loop(app: AppHandle) {
             }
         });
     if let Err(e) = spawned {
-        eprintln!("[halokey] could not start the background update check: {e}");
+        eprintln!("[lackey] could not start the background update check: {e}");
     }
 }
 
 /// Current update state; the settings page fetches it once when opened, then listens for the
-/// `halokey-update` event.
+/// `lackey-update` event.
 #[tauri::command]
 pub fn update_status(updates: State<'_, Updates>) -> UpdateState {
     updates.current()
@@ -615,8 +615,8 @@ mod tests {
 
     #[test]
     fn only_installed_packages_check_for_updates() {
-        let plain = Path::new("/home/u/halokey/target/release/halokey-app");
-        let app = Path::new("/Applications/halokey.app/Contents/MacOS/halokey-app");
+        let plain = Path::new("/home/u/lackey/target/release/lackey-app");
+        let app = Path::new("/Applications/lackey.app/Contents/MacOS/lackey-app");
         assert_eq!(unsupported_reason(Some(BundleType::Deb), plain), None);
         assert_eq!(unsupported_reason(Some(BundleType::Nsis), plain), None);
         assert_eq!(unsupported_reason(Some(BundleType::Msi), plain), None);
@@ -1030,7 +1030,7 @@ mod tests {
         );
         assert_eq!(
             release_notes_url("0.2.0").as_deref(),
-            Some("https://github.com/jiangzhuo/halokey/releases/tag/v0.2.0")
+            Some("https://github.com/yzhang2907/lackey/releases/tag/v0.2.0")
         );
     }
 
@@ -1040,7 +1040,7 @@ mod tests {
         // able to take the browser to another path on GitHub
         assert_eq!(
             release_notes_url("1.2.3-rc.1+build.5").as_deref(),
-            Some("https://github.com/jiangzhuo/halokey/releases/tag/v1.2.3-rc.1+build.5")
+            Some("https://github.com/yzhang2907/lackey/releases/tag/v1.2.3-rc.1+build.5")
         );
         for bad in [
             "",

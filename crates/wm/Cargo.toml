@@ -1,6 +1,6 @@
 [package]
-name = "halokey-wm"
-description = "Application switching backends for halokey: X11 EWMH on Linux (NSWorkspace and Win32 to follow)."
+name = "lackey-wm"
+description = "Application switching backends for lackey: X11 EWMH on Linux (NSWorkspace and Win32 to follow)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,8 +8,8 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-halokey-i18n = { path = "../i18n" }
-halokey-host = { path = "../host" }
+lackey-i18n = { path = "../i18n" }
+lackey-host = { path = "../host" }
 serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

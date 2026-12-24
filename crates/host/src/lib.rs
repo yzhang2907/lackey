@@ -1,4 +1,4 @@
-//! Pure logic of the halokey host side: action model, layered keymap, gesture state machine.
+//! Pure logic of the lackey host side: action model, layered keymap, gesture state machine.
 //!
 //! Nothing here touches the device, reads a clock or emits events. Time is injected by the caller,
 //! and the output is a sequence of [`Transition`]s that the platform adapter layer turns into real

@@ -108,7 +108,7 @@
     {#if writeReport.length}<ul class="keys">{#each writeReport as line}<li class="mono">{line}</li>{/each}</ul>{/if}
     <details class="help"><summary>{t("Connection help")}</summary>
       <ol>
-        <li>{t("Linux needs a udev rule")}{colon()}<span class="mono">/etc/udev/rules.d/70-halokey.rules</span>{t(" (the .deb installs it; see packaging/linux for manual setup)")}</li>
+        <li>{t("Linux needs a udev rule")}{colon()}<span class="mono">/etc/udev/rules.d/70-lackey.rules</span>{t(" (the .deb installs it; see packaging/linux for manual setup)")}</li>
         <li>{t("Replug the receiver after installing the rule")}</li>
         <li>{t("Press any key to wake the unit from standby; holding the power key turns it off")}</li>
       </ol>
@@ -169,7 +169,7 @@
   </section>
   <section class="card" id="updates"><UpdateCard /></section>
   {#if note}<p class="bad">{note}</p>{/if}
-  <p class="about mono">HaloKey {snapshot?.version ?? "—"} · {snapshot?.configPath ?? "—"}</p>
+  <p class="about mono">Lackey {snapshot?.version ?? "—"} · {snapshot?.configPath ?? "—"}</p>
 </div>
 
 <style>

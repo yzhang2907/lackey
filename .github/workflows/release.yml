@@ -70,9 +70,9 @@ jobs:
       # Skipped when the secret is not set (e.g. in a fork), keeping the ad-hoc signing from tauri.conf.json.
       # This repository must not fall back to ad-hoc, though: if the secret were lost, an ad-hoc release would make users lose the grant after updating
       - name: Require macOS signing certificate
-        if: runner.os == 'macOS' && github.repository == 'jiangzhuo/halokey' && env.HAS_MACOS_CERT != 'true'
+        if: runner.os == 'macOS' && github.repository == 'yzhang2907/lackey' && env.HAS_MACOS_CERT != 'true'
         run: |
-          echo "::error::MACOS_SIGNING_CERT is not set; jiangzhuo/halokey must not ship ad-hoc signed macOS builds"
+          echo "::error::MACOS_SIGNING_CERT is not set; yzhang2907/lackey must not ship ad-hoc signed macOS builds"
           exit 1
       - name: Import macOS signing certificate
         if: runner.os == 'macOS' && env.HAS_MACOS_CERT == 'true'
@@ -81,7 +81,7 @@ jobs:
           MACOS_SIGNING_CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
         run: |
           set -euo pipefail
-          keychain="$RUNNER_TEMP/halokey-signing.keychain-db"
+          keychain="$RUNNER_TEMP/lackey-signing.keychain-db"
           keychain_password=$(openssl rand -hex 16)
           echo "$MACOS_SIGNING_CERT" | base64 --decode > "$RUNNER_TEMP/signing.p12"
           security create-keychain -p "$keychain_password" "$keychain"
@@ -92,7 +92,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
           # tauri passes only -s <identity>, not --keychain, so codesign looks for the private key through the search list
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          sha1=$(security find-certificate -c "halokey Code Signing" -Z "$keychain" | awk '/^SHA-1 hash:/ {print $3}')
+          sha1=$(security find-certificate -c "lackey Code Signing" -Z "$keychain" | awk '/^SHA-1 hash:/ {print $3}')
           if [ "$sha1" != "$MACOS_SIGNING_CERT_SHA1" ]; then
             echo "::error::signing certificate SHA-1 '$sha1' does not match MACOS_SIGNING_CERT_SHA1; changing it would revoke every user's Accessibility grant"
             exit 1
@@ -101,7 +101,7 @@ jobs:
           echo "APPLE_SIGNING_IDENTITY=$sha1" >> "$GITHUB_ENV"
       # Do not add --no-sign: it would also skip signing the update packages (.sig)
       - name: Build bundles
-        working-directory: apps/halokey
+        working-directory: apps/lackey
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -117,7 +117,7 @@ jobs:
             *) triple=x86_64-apple-darwin ;;
           esac
           # The .app name follows productName in tauri.conf.json
-          product=$(python3 -c "import json; print(json.load(open('apps/halokey/tauri.conf.json'))['productName'])")
+          product=$(python3 -c "import json; print(json.load(open('apps/lackey/tauri.conf.json'))['productName'])")
           app="target/$triple/release/bundle/macos/$product.app"
           codesign --verify --strict --verbose=2 "$app"
           requirement=$(codesign -d -r- "$app" 2>&1 | sed -n 's/^designated => //p')
@@ -126,7 +126,7 @@ jobs:
             shopt -s nocasematch
             case "$requirement" in
               *"certificate root = H\"$MACOS_SIGNING_CERT_SHA1\""*) ;;
-              *) echo "::error::app is not signed with the halokey certificate"; exit 1 ;;
+              *) echo "::error::app is not signed with the lackey certificate"; exit 1 ;;
             esac
           fi
       - name: Collect bundles
@@ -144,8 +144,8 @@ jobs:
             *) arch=; triple= ;;
           esac
           if [ -n "$arch" ]; then
-            product=$(python3 -c "import json; print(json.load(open('apps/halokey/tauri.conf.json'))['productName'])")
-            version=$(python3 -c "import json; print(json.load(open('apps/halokey/tauri.conf.json'))['version'])")
+            product=$(python3 -c "import json; print(json.load(open('apps/lackey/tauri.conf.json'))['productName'])")
+            version=$(python3 -c "import json; print(json.load(open('apps/lackey/tauri.conf.json'))['version'])")
             src="target/$triple/release/bundle/macos"
             cp "$src/$product.app.tar.gz" "dist/${product}_${version}_${arch}.app.tar.gz"
             cp "$src/$product.app.tar.gz.sig" "dist/${product}_${version}_${arch}.app.tar.gz.sig"
@@ -153,7 +153,7 @@ jobs:
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:
-          name: halokey-${{ matrix.name }}
+          name: lackey-${{ matrix.name }}
           path: dist/*
           if-no-files-found: error
 

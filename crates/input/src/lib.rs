@@ -10,8 +10,8 @@
 
 use std::fmt;
 
-use halokey_host::KeyEntry;
-use halokey_i18n::tr;
+use lackey_host::KeyEntry;
+use lackey_i18n::tr;
 
 pub use bridge::KeyBridge;
 

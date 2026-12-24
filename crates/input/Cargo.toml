@@ -1,6 +1,6 @@
 [package]
-name = "halokey-input"
-description = "Input injection backends for halokey: uinput on Linux (CGEvent and SendInput to follow)."
+name = "lackey-input"
+description = "Input injection backends for lackey: uinput on Linux (CGEvent and SendInput to follow)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,9 +8,9 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-halokey-i18n = { path = "../i18n" }
-halokey-host = { path = "../host" }
-halokey-proto = { path = "../proto" }
+lackey-i18n = { path = "../i18n" }
+lackey-host = { path = "../host" }
+lackey-proto = { path = "../proto" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 evdev = "0.13.2"
