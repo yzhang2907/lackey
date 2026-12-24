@@ -48,7 +48,7 @@ device ──vendor event──▶ hid ──▶ host (gesture router, layers) �
                                                                    └─▶ shell command
 ```
 
-The heartbeat keeps the device in vendor-event mode. When HaloKey stops, suspends, or the machine sleeps, it hands control back so the firmware types its stored table again.
+The heartbeat keeps the device in vendor-event mode. When HaloKey stops, suspends, or the machine sleeps, it hands control back so the firmware types its stored table again. If the key unit drops off while the receiver stays plugged in, HaloKey releases every key it is holding; it asks the receiver whether the unit is online every 10 s, or every 2 s while a key is held.
 
 ## 4. The halo overlay
 

@@ -35,6 +35,8 @@ pub const ECHO_TIMEOUT: Duration = Duration::from_secs(5);
 pub const RETRY_INTERVAL: Duration = Duration::from_secs(1);
 /// 本体在线状态的复查间隔；按键事件和电量广播也会即时把状态置为在线。
 pub const ONLINE_RECHECK: Duration = Duration::from_secs(10);
+/// 有键按住时的复查间隔：本体掉线后收不到松开，要尽快发现。
+pub const ONLINE_RECHECK_HOLDING: Duration = Duration::from_secs(2);
 /// 光环菜单无操作多久后自动关闭。
 pub const HALO_TIMEOUT: Duration = Duration::from_secs(4);
 /// 光环菜单选项执行时使用的按键所有者编号。
@@ -227,6 +229,15 @@ fn initial_snapshot(config: &Config) -> Snapshot {
     }
 }
 
+/// 距下次在线复查多久。上次查询出错就仍用长间隔：超时会把设备线程堵 [`REPLY_TIMEOUT`]，不能每 2 秒来一次。
+fn online_recheck_interval(holding: bool, last_failed: bool) -> Duration {
+    if holding && !last_failed {
+        ONLINE_RECHECK_HOLDING
+    } else {
+        ONLINE_RECHECK
+    }
+}
+
 /// 新键位已装上：写进快照；启动时的键位文件错误已不成立，还在显示就清掉。
 fn keymap_installed(snapshot: &mut Snapshot, map: HostKeymap, startup_error: Option<&str>) {
     snapshot.keymap = Some(map);
@@ -399,8 +410,9 @@ impl Worker {
         };
         // 还没到间隔或依旧失败：继续用记录器，下次按键再试。
         if let Some(Ok(injector)) = retry.attempt(Instant::now()) {
-            if let Some(old) = self.injector.as_mut() {
-                self.bridge.release_all(old.as_mut());
+            // 记录器上"按住"的键没有真的按下：连同手势状态一起清掉，还按着的控件要先松开再用。
+            if self.bridge.is_holding() {
+                self.release_all_input(true);
             }
             self.injector = Some(injector);
             if let Some(retry) = self.injector_retry.take() {
@@ -557,21 +569,10 @@ impl Worker {
     }
 
     fn set_keymap(&mut self, map: HostKeymap) {
-        self.close_halo();
-        if let Some(runner) = self.runner.as_mut() {
-            runner.cancel();
-        }
+        // 键位相同时 configure 什么都不做，所以先单独取消，不能靠它松开。
+        self.release_all_input(true);
         let transitions = self.router.configure(Some(map.clone()));
         self.apply(transitions);
-        if let Some(injector) = self.injector.as_mut() {
-            for (index, e) in self.bridge.release_all(injector.as_mut()) {
-                self.fail(tr!(
-                    "控件 {index} 松开失败：{e}",
-                    "Control {index}: release failed: {e}",
-                    "コントロール {index}：キーを離せませんでした：{e}"
-                ));
-            }
-        }
         let startup_error = self.config.startup_error.clone();
         self.update(|s| keymap_installed(s, map, startup_error.as_deref()));
         self.refresh_layers();
@@ -636,15 +637,7 @@ impl Worker {
         // 重连后设备灯光状态未知：忘掉上次写入，让 Layer 0 背光重新写一次。
         self.lighting.failed();
         self.refresh_layers();
-        match transport.query_online(REPLY_TIMEOUT) {
-            Ok(online) => self.update(|s| s.online = Some(online)),
-            Err(e) => self.fail(tr!(
-                "在线查询失败：{e}",
-                "Online status query failed: {e}",
-                "オンライン状態の確認に失敗しました：{e}"
-            )),
-        }
-        self.drain_stray();
+        let mut online_check_failed = !self.check_online(transport);
         let mut last_online_check = Instant::now();
         self.last_activity = Instant::now();
         self.paused = false;
@@ -797,24 +790,11 @@ impl Worker {
                 self.close_halo();
             }
             // 接收器刚插上时无线链路可能还没恢复，首次查询会答"离线"；定期复查。
-            if last_online_check.elapsed() >= ONLINE_RECHECK {
+            if last_online_check.elapsed()
+                >= online_recheck_interval(self.bridge.is_holding(), online_check_failed)
+            {
+                online_check_failed = !self.check_online(transport);
                 last_online_check = Instant::now();
-                match transport.query_online(REPLY_TIMEOUT) {
-                    Ok(online) => {
-                        let was_online = self.snapshot().online == Some(true);
-                        self.update(|s| s.online = Some(online));
-                        if online && !was_online {
-                            // 本体刚上线：之前失败的背光写入在这里补一次。
-                            self.refresh_layers();
-                        }
-                    }
-                    Err(e) => self.fail(tr!(
-                        "在线查询失败：{e}",
-                        "Online status query failed: {e}",
-                        "オンライン状態の確認に失敗しました：{e}"
-                    )),
-                }
-                self.drain_stray();
             }
             // 本体醒来后补读设备键位（只在启动时没读到、且用户没给配置的情况下）。
             if keymap_pending && self.snapshot().online == Some(true) {
@@ -869,7 +849,7 @@ impl Worker {
                     && !self.bridge.is_holding()
                     && watch.is_some()
                 {
-                    self.release_all_input();
+                    self.release_all_input(false);
                     if let Err(e) = transport.set_software_online(false) {
                         self.fail(tr!(
                             "交还控制失败：{e}",
@@ -896,6 +876,43 @@ impl Worker {
 
     fn snapshot(&self) -> Snapshot {
         self.snapshot.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// 查一次本体是否在线；返回查询是否成功。出错、超时只报错，不当作离线。
+    fn check_online(&mut self, transport: &mut Transport) -> bool {
+        let result = transport.query_online(REPLY_TIMEOUT);
+        // 等回复期间收到的帧都早于回复，先处理：否则刚按下的键会排在"离线"之后，漏掉松开。
+        self.drain_stray();
+        match result {
+            Ok(online) => {
+                self.set_online(online);
+                true
+            }
+            Err(e) => {
+                self.fail(tr!(
+                    "在线查询失败：{e}",
+                    "Online status query failed: {e}",
+                    "オンライン状態の確認に失敗しました：{e}"
+                ));
+                false
+            }
+        }
+    }
+
+    /// 记下在线查询的答复。一次"离线"就算数：那是接收器明确答的 status 字节，不是超时；
+    /// 误判只是松开按住的键，漏判则键一直按着。
+    fn set_online(&mut self, online: bool) {
+        let before = self.snapshot().online;
+        self.update(|s| s.online = Some(online));
+        if online {
+            if before != Some(true) {
+                // 本体刚上线：之前失败的背光写入在这里补一次。
+                self.refresh_layers();
+            }
+        } else if before != Some(false) || self.bridge.is_holding() {
+            // 只在真的掉线时做一次；已经记为离线却还有键按着（例如上次松开失败）也要补松。
+            self.release_all_input(false);
+        }
     }
 
     fn drain_stray(&mut self) {
@@ -929,7 +946,13 @@ impl Worker {
         if let Some((kind, value)) = settings::parse_state_notice(frame) {
             match kind {
                 settings::NOTICE_STANDBY => self.update(|s| s.standby = Some(value == 1)),
-                _ => self.update(|s| s.link = Some(value == 1)),
+                _ => {
+                    self.update(|s| s.link = Some(value == 1));
+                    if value == 0 {
+                        // 本体断开、接收器还在：松开事件不会来了。
+                        self.release_all_input(false);
+                    }
+                }
             }
             return false;
         }
@@ -1155,14 +1178,16 @@ impl Worker {
     }
 
     /// 松开并忘掉一切输入状态：关光环、取消动作与手势、松开所有按住的键。
-    fn release_all_input(&mut self) {
+    /// `quarantine` 见 [`GestureRouter::cancel`]：链路还在时用 `true`，仍按着的控件要先松开；
+    /// 断线、离线时用 `false`，松开事件可能已经丢了，等它会吞掉下一次按下。
+    fn release_all_input(&mut self, quarantine: bool) {
         self.close_halo();
         // 被吞掉的按下可能永远等不到松开；留着会把下一次真正的松开也吞掉，键就一直按住。
         self.halo_swallowed.clear();
         if let Some(runner) = self.runner.as_mut() {
             runner.cancel();
         }
-        let transitions = self.router.cancel(false);
+        let transitions = self.router.cancel(quarantine);
         self.apply(transitions);
         if let Some(injector) = self.injector.as_mut() {
             for (index, e) in self.bridge.release_all(injector.as_mut()) {
@@ -1178,7 +1203,7 @@ impl Worker {
     }
 
     fn teardown(&mut self, transport: &mut Transport) {
-        self.release_all_input();
+        self.release_all_input(false);
         let _ = transport.set_software_online(false);
         self.paused = false;
         self.update(|s| {
@@ -1726,11 +1751,100 @@ mod tests {
         // 键 2 的按下被光环吞掉，松开之前连接断了。
         rig.key(Control::Key2, true);
         assert!(rig.worker.halo_swallowed.contains(&Control::Key2.index()));
-        rig.worker.release_all_input();
+        rig.worker.release_all_input(false);
         assert!(rig.take_keys().is_empty());
         rig.key(Control::Key2, true);
         rig.key(Control::Key2, false);
         assert_eq!(rig.take_keys(), vec![(0x28, true), (0x28, false)]);
         assert!(!rig.worker.bridge.is_holding());
+    }
+
+    #[test]
+    fn going_offline_releases_held_keys_once() {
+        let mut rig = Rig::new();
+        rig.worker.set_online(true);
+        rig.key(Control::Key2, true);
+        assert_eq!(rig.take_keys(), vec![(0x28, true)]);
+        // 仍在线：不动按住的键。
+        rig.worker.set_online(true);
+        assert!(rig.take_keys().is_empty());
+        rig.worker.set_online(false);
+        assert_eq!(rig.take_keys(), vec![(0x28, false)]);
+        rig.events.lock().unwrap().clear();
+        rig.worker.set_online(false);
+        assert!(rig.take_keys().is_empty());
+        assert!(rig.events.lock().unwrap().is_empty(), "不重复处理");
+        // 松开事件丢了，重新上线后的第一下就要有效。
+        rig.key(Control::Key2, true);
+        assert_eq!(rig.take_keys(), vec![(0x28, true)]);
+    }
+
+    #[test]
+    fn keys_held_while_already_marked_offline_are_released() {
+        let mut rig = Rig::new();
+        for before in [Some(false), None] {
+            rig.key(Control::Key2, true);
+            rig.worker.update(|s| s.online = before);
+            rig.worker.set_online(false);
+            assert_eq!(rig.take_keys(), vec![(0x28, true), (0x28, false)]);
+        }
+    }
+
+    #[test]
+    fn a_link_loss_notice_releases_keys_and_closes_the_halo() {
+        let mut rig = Rig::new();
+        rig.key(Control::Key2, true);
+        rig.key(Control::Key3, true);
+        assert!(rig.worker.halo.is_some());
+        rig.take_keys();
+        // 链路恢复、待机通知都不松开。
+        rig.frame(&[0x0B, settings::NOTICE_LINK, 1]);
+        rig.frame(&[0x0B, settings::NOTICE_STANDBY, 1]);
+        assert!(rig.take_keys().is_empty());
+        rig.frame(&[0x0B, settings::NOTICE_LINK, 0]);
+        assert_eq!(rig.take_keys(), vec![(0x28, false)]);
+        assert!(rig.worker.halo.is_none());
+        let events = rig.events.lock().unwrap();
+        assert!(events.iter().any(|e| matches!(e, Event::HaloHide)));
+    }
+
+    #[test]
+    fn saving_the_same_keymap_still_releases_held_keys() {
+        let mut rig = Rig::new();
+        rig.key(Control::Key2, true);
+        rig.worker.set_keymap(test_keymap());
+        assert_eq!(rig.take_keys(), vec![(0x28, true), (0x28, false)]);
+        // 手势状态也清了：迟到的松开没有作用，下一次按下正常。
+        rig.key(Control::Key2, false);
+        assert!(rig.take_keys().is_empty());
+        rig.key(Control::Key2, true);
+        assert_eq!(rig.take_keys(), vec![(0x28, true)]);
+    }
+
+    #[test]
+    fn a_recovered_injector_starts_without_stale_holds() {
+        let mut rig = Rig::new();
+        rig.key(Control::Key2, true);
+        rig.take_keys();
+        let fresh = Arc::new(Mutex::new(Vec::new()));
+        let keys = fresh.clone();
+        rig.worker.injector_retry = Some(InjectorRetry {
+            factory: Box::new(move || Ok(Box::new(SharedInjector(keys.clone())))),
+            last_attempt: Instant::now() - InjectorRetry::INTERVAL,
+            error: String::new(),
+        });
+        // 恢复发生在松开事件里：旧注入器松开，新注入器上什么都没有。
+        rig.key(Control::Key2, false);
+        assert_eq!(rig.take_keys(), vec![(0x28, false)]);
+        assert!(fresh.lock().unwrap().is_empty());
+        rig.key(Control::Key2, true);
+        assert_eq!(*fresh.lock().unwrap(), vec![(0x28, true)]);
+    }
+
+    #[test]
+    fn online_is_rechecked_sooner_while_holding_unless_queries_fail() {
+        assert_eq!(online_recheck_interval(false, false), ONLINE_RECHECK);
+        assert_eq!(online_recheck_interval(true, false), ONLINE_RECHECK_HOLDING);
+        assert_eq!(online_recheck_interval(true, true), ONLINE_RECHECK);
     }
 }
