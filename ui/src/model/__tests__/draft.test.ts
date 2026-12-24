@@ -63,6 +63,15 @@ describe("draft reducer", () => {
     d = setTapCount(select(d, { layer: 0, index: 0, gesture: "press" }), 99);
     expect(controlAt(d.map!, 0, 0)!.pressTapCount).toBe(20);
   });
+  it("allows toggle hold on every key gesture but never on rotation", () => {
+    let d = loadSaved(initialDraft(), load());
+    for (const gesture of ["press", "double", "long"] as const) d = setBehavior(select(d, { layer: 0, index: 3, gesture }), "toggle");
+    expect(controlAt(d.map!, 0, 3)).toMatchObject({ pressBehavior: "toggle", doublePressBehavior: "toggle", longPressBehavior: "toggle" });
+    const before = JSON.stringify(d.map);
+    // 选中从按键切到旋转后，切换按住既带不过去，也设不上。
+    for (const layer of [0, 1]) for (const index of [4, 5]) for (const gesture of ["press", "double", "long"] as const) d = setBehavior(select(d, { layer, index, gesture }), "toggle");
+    expect(JSON.stringify(d.map)).toBe(before);
+  });
   it("refuses momentary layer on rotation and double press", () => {
     let d = loadSaved(initialDraft(), load());
     const before = JSON.stringify(d.map);

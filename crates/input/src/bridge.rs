@@ -233,4 +233,82 @@ mod tests {
         assert_eq!(rec.keys, vec![(left, true), (left, false)]);
         assert!(!bridge.is_holding());
     }
+
+    /// 控件 0、1 都把单击设成切换按住空格的路由器。
+    fn space_toggle_router() -> halokey_host::GestureRouter {
+        let mut map = halokey_host::HostKeymap::default_keymap();
+        for control in &mut map.controls[..2] {
+            control.press = vec![k(0x2C)];
+            control.press_behavior = halokey_host::LongPressBehavior::Toggle;
+        }
+        let mut router = halokey_host::GestureRouter::new();
+        router.configure(Some(map));
+        router
+    }
+
+    #[test]
+    fn toggles_sharing_a_key_release_it_only_when_both_are_off() {
+        use halokey_host::gesture::event;
+        let mut router = space_toggle_router();
+        let mut rec = RecordingInjector::default();
+        let mut bridge = KeyBridge::new();
+        let mut now = 0.0;
+        let mut click = |bridge: &mut KeyBridge, rec: &mut RecordingInjector, index| {
+            for pressed in [true, false] {
+                now += 0.1;
+                let applied = bridge.apply(rec, router.receive(event(index, pressed), now));
+                assert!(applied.failures.is_empty());
+            }
+        };
+        click(&mut bridge, &mut rec, 0);
+        click(&mut bridge, &mut rec, 1);
+        assert_eq!(rec.keys, vec![(k(0x2C), true)]);
+        click(&mut bridge, &mut rec, 0);
+        assert_eq!(rec.keys, vec![(k(0x2C), true)]);
+        assert!(bridge.is_holding());
+        click(&mut bridge, &mut rec, 1);
+        assert_eq!(rec.keys, vec![(k(0x2C), true), (k(0x2C), false)]);
+        assert!(!bridge.is_holding());
+    }
+
+    /// 按下时先记录再报错，模拟只提交了一部分的注入器。
+    #[derive(Default)]
+    struct FailingPress(RecordingInjector);
+
+    impl Injector for FailingPress {
+        fn press(&mut self, entries: &[KeyEntry]) -> Result<(), Error> {
+            self.0.press(entries)?;
+            Err(Error::Unsupported("test"))
+        }
+        fn release(&mut self, entries: &[KeyEntry]) -> Result<(), Error> {
+            self.0.release(entries)
+        }
+        fn mouse_button(&mut self, _: crate::MouseButton, _: bool) -> Result<(), Error> {
+            Ok(())
+        }
+        fn wheel(&mut self, _: i32, _: i32) -> Result<(), Error> {
+            Ok(())
+        }
+        fn pointer_move(&mut self, _: i32, _: i32) -> Result<(), Error> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn failed_toggle_press_is_released_and_leaves_no_latch() {
+        use halokey_host::gesture::event;
+        let mut router = space_toggle_router();
+        let mut bridge = KeyBridge::new();
+        let mut failing = FailingPress::default();
+        let applied = bridge.apply(&mut failing, router.receive(event(0, true), 0.0));
+        assert_eq!(applied.failures.len(), 1);
+        router.cancel_index(applied.failures[0].0);
+        assert_eq!(failing.0.keys, vec![(k(0x2C), true), (k(0x2C), false)]);
+        assert!(!bridge.is_holding());
+        // 没有残留的锁：松开后再按一次是重新按住，而不是解除。
+        let mut rec = RecordingInjector::default();
+        bridge.apply(&mut rec, router.receive(event(0, false), 0.1));
+        bridge.apply(&mut rec, router.receive(event(0, true), 0.2));
+        assert_eq!(rec.keys, vec![(k(0x2C), true)]);
+    }
 }

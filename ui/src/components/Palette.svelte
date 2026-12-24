@@ -81,7 +81,7 @@
     <div class="head">
       <span class="crumb">{actionMode ? crumb ?? "" : `${t(CONTROL_NAMES[sel.index] ?? "")} › ${t(gestureName[sel.gesture] ?? "")}`}</span>
       {#if !actionMode}<span class="quick">{#if sel.layer !== 0}<button class="ghost" title={t("透明继承")} onclick={() => (draft = setTransparent(draft))}>▽</button>{/if}<button class="ghost" title={`${t("不执行动作")} / ${t("关闭手势")}`} onclick={() => (draft = clearGesture(draft))}>⊠</button></span>{/if}
-      {#if !actionMode}<div class="mode"><OutputModeSegment {behavior} {count} allowHold={!rotation && sel.gesture !== "double"} onBehavior={(b) => (draft = setBehavior(draft, b))} onCount={(n) => (draft = setTapCount(draft, n))} /></div>{/if}
+      {#if !actionMode}<div class="mode"><OutputModeSegment {behavior} {count} allowHold={!rotation && sel.gesture !== "double"} allowToggle={!rotation} onBehavior={(b) => (draft = setBehavior(draft, b))} onCount={(n) => (draft = setTapCount(draft, n))} /></div>{/if}
     </div>
     {#if cat.keycaps}
       <KeyGrid keycaps={cat.keycaps} current={actionMode ? null : current} onPick={emitEntries} />

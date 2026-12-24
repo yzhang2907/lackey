@@ -22,7 +22,7 @@ export type HostAction =
   | { scroll: { _0: ScrollDelta } }
   | { halo: { _0: string } }
   | { [other: string]: unknown };
-export type Behavior = "hold" | "tap" | "burst";
+export type Behavior = "hold" | "tap" | "burst" | "toggle";
 export type Gesture = "press" | "double" | "long";
 export const GESTURES: readonly Gesture[] = ["press", "double", "long"];
 

@@ -56,6 +56,8 @@ Size: the content may be up to 32 KiB, counted as compact JSON (indentation and 
 - `press` is the keyboard entry list for a single press; `pressAction` overrides it when present. The same pair exists for `doublePress` / `longPress`; a missing pair disables that gesture.
 - Knob rotation (index 4, 5) only has a press action and no behaviors other than `hold`.
 - Behaviors: `hold` follows the physical press, `tap` sends one pulse, `burst` sends `…TapCount` pulses (2–20). Double press cannot be `hold`.
+- `toggle` (toggle hold): the gesture starts holding the keyboard keys and mouse buttons of its entry list, and the next press of the same control releases them. Releasing the control does nothing, and the press that ends the hold triggers nothing else, whatever layer is active. It works on press, double press and long press of index 0–3; rotation (index 4, 5) rejects it. If the entries contain nothing that can be held (no action, or only the wheel), it acts as `tap`; actions other than `keyboard` run once as usual.
+- A toggle hold has no timeout and sends no repeated key events of its own. It ends on the next press of the control, or when a keymap is saved, the app quits, the receiver is unplugged or the key unit goes offline. While it lasts, the idle hand-back waits. An open halo takes key and knob presses first (see §4), so closing it does not end the hold; press again.
 - `inheritedGestures` is only valid inside `layers`; listed gestures fall through to lower layers.
 
 ## 3. Entries and actions

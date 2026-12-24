@@ -2003,4 +2003,27 @@ mod tests {
         rig.worker.late_keymap(Ok(test_keymap()), now);
         assert_eq!(rig.worker.snapshot().last_error, None);
     }
+
+    #[test]
+    fn a_toggled_hold_ends_when_the_link_drops_or_the_keymap_is_saved() {
+        let mut map = test_keymap();
+        map.controls[1].press_behavior = halokey_host::LongPressBehavior::Toggle;
+        let endings: [fn(&mut Worker, HostKeymap); 3] = [
+            |w, _| w.set_online(false),
+            |w, _| w.release_all_input(false), // 拔接收器：teardown 走这里
+            |w, map| w.set_user_keymap(map),   // 保存一模一样的键位也算
+        ];
+        for end in endings {
+            let mut rig = Rig::new();
+            rig.worker.set_keymap(map.clone());
+            rig.key(Control::Key2, true);
+            rig.key(Control::Key2, false);
+            assert_eq!(rig.take_keys(), vec![(0x28, true)]);
+            end(&mut rig.worker, map.clone());
+            assert_eq!(rig.take_keys(), vec![(0x28, false)]);
+            // 锁也清掉了：下一次按下是重新按住，不是解除。
+            rig.key(Control::Key2, true);
+            assert_eq!(rig.take_keys(), vec![(0x28, true)]);
+        }
+    }
 }

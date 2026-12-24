@@ -567,3 +567,214 @@ fn example_knob_modes_cycles_with_knob_press_and_one_shot_tabs() {
         LightMode::Solid
     );
 }
+
+// ---- 切换按住（toggle）----
+
+const TOGGLE: LongPressBehavior = LongPressBehavior::Toggle;
+
+/// 控件 0–3 三个手势都用切换按住。
+fn toggle_map(with_double: bool, with_long: bool) -> HostKeymap {
+    let mut m = map(with_double, with_long, TOGGLE);
+    for c in m.controls.iter_mut().filter(|c| c.index < 4) {
+        c.press_behavior = TOGGLE;
+        c.double_press_behavior = TOGGLE;
+    }
+    m
+}
+
+#[test]
+fn toggle_press_latches_until_the_next_press_and_ignores_releases() {
+    for index in 0..4 {
+        let mut r = router(toggle_map(false, false));
+        for round in 0..3 {
+            let t = f64::from(round) * 1000.0;
+            assert_eq!(r.receive(down(index), t), vec![begin(index, single())]);
+            // 没松开前的重复 down 不算第二次按下。
+            assert_eq!(r.receive(down(index), t + 0.05), vec![]);
+            assert_eq!(r.receive(up(index), t + 0.1), vec![]);
+            assert_eq!(r.advance(t + 900.0), vec![]);
+            assert_eq!(r.receive(down(index), t + 901.0), vec![end(index)]);
+            assert_eq!(r.advance(t + 910.0), vec![]);
+            assert_eq!(r.receive(up(index), t + 911.0), vec![]);
+        }
+    }
+}
+
+#[test]
+fn toggle_double_press_latches_and_one_press_unlatches_without_a_new_gesture() {
+    let mut r = router(toggle_map(true, true));
+    r.receive(down(0), 0.0);
+    r.receive(up(0), 0.1);
+    r.receive(down(0), 0.2);
+    assert_eq!(r.receive(up(0), 0.3), vec![begin(0, double())]);
+    assert_eq!(r.advance(50.0), vec![]);
+    // 解除的这一下按得再久也不触发长按，松开后也不等双击。
+    assert_eq!(r.receive(down(0), 51.0), vec![end(0)]);
+    assert_eq!(r.advance(55.0), vec![]);
+    assert_eq!(r.receive(up(0), 56.0), vec![]);
+    assert_eq!(r.advance(60.0), vec![]);
+}
+
+#[test]
+fn toggle_single_press_latches_after_the_double_press_window() {
+    let mut r = router(toggle_map(true, false));
+    r.receive(down(0), 0.0);
+    assert_eq!(r.receive(up(0), 0.1), vec![]);
+    assert_eq!(r.advance(0.35), vec![begin(0, single())]);
+    assert_eq!(r.receive(down(0), 1.0), vec![end(0)]);
+    assert_eq!(r.receive(up(0), 1.1), vec![]);
+    assert_eq!(r.advance(2.0), vec![]);
+}
+
+#[test]
+fn toggle_long_press_latches_at_threshold_and_survives_release() {
+    let mut r = router(toggle_map(false, true));
+    r.receive(down(0), 0.0);
+    assert_eq!(r.advance(0.5), vec![begin(0, long())]);
+    assert_eq!(r.receive(up(0), 1.0), vec![]);
+    assert_eq!(r.advance(100.0), vec![]);
+    assert_eq!(r.receive(down(0), 101.0), vec![end(0)]);
+    assert_eq!(r.advance(102.0), vec![]);
+    assert_eq!(r.receive(up(0), 103.0), vec![]);
+}
+
+#[test]
+fn latched_control_unlatches_whatever_the_active_layer_says() {
+    use halokey_host::HostAction;
+    // Layer 1 把控件 0 改成长按连按、控件 2 改成 MO(2)；控件 1 用 TG(1) 切层，控件 3 是 OSL(3)。
+    let mut base = toggle_map(false, false);
+    base.controls[1].press_action = Some(HostAction::ToggleLayer(1));
+    base.controls[3].press_action = Some(HostAction::OneShotLayer(3));
+    let mut burst = ControlActionMap::new(0, double());
+    burst.long_press = Some(long());
+    burst.long_press_behavior = LongPressBehavior::Burst;
+    let mut momentary = ControlActionMap::new(2, vec![]);
+    momentary.press_action = Some(HostAction::MomentaryLayer(2));
+    let mut r = router(with_layer(base, 1, vec![burst, momentary]));
+    for index in [0, 2] {
+        assert_eq!(r.receive(down(index), 0.0), vec![begin(index, single())]);
+        assert_eq!(r.receive(up(index), 0.1), vec![]);
+    }
+    r.receive(down(1), 1.0);
+    r.receive(up(1), 1.1);
+    r.receive(down(3), 1.2);
+    r.receive(up(3), 1.3);
+    assert_eq!(r.active_layers(), vec![1, 3]);
+    for index in [0, 2] {
+        assert_eq!(r.receive(down(index), 2.0), vec![end(index)]);
+        // 被消费的按下既不切层，也不用掉一次性层。
+        assert_eq!(r.active_layers(), vec![1, 3]);
+        assert_eq!(r.advance(4.0), vec![]);
+        assert_eq!(r.receive(up(index), 5.0), vec![]);
+    }
+    // 之后才按当前层执行。
+    assert_eq!(r.receive(down(2), 6.0), vec![]);
+    assert_eq!(r.active_layers(), vec![1, 2]);
+}
+
+#[test]
+fn cancel_and_configure_release_latches_and_the_next_press_latches_again() {
+    for quarantine in [false, true] {
+        let mut r = router(toggle_map(false, false));
+        r.receive(down(0), 0.0);
+        r.receive(up(0), 0.1);
+        r.receive(down(1), 0.2);
+        r.receive(up(1), 0.3);
+        assert_eq!(r.cancel(quarantine), vec![end(0), end(1)]);
+        assert_eq!(r.cancel(quarantine), vec![]);
+        assert_eq!(r.receive(down(0), 1.0), vec![begin(0, single())]);
+    }
+    let mut r = router(toggle_map(false, false));
+    r.receive(down(0), 0.0);
+    r.receive(up(0), 0.1);
+    assert_eq!(r.configure(Some(toggle_map(false, false))), vec![]);
+    assert_eq!(r.configure(Some(toggle_map(true, false))), vec![end(0)]);
+    assert_eq!(r.configure(Some(toggle_map(false, false))), vec![]);
+    assert_eq!(r.receive(down(0), 1.0), vec![begin(0, single())]);
+}
+
+#[test]
+fn cancel_index_clears_only_that_latch() {
+    let mut r = router(toggle_map(false, false));
+    for index in [0, 1] {
+        r.receive(down(index), 0.0);
+        r.receive(up(index), 0.1);
+    }
+    r.cancel_index(0);
+    assert_eq!(r.receive(down(0), 1.0), vec![begin(0, single())]);
+    assert_eq!(r.receive(down(1), 1.0), vec![end(1)]);
+}
+
+#[test]
+fn toggle_without_anything_holdable_only_taps() {
+    use halokey_proto::MouseCode;
+    for entries in [
+        vec![],
+        vec![KeyEntry::new(0)],
+        vec![KeyEntry::mouse(MouseCode::WheelUp)],
+        vec![KeyEntry::new(0), KeyEntry::mouse(MouseCode::WheelDown)],
+    ] {
+        let mut m = toggle_map(false, false);
+        m.controls[0].press = entries.clone();
+        let mut r = router(m);
+        for t in [0.0, 1.0] {
+            assert_eq!(r.receive(down(0), t), pulse(entries.clone(), 0));
+            assert_eq!(r.receive(up(0), t + 0.1), vec![]);
+        }
+        assert_eq!(r.cancel(false), vec![]);
+    }
+    // 鼠标左键的键码也是 0，但能按住。
+    let left = vec![KeyEntry::mouse(MouseCode::Button(1))];
+    let mut m = toggle_map(false, false);
+    m.controls[0].press = left.clone();
+    let mut r = router(m);
+    assert_eq!(r.receive(down(0), 0.0), vec![begin(0, left)]);
+    assert_eq!(r.receive(up(0), 0.1), vec![]);
+    assert_eq!(r.receive(down(0), 1.0), vec![end(0)]);
+}
+
+#[test]
+fn toggle_latches_on_two_controls_are_independent() {
+    let mut r = router(toggle_map(false, false));
+    assert_eq!(r.receive(down(0), 0.0), vec![begin(0, single())]);
+    r.receive(up(0), 0.1);
+    assert_eq!(r.receive(down(1), 0.2), vec![begin(1, single())]);
+    r.receive(up(1), 0.3);
+    assert_eq!(r.receive(down(0), 1.0), vec![end(0)]);
+    r.receive(up(0), 1.1);
+    assert_eq!(r.advance(2.0), vec![]);
+    assert_eq!(r.receive(down(1), 3.0), vec![end(1)]);
+}
+
+#[test]
+fn toggle_queued_behind_a_burst_starts_later_or_is_dropped_by_the_next_press() {
+    // 双击连按 20 次还没放完就又单击：切换按住先排队。
+    let mut m = toggle_map(true, false);
+    m.controls[0].double_press_behavior = LongPressBehavior::Burst;
+    m.controls[0].double_press_tap_count = 20;
+    for press_again_while_queued in [false, true] {
+        let mut r = router(m.clone());
+        r.receive(down(0), 0.0);
+        r.receive(up(0), 0.1);
+        r.receive(down(0), 0.2);
+        assert_eq!(r.receive(up(0), 0.3), vec![begin(0, double())]);
+        r.receive(down(0), 0.4);
+        r.receive(up(0), 0.45);
+        r.advance(0.8);
+        if press_again_while_queued {
+            r.receive(down(0), 0.9);
+            r.receive(up(0), 0.95);
+        }
+        let later: Vec<Transition> = (100..500)
+            .flat_map(|t| r.advance(f64::from(t) / 100.0))
+            .collect();
+        let latched = later.last() == Some(&begin(0, single()));
+        assert_eq!(latched, !press_again_while_queued);
+        assert_eq!(later.contains(&begin(0, single())), latched);
+        if latched {
+            assert_eq!(r.receive(down(0), 6.0), vec![end(0)]);
+        } else {
+            assert_eq!(later.last(), Some(&end(0)));
+        }
+    }
+}

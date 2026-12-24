@@ -82,7 +82,8 @@ export const setTransparent = (d: Draft) => mutate(d, (_m, c, g) => {
   return true;
 });
 export const setBehavior = (d: Draft, b: Behavior) => mutate(d, (_m, c, g) => {
-  if (isRotation(d.selection.index) && b === "hold") return false;
+  // 旋转没有松开事件，也没有"下一次按下"：保持按住和切换按住都不行（与 Rust 校验一致）。
+  if (isRotation(d.selection.index) && (b === "hold" || b === "toggle")) return false;
   if (g === "double" && b === "hold") return false;
   (c as any)[BKEY[g]] = b; return true;
 });

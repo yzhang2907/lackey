@@ -17,6 +17,8 @@ pub enum Error {
     /// 背光记录不是四盏灯。
     InvalidLightingCount,
     InvalidDoublePressBehavior,
+    /// 旋钮转动上设了"切换按住"。
+    ToggleOnRotation,
     InvalidInheritedGestures,
     UnsupportedGesture,
     InvalidName,
@@ -88,9 +90,14 @@ impl fmt::Display for Error {
                 "バックライトの設定には 4 つのライトが必要です。"
             ),
             Error::InvalidDoublePressBehavior => tr!(
-                "双击动作不能保持按住，请选择按一次或连按。",
-                "A double press cannot hold the key; choose tap once or burst.",
-                "ダブルではキーを押し続けられません。1 回押すか連打を選んでください。"
+                "双击动作不能保持按住，请选择按一次、连按或切换按住。",
+                "A double press cannot hold the key; choose tap once, burst or toggle hold.",
+                "ダブルではキーを押し続けられません。1 回押す、連打、押して切替のいずれかを選んでください。"
+            ),
+            Error::ToggleOnRotation => tr!(
+                "旋钮转动不支持切换按住，请选择按一次或连按。",
+                "Knob turns do not support toggle hold; choose tap once or burst.",
+                "ノブの回転では「押して切替」は使えません。1 回押すか連打を選んでください。"
             ),
             Error::InvalidLongPressTapCount => tr!(
                 "长按连按次数应为 2–20 次。",

@@ -125,6 +125,43 @@ fn rotation_has_no_gestures_and_entries_are_validated() {
 }
 
 #[test]
+fn toggle_round_trips_on_keys_and_is_rejected_on_rotation() {
+    const TOGGLE: LongPressBehavior = LongPressBehavior::Toggle;
+    let mut map = keymap();
+    for control in map.controls.iter_mut().filter(|c| c.index < 4) {
+        control.press_behavior = TOGGLE;
+        control.double_press = Some(vec![KeyEntry::new(4)]);
+        control.double_press_behavior = TOGGLE;
+        control.long_press = Some(vec![KeyEntry::new(5)]);
+        control.long_press_behavior = TOGGLE;
+    }
+    let text = String::from_utf8(map.to_json().unwrap()).unwrap();
+    assert!(text.contains(r#""version":6"#) && text.contains(r#""pressBehavior":"toggle""#));
+    assert_eq!(HostKeymap::from_json(text.as_bytes()).unwrap(), map);
+
+    for index in [4usize, 5] {
+        for slot in 0..3 {
+            let mut map = keymap();
+            let control = &mut map.controls[index];
+            match slot {
+                0 => control.press_behavior = TOGGLE,
+                1 => control.double_press_behavior = TOGGLE,
+                _ => control.long_press_behavior = TOGGLE,
+            }
+            assert_eq!(map.validate(), Err(Error::ToggleOnRotation));
+            // 附加层里的旋转同样拒绝。
+            let mut layered = keymap();
+            layered.layers.push(HostLayer {
+                id: 1,
+                controls: vec![map.controls[index].clone()],
+                lighting: None,
+            });
+            assert_eq!(layered.validate(), Err(Error::ToggleOnRotation));
+        }
+    }
+}
+
+#[test]
 fn locking_and_one_shot_layers_fit_any_key_gesture_but_not_rotation() {
     for action in [
         HostAction::ToggleLayer(1),

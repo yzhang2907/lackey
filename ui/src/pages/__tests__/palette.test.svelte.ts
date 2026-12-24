@@ -44,6 +44,21 @@ describe("Keymap palette", () => {
     flushSync();
     expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({ pointerMove: { _0: { dx: 20, dy: 0 } } });
   });
+  it("offers toggle hold for keys, including double press, and hides it for rotation", () => {
+    setLang("zh");
+    const draft = $state<{ v: Draft }>({ v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "double" }) });
+    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
+    flushSync();
+    expect(byText("保持按住")).toBeUndefined();
+    byText("切换按住")!.click();
+    flushSync();
+    expect(controlAt(draft.v.map!, 0, 0)!.doublePressBehavior).toBe("toggle");
+    expect(byText("切换按住")!.classList.contains("on")).toBe(true);
+    buttons().find((b) => b.textContent?.includes("右旋"))!.click();
+    flushSync();
+    expect(byText("切换按住")).toBeUndefined();
+    expect(byText("短按一次")!.classList.contains("on")).toBe(true);
+  });
   it("keeps the Layer panel on double press with MO disabled and assigns TG / TO / OSL", () => {
     setLang("zh");
     const draft = $state<{ v: Draft }>({ v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "double" }) });

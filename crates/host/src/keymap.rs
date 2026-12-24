@@ -23,6 +23,8 @@ pub enum LongPressBehavior {
     Tap,
     /// 连按 N 次。
     Burst,
+    /// 按一次开始按住，同一控件再按一次松开；只能用在控件 0–3。
+    Toggle,
 }
 
 /// 可标记为透明继承的手势。
@@ -319,6 +321,17 @@ impl HostKeymap {
                 || !(2..=20).contains(&control.double_press_tap_count)
             {
                 return Err(Error::InvalidPressTapCount);
+            }
+            // 旋转只发按下事件，每格都是一次触发，切换按住没有意义；三个手势一并拒绝。
+            if control.index >= 4
+                && [
+                    control.press_behavior,
+                    control.double_press_behavior,
+                    control.long_press_behavior,
+                ]
+                .contains(&LongPressBehavior::Toggle)
+            {
+                return Err(Error::ToggleOnRotation);
             }
             if control.double_press_behavior == LongPressBehavior::Hold {
                 return Err(Error::InvalidDoublePressBehavior);

@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use halokey_proto::{Control, VendorKeyEvent};
+use halokey_proto::{Control, MouseCode, VendorKeyEvent};
 
 use crate::action::{HostAction, KeyEntry};
 use crate::keymap::{ControlActionMap, HostKeymap, LongPressBehavior};
@@ -87,6 +87,8 @@ pub struct GestureRouter {
     phases: BTreeMap<u8, Phase>,
     playback: BTreeMap<u8, Playback>,
     queues: BTreeMap<u8, Vec<KeyboardJob>>,
+    /// 切换按住：控件 → 它锁住的 hold 任务。物理松开不影响，同一控件下次按下才解除。
+    latched: BTreeMap<u8, u64>,
     next_job_id: u64,
     physical_down: BTreeSet<u8>,
     quarantined: BTreeSet<u8>,
@@ -126,7 +128,7 @@ impl GestureRouter {
     }
 
     /// 取消一切进行中的动作；`quarantine` 为真时，仍按住的物理键必须先松开才接受新动作。
-    /// 锁定层保留，一次性层丢弃。
+    /// 锁定层保留，一次性层丢弃，切换按住全部松开。
     pub fn cancel(&mut self, quarantine: bool) -> Vec<Transition> {
         let releases: Vec<Transition> = self
             .playback
@@ -140,6 +142,7 @@ impl GestureRouter {
         self.one_shot = None;
         self.playback.clear();
         self.queues.clear();
+        self.latched.clear();
         if quarantine {
             self.quarantined.extend(self.physical_down.iter().copied());
         } else {
@@ -150,11 +153,13 @@ impl GestureRouter {
     }
 
     /// 发布失败只取消该控件的后续调度，其它控件的真实按住所有权继续保留。
+    /// 不产生 `End`：失败控件已经按下的键由 `KeyBridge` 自己补 up。
     pub fn cancel_index(&mut self, index: u8) {
         self.finish(index);
         self.layer_owners.remove(&index);
         self.playback.remove(&index);
         self.queues.remove(&index);
+        self.latched.remove(&index);
         if self.physical_down.contains(&index) {
             self.quarantined.insert(index);
         }
@@ -223,6 +228,14 @@ impl GestureRouter {
                                 self.phases
                                     .insert(index, id.map_or(Phase::Completed, Phase::Holding));
                                 transitions.extend(t);
+                            } else if control.long_press_behavior == LongPressBehavior::Toggle {
+                                self.phases.insert(index, Phase::Completed);
+                                transitions.extend(self.trigger(
+                                    index,
+                                    HostAction::Keyboard(entries),
+                                    LongPressBehavior::Toggle,
+                                    1,
+                                ));
                             } else {
                                 let burst = control.long_press_behavior == LongPressBehavior::Burst;
                                 self.phases.insert(
@@ -332,6 +345,11 @@ impl GestureRouter {
         }
         if event.pressed {
             if !self.physical_down.insert(index) || self.quarantined.contains(&index) {
+                return transitions;
+            }
+            // 切换按住中的控件：这一下只用来松开，先于连按与切层；不留手势状态，配对的松开也就无事可做。
+            if let Some(id) = self.latched.remove(&index) {
+                transitions.extend(self.release_hold(index, id));
                 return transitions;
             }
             if matches!(self.phases.get(&index), Some(Phase::Burst)) {
@@ -471,6 +489,14 @@ impl GestureRouter {
             }
             // 已松开的单/双击和旋转无法持续保持；旧 hold 设置继续解释为一次短按。
             HostAction::Keyboard(entries) => {
+                // 旋转已被校验拒绝；这里再挡一次，因为它没有"下一次按下"可以解除。
+                if behavior == LongPressBehavior::Toggle && index < 4 && holdable(&entries) {
+                    let (id, transitions) = self.enqueue(index, entries, 1, true, false);
+                    if let Some(id) = id {
+                        self.latched.insert(index, id);
+                    }
+                    return transitions;
+                }
                 let count = if behavior == LongPressBehavior::Burst {
                     count
                 } else {
@@ -638,6 +664,14 @@ impl GestureRouter {
         }
         self.last_time
     }
+}
+
+/// 有没有能一直按住的键：无动作和滚轮没有。空锁会一直占着控件，挡住空闲交还。
+fn holdable(entries: &[KeyEntry]) -> bool {
+    entries.iter().any(|e| match e.mouse_code() {
+        Some(code) => matches!(code, MouseCode::Button(_)),
+        None => e.code != 0,
+    })
 }
 
 /// 构造一个事件，测试与适配层共用。
