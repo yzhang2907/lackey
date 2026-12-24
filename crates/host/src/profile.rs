@@ -1,4 +1,5 @@
-//! 可导出 / 导入的命名配置。版本 2 内嵌 [`HostKeymap`]；版本 1 只有六个单键码，导入时迁移。
+//! Named configs that can be exported / imported. Version 2 embeds [`HostKeymap`]; version 1 has
+//! only six single keycodes and is migrated on import.
 
 use halokey_i18n::tr;
 use serde::{Deserialize, Serialize};
@@ -7,21 +8,21 @@ use crate::action::{is_uuid, KeyEntry};
 use crate::keymap::parse_size_limited;
 use crate::{Error, HostKeymap};
 
-/// 一份命名配置。
+/// A named config.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostProfile {
-    /// UUID 字符串。
+    /// UUID string.
     pub id: String,
-    /// 显示名称，1–80 字。
+    /// Display name, 1–80 characters.
     pub name: String,
     pub keymap: HostKeymap,
 }
 
 impl HostProfile {
-    /// 当前写出的版本。
+    /// Version currently written.
     pub const VERSION: u32 = 2;
 
-    /// 校验名称与键位表。
+    /// Validate the name and keymap.
     pub fn validate(&self) -> Result<(), Error> {
         if !is_uuid(&self.id) {
             return Err(Error::Json(tr!(
@@ -36,11 +37,12 @@ impl HostProfile {
         self.keymap.validate()
     }
 
-    /// 从 JSON 导入（含版本 1 迁移），大小上限同键位表。
+    /// Import from JSON (including version 1 migration), with the same size limits as the keymap.
     pub fn from_json(bytes: &[u8]) -> Result<HostProfile, Error> {
         let wire: Wire = serde_json::from_value(parse_size_limited(bytes)?)?;
         let keymap = match wire.version {
-            // 旧版只记录六个单键；迁移时保留标识、名称，不擅自增加手势。
+            // The old version records only six single keys; migration keeps the identifier and name
+            // and does not add gestures on its own.
             1 => {
                 let codes = wire.codes.ok_or(Error::UnsupportedVersion)?;
                 let bindings: Vec<(u8, Vec<KeyEntry>)> = codes
@@ -62,7 +64,7 @@ impl HostProfile {
         Ok(profile)
     }
 
-    /// 导出 JSON，始终为版本 2。
+    /// Export JSON, always as version 2.
     pub fn to_json(&self) -> Result<Vec<u8>, Error> {
         self.validate()?;
         Ok(serde_json::to_vec(&Wire {

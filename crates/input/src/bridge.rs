@@ -1,7 +1,10 @@
-//! 把手势状态机的 [`Transition`] 翻译成注入调用，并记住每个控件按住了什么。
+//! Turns the gesture state machine's [`Transition`]s into injection calls, and remembers what each
+//! control is holding.
 //!
-//! 与 olanzi 的 `VendorKeyBridge` 一致：同一个键被多个控件同时持有时，只在第一次按下
-//! 时真正按下、最后一次松开时真正松开；某控件注入失败只取消该控件，补 up 会重试。
+//! Same as olanzi's `VendorKeyBridge`: when several controls hold the same key at once, it is
+//! really pressed only on the first press and really released only on the last release; if
+//! injection fails for a control, only that control is cancelled, and sending the up events is
+//! retried.
 
 use std::collections::BTreeMap;
 
@@ -9,36 +12,37 @@ use halokey_host::{HostAction, KeyEntry, Transition};
 
 use crate::{Error, Injector};
 
-/// 一次 `apply` 的结果。
+/// Result of one `apply`.
 #[derive(Debug, Default)]
 pub struct Applied {
-    /// 需要由上层执行的非键盘动作（切换应用、宏）。
+    /// Non-keyboard actions for the upper layer to run (switch app, macro).
     pub execute: Vec<(u8, HostAction)>,
-    /// 注入失败的控件与错误；状态机应对这些控件调用 `cancel_index`。
+    /// Controls whose injection failed, with the errors; the state machine should call
+    /// `cancel_index` for them.
     pub failures: Vec<(u8, Error)>,
 }
 
-/// 键盘持有状态。
+/// Key holding state.
 #[derive(Debug, Default)]
 pub struct KeyBridge {
     held: BTreeMap<u8, Vec<KeyEntry>>,
     pending_release: Vec<u8>,
-    /// 成功注入的边沿计数。
+    /// Number of edges injected successfully.
     pub events: u64,
 }
 
 impl KeyBridge {
-    /// 新建。
+    /// Create.
     pub fn new() -> KeyBridge {
         KeyBridge::default()
     }
 
-    /// 当前是否有控件持有键。
+    /// Whether any control is currently holding a key.
     pub fn is_holding(&self) -> bool {
         !self.held.is_empty()
     }
 
-    /// 应用一批转换。
+    /// Apply a batch of transitions.
     pub fn apply(&mut self, injector: &mut dyn Injector, transitions: Vec<Transition>) -> Applied {
         let mut applied = Applied::default();
         self.retry_releases(injector, &mut applied);
@@ -71,7 +75,8 @@ impl KeyBridge {
             .collect()
     }
 
-    /// 为控件按下一组条目；已被其他控件持有的键不再重复按下。
+    /// Press a set of entries for a control; keys already held by other controls are not pressed
+    /// again.
     pub fn press(
         &mut self,
         injector: &mut dyn Injector,
@@ -82,7 +87,7 @@ impl KeyBridge {
             return Ok(());
         }
         let mut unique: Vec<KeyEntry> = Vec::new();
-        // 只有键盘页的 0 是"无动作"；鼠标页的 0 是左键。
+        // Only 0 on the keyboard page is "no action"; 0 on the mouse page is the left button.
         for entry in entries.iter().filter(|e| e.kind != 0x02 || e.code != 0) {
             if !unique.contains(entry) {
                 unique.push(*entry);
@@ -94,7 +99,8 @@ impl KeyBridge {
             .copied()
             .filter(|e| !others.contains(e))
             .collect();
-        // 即使注入器在部分提交后失败，也保留所有权并补 up，不能遗失已经按下的键。
+        // Even if the injector fails after a partial commit, keep ownership and send the up events;
+        // keys already pressed must not be lost.
         self.held.insert(index, unique);
         match injector.press(&fresh) {
             Ok(()) => {
@@ -108,7 +114,7 @@ impl KeyBridge {
         }
     }
 
-    /// 松开控件持有的条目；仍被其他控件持有的键保持按下。
+    /// Release the entries a control holds; keys still held by other controls stay pressed.
     pub fn release(&mut self, injector: &mut dyn Injector, index: u8) -> Result<(), Error> {
         let Some(entries) = self.held.get(&index).cloned() else {
             return Ok(());
@@ -139,7 +145,8 @@ impl KeyBridge {
         }
     }
 
-    /// 松开一切（退出、断开、配置切换时），从高 index 到低。
+    /// Release everything (on quit, disconnect or config change), from the highest index to the
+    /// lowest.
     pub fn release_all(&mut self, injector: &mut dyn Injector) -> Vec<(u8, Error)> {
         let mut failures = Vec::new();
         for index in self.held.keys().copied().rev().collect::<Vec<_>>() {
@@ -226,7 +233,7 @@ mod tests {
         assert_eq!((left.kind, left.code), (0x07, 0));
         let mut rec = RecordingInjector::default();
         let mut bridge = KeyBridge::new();
-        // 键盘页的 0 混在一起时仍被忽略。
+        // A keyboard-page 0 mixed in is still ignored.
         bridge.press(&mut rec, 0, &[k(0), left]).unwrap();
         assert_eq!(rec.keys, vec![(left, true)]);
         bridge.release(&mut rec, 0).unwrap();
@@ -234,7 +241,7 @@ mod tests {
         assert!(!bridge.is_holding());
     }
 
-    /// 控件 0、1 都把单击设成切换按住空格的路由器。
+    /// A router where controls 0 and 1 both have their press set to toggle hold Space.
     fn space_toggle_router() -> halokey_host::GestureRouter {
         let mut map = halokey_host::HostKeymap::default_keymap();
         for control in &mut map.controls[..2] {
@@ -271,7 +278,8 @@ mod tests {
         assert!(!bridge.is_holding());
     }
 
-    /// 按下时先记录再报错，模拟只提交了一部分的注入器。
+    /// Records the press before returning an error, simulating an injector that committed only part
+    /// of it.
     #[derive(Default)]
     struct FailingPress(RecordingInjector);
 
@@ -305,7 +313,8 @@ mod tests {
         router.cancel_index(applied.failures[0].0);
         assert_eq!(failing.0.keys, vec![(k(0x2C), true), (k(0x2C), false)]);
         assert!(!bridge.is_holding());
-        // 没有残留的锁：松开后再按一次是重新按住，而不是解除。
+        // No lock left behind: pressing again after release starts a new hold instead of ending
+        // one.
         let mut rec = RecordingInjector::default();
         bridge.apply(&mut rec, router.receive(event(0, false), 0.1));
         bridge.apply(&mut rec, router.receive(event(0, true), 0.2));

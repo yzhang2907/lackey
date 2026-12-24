@@ -1,60 +1,60 @@
-# 光环编辑器 + 扇形转盘 · 第 3 期实施计划
+# Halo editor + segmented wheel · Phase 3 implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 在键位页里新建 / 编辑 / 删除光环菜单（整页编辑器：环形预览 + 槽位列表 + 复用键码面板），屏幕上的转盘换成 Surface Dial 式扇形环，并能设置出现位置、大小与超时。
+**Goal:** Create / edit / delete halo menus on the keymap page (a full-page editor: ring preview + slot list + the reused keycode palette), replace the on-screen wheel with a Surface Dial style segmented ring, and make its position, size and timeout configurable.
 
-**Architecture:** 光环只是键位文件里的 `halos[]`，编辑全部走内存草稿（新增几个纯 reducer），保存仍经 `validate_keymap` → `save_keymap`。转盘窗口的内容由现有运行时事件驱动（`haloShow / haloSelect / haloHide`），本期只换渲染组件并让 Rust 按设置调整窗口大小与位置；超时经新的 `Command::SetHaloTimeout` 下发。应用偏好进 `settings.json`（新增 `halo` 段），通过通用的 `set_settings(patch)` 命令写入。
+**Architecture:** A halo is just an entry of `halos[]` in the keymap file, and all editing goes through the in-memory draft (with a few new pure reducers); saving still goes through `validate_keymap` → `save_keymap`. The content of the wheel window is driven by the existing runtime events (`haloShow / haloSelect / haloHide`); this phase only replaces the rendering component and lets Rust adjust the window size and position according to the settings; the timeout is sent through the new `Command::SetHaloTimeout`. App preferences go into `settings.json` (new `halo` section) and are written through the generic `set_settings(patch)` command.
 
-**Tech Stack:** Svelte 5 + TypeScript + vitest（`ui/`），Rust（`crates/runtime`、`apps/halokey`），Tauri 2 窗口 API（`set_size` / `set_position` / `center`）。
+**Tech Stack:** Svelte 5 + TypeScript + vitest (`ui/`), Rust (`crates/runtime`, `apps/halokey`), Tauri 2 window API (`set_size` / `set_position` / `center`).
 
-**Spec:** `docs/superpowers/specs/2026-10-17-settings-ui-redesign-design.md` §4.4 光环分类、§5.1 编辑器、§5.2 转盘悬浮窗、§6 "光环转盘"卡、§7 `settings.json`、§8 `get_settings / set_settings`、§12 第 3 期。
+**Spec:** `docs/superpowers/specs/2026-10-17-settings-ui-redesign-design.md` §4.4 halo category, §5.1 editor, §5.2 wheel overlay window, §6 "Halo wheel" card, §7 `settings.json`, §8 `get_settings / set_settings`, §12 phase 3.
 
 ## Global Constraints
 
-- 光环校验规则不变（Rust `Halo::validate`）：标识与名称非空且 ≤ 80 字，1–8 个选项，每个选项标签非空，动作不能是 `library` 或 `momentaryLayer`；引用的光环必须存在。前端编辑器在保存光环时做同样的检查并给中文提示，Rust 仍是最后一道门。
-- 转盘尺寸：小 / 中 / 大 = 外径 280 / 360 / 440 px，内径约 60%；N 个等分扇形从 12 点钟方向顺时针排；高亮扇形用强调色填充；中心圆显示高亮项名称；底部提示"拧旋钮选择 · 按下确认 · 按任意键取消"。
-- 出现位置：鼠标指针周围（默认）或屏幕中央；超时默认 4 秒，可选 2 / 4 / 6 / 10。
-- `settings.json` 形状（§7）：`{ "idleMinutes": 5, "halo": { "position": "pointer", "timeoutSeconds": 4, "size": "medium" } }`；`language / theme / closeToTray` 留第 5 期；缺省字段用默认值，旧文件照常读。
-- 配置里 `options` 只含有效项，顺序即槽位顺序；空槽位不写进文件。
-- 界面文字中文经 `t()`，英文表同步；每个任务结束 `npm test`、`npm run check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`python3 tools/check_docs.py` 全绿；提交英文，末尾 `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`。
-- 不新增依赖。
-- 调试：`cd ui && npm run dev` + `cargo run -p halokey-app`；发布：`npm run build` 后 `cargo build --release -p halokey-app`（`build.rs` 跟踪 `ui/dist`）。转盘窗口在浏览器里可用 `http://localhost:5177/halo.html` 看（mock 每 6 秒推一次假的 `haloShow`）。
+- The halo validation rules do not change (Rust `Halo::validate`): id and name are non-empty and ≤ 80 characters, 1–8 options, every option label is non-empty, the action cannot be `library` or `momentaryLayer`; a referenced halo must exist. The frontend editor makes the same checks with readable messages when saving a halo, and Rust remains the last gate.
+- Wheel size: small / medium / large = outer diameter 280 / 360 / 440 px, inner diameter about 60%; N equal wedges are arranged clockwise starting from 12 o'clock; the highlighted wedge is filled with the accent color; the center circle shows the name of the highlighted item; the hint at the bottom is "Turn the knob to choose · press to confirm · any key to cancel".
+- Position: around the mouse pointer (default) or screen center; the timeout defaults to 4 seconds, with 2 / 4 / 6 / 10 to choose from.
+- Shape of `settings.json` (§7): `{ "idleMinutes": 5, "halo": { "position": "pointer", "timeoutSeconds": 4, "size": "medium" } }`; `language / theme / closeToTray` are left for phase 5; missing fields use defaults, and old files are read as usual.
+- `options` in the config contains only valid items, in slot order; empty slots are not written to the file.
+- Interface text is Chinese through `t()`, with the English table kept in sync; at the end of every task `npm test`, `npm run check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and `python3 tools/check_docs.py` are all green; commits are in English, ending with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`.
+- Add no dependencies.
+- Debugging: `cd ui && npm run dev` + `cargo run -p halokey-app`; release: `cargo build --release -p halokey-app` after `npm run build` (`build.rs` tracks `ui/dist`). The wheel window can be viewed in a browser at `http://localhost:5177/halo.html` (the mock pushes a fake `haloShow` every 6 seconds).
 
 ## Review Focus
 
-1. **删除一个仍被手势或其它光环引用的光环**：不能让文件变成 Rust 会拒绝的状态（`MissingHalo`）。→ Task 1：`deleteHalo` 拒绝并返回引用位置；编辑器显示"被 X 引用，无法删除"。
-2. **编辑器里把自己选成某个槽位的动作（光环套自己）**：会死循环。→ Task 1 `haloActionAllowed` + Task 3 面板在光环分类里隐藏正在编辑的那个。
-3. **8 个槽位全空就点"保存光环"**：Rust 会拒绝（至少 1 项）；编辑器要先拦住并提示。→ Task 2 `haloProblems` 测试。
-4. **转盘只有 1 个或 2 个选项**：扇形仍要画对（1 个 = 整圆），选择 / 确认不崩。→ Task 4 `wedgePath` 测试覆盖 n=1、2、8。
-5. **旧 `settings.json` 没有 `halo` 段**：读出默认值，写回时不丢 `idleMinutes`。→ Task 5 Rust 单测 `settings_merge_keeps_unknown_and_defaults`。
+1. **Deleting a halo still referenced by a gesture or another halo**: the file must not end up in a state that Rust rejects (`MissingHalo`). → Task 1: `deleteHalo` refuses and returns the places that reference it; the editor shows "Referenced by X, cannot delete".
+2. **Choosing the halo itself as the action of one of its slots in the editor (a halo nested in itself)**: this would loop forever. → Task 1 `haloActionAllowed` + the Task 3 palette hides the halo being edited in the halo category.
+3. **Clicking "Save halo" with all 8 slots empty**: Rust would reject it (at least 1 item); the editor must stop it first and show a message. → Task 2 `haloProblems` test.
+4. **A wheel with only 1 or 2 options**: the wedges must still be drawn correctly (1 = full ring), and choosing / confirming must not crash. → The Task 4 `wedgePath` tests cover n=1, 2, 8.
+5. **An old `settings.json` without a `halo` section**: defaults are read, and `idleMinutes` is not lost on writing back. → Task 5 Rust unit test `settings_merge_keeps_unknown_and_defaults`.
 
 ---
 
-## 文件结构
+## File structure
 
 ```
 ui/src/model/draft.ts                 upsertHalo / deleteHalo / haloReferences / haloActionAllowed / newHaloId
-ui/src/model/halo.ts                  编辑器用的槽位模型：Slot、slotsFrom(halo)、haloFrom(slots)、haloProblems
-ui/src/model/__tests__/halo.test.ts   + draft.test.ts 追加
-ui/src/components/Palette.svelte      新增 mode="action" + onAction + excludeHalo + onEditHalo（新建 / 编辑入口）
-ui/src/components/RingPreview.svelte  SVG 8 槽环形预览（编辑器）
-ui/src/components/HaloWheel.svelte    转盘悬浮窗渲染（替换 HaloBubbles）
-ui/src/lib/wedge.ts                   wedgePath(n, i, outer, inner) 纯函数（预览与转盘共用）
-ui/src/pages/HaloEditor.svelte        整页编辑器
-ui/src/App.svelte                     页面路由加 "halo"（editing: id | null, returnTo）
-ui/src/pages/Keymap.svelte            把 onEditHalo 往上抛
-ui/src/pages/Settings.svelte          "光环转盘"卡（位置 / 超时 / 大小）
-ui/src/lib/tauri.ts                   AppSettings.halo、api.setSettings、haloShow 事件带 size
-ui/src/halo.ts                        挂 HaloWheel
-crates/runtime/src/lib.rs             Config.halo_timeout、Command::SetHaloTimeout
-apps/halokey/src/main.rs              AppSettings.halo、set_settings(patch)、HaloShow 按设置调窗口
-docs/03-config-format.md (+zh)        §4 光环：补"编辑器只写有效选项"一句
+ui/src/model/halo.ts                  slot model for the editor: Slot, slotsFrom(halo), haloFrom(slots), haloProblems
+ui/src/model/__tests__/halo.test.ts   + additions to draft.test.ts
+ui/src/components/Palette.svelte      new mode="action" + onAction + excludeHalo + onEditHalo (new / edit entries)
+ui/src/components/RingPreview.svelte  SVG 8-slot ring preview (editor)
+ui/src/components/HaloWheel.svelte    wheel overlay window rendering (replaces HaloBubbles)
+ui/src/lib/wedge.ts                   wedgePath(n, i, outer, inner) pure function (shared by preview and wheel)
+ui/src/pages/HaloEditor.svelte        full-page editor
+ui/src/App.svelte                     page routing gains "halo" (editing: id | null, returnTo)
+ui/src/pages/Keymap.svelte            pass onEditHalo upwards
+ui/src/pages/Settings.svelte          "Halo wheel" card (position / timeout / size)
+ui/src/lib/tauri.ts                   AppSettings.halo, api.setSettings, haloShow event carries size
+ui/src/halo.ts                        mount HaloWheel
+crates/runtime/src/lib.rs             Config.halo_timeout, Command::SetHaloTimeout
+apps/halokey/src/main.rs              AppSettings.halo, set_settings(patch), HaloShow adjusts the window according to the settings
+docs/03-config-format.md (+zh)        §4 halo: add the sentence "the editor writes only valid options"
 ```
 
 ---
 
-### Task 1: 草稿 reducer — 光环的增删改与引用检查
+### Task 1: Draft reducer — adding, deleting and changing halos, and the reference check
 
 **Files:**
 - Modify: `ui/src/model/draft.ts`
@@ -62,41 +62,41 @@ docs/03-config-format.md (+zh)        §4 光环：补"编辑器只写有效选�
 
 **Interfaces:**
 - Produces:
-  - `newHaloId(map: HostKeymap): string`（`halo-1`、`halo-2`… 取第一个未用的）
-  - `upsertHalo(d: Draft, halo: Halo): Draft`（按 `id` 替换或追加；标记 dirty）
-  - `haloReferences(map: HostKeymap, id: string): string[]`（中文描述列表：`"顶部按键 › 长按"`、`"Layer 1 · 中间按键 › 单击"`、`"光环「主菜单」槽位 7"`）
-  - `deleteHalo(d: Draft, id: string): { draft: Draft; blockedBy: string[] }`（有引用时不改草稿）
-  - `haloActionAllowed(action: HostAction, editingId: string | null): boolean`（禁 `library`、`momentaryLayer`、以及 `halo` 指向自己）
+  - `newHaloId(map: HostKeymap): string` (`halo-1`, `halo-2`… takes the first unused one)
+  - `upsertHalo(d: Draft, halo: Halo): Draft` (replace or append by `id`; marks dirty)
+  - `haloReferences(map: HostKeymap, id: string): string[]` (list of descriptions: `"顶部按键 › 长按"`, `"Layer 1 · 中间按键 › 单击"`, `"光环「Main menu」槽位 7"`)
+  - `deleteHalo(d: Draft, id: string): { draft: Draft; blockedBy: string[] }` (does not change the draft when there are references)
+  - `haloActionAllowed(action: HostAction, editingId: string | null): boolean` (forbids `library`, `momentaryLayer`, and `halo` pointing to itself)
 
-- [ ] **Step 1: 写失败的测试（追加到 `draft.test.ts`）**
+- [ ] **Step 1: Write the failing tests (append to `draft.test.ts`)**
 
 ```ts
 import { newHaloId, upsertHalo, deleteHalo, haloReferences, haloActionAllowed } from "../draft";
-// …放进文件顶部的 import 列表
+// … goes into the import list at the top of the file
 
 describe("draft halos", () => {
   const loadHalo = (): HostKeymap => JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/halo-menu.json"), "utf8"));
   it("allocates ids and upserts", () => {
     let d = loadSaved(initialDraft(), loadHalo());
     expect(newHaloId(d.map!)).toBe("halo-1");
-    d = upsertHalo(d, { id: "halo-1", name: "新建", options: [{ label: "A", action: { keyboard: { _0: [{ type: 2, code: 4 }] } } }] });
+    d = upsertHalo(d, { id: "halo-1", name: "New", options: [{ label: "A", action: { keyboard: { _0: [{ type: 2, code: 4 }] } } }] });
     expect(d.dirty).toBe(true);
     expect(d.map!.halos!.map((h) => h.id)).toEqual(["main", "more", "halo-1"]);
     expect(newHaloId(d.map!)).toBe("halo-2");
-    d = upsertHalo(d, { id: "main", name: "改名", options: d.map!.halos![0]!.options });
-    expect(d.map!.halos![0]!.name).toBe("改名");
+    d = upsertHalo(d, { id: "main", name: "Renamed", options: d.map!.halos![0]!.options });
+    expect(d.map!.halos![0]!.name).toBe("Renamed");
     expect(d.map!.halos).toHaveLength(3);
   });
   it("lists references and refuses to delete a referenced halo", () => {
     const m = loadHalo();
     expect(haloReferences(m, "main")).toEqual(["旋钮按下 › 单击"]);
-    expect(haloReferences(m, "more")).toEqual(["光环「主菜单」槽位 7"]);
+    expect(haloReferences(m, "more")).toEqual(["光环「Main menu」槽位 7"]);
     let d = loadSaved(initialDraft(), m);
     const r = deleteHalo(d, "more");
-    expect(r.blockedBy).toEqual(["光环「主菜单」槽位 7"]);
+    expect(r.blockedBy).toEqual(["光环「Main menu」槽位 7"]);
     expect(r.draft.map!.halos).toHaveLength(2);
     expect(r.draft.dirty).toBe(false);
-    d = upsertHalo(d, { id: "halo-1", name: "孤儿", options: [{ label: "x", action: { keyboard: { _0: [{ type: 2, code: 4 }] } } }] });
+    d = upsertHalo(d, { id: "halo-1", name: "Orphan", options: [{ label: "x", action: { keyboard: { _0: [{ type: 2, code: 4 }] } } }] });
     const r2 = deleteHalo(d, "halo-1");
     expect(r2.blockedBy).toEqual([]);
     expect(r2.draft.map!.halos!.map((h) => h.id)).toEqual(["main", "more"]);
@@ -104,7 +104,7 @@ describe("draft halos", () => {
   it("finds references inside layers", () => {
     let d = loadSaved(initialDraft(), loadHalo());
     d = assignAction(select(d, { layer: 2, index: 1, gesture: "long" }), { halo: { _0: "more" } });
-    expect(haloReferences(d.map!, "more")).toEqual(["光环「主菜单」槽位 7", "Layer 2 · 中间按键 › 长按"]);
+    expect(haloReferences(d.map!, "more")).toEqual(["光环「Main menu」槽位 7", "Layer 2 · 中间按键 › 长按"]);
   });
   it("blocks self-reference, library and layer actions in halo options", () => {
     expect(haloActionAllowed({ halo: { _0: "x" } }, "x")).toBe(false);
@@ -116,15 +116,15 @@ describe("draft halos", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** — `cd ui && npx vitest run src/model/__tests__/draft.test.ts` → 新用例失败（函数不存在）。
+- [ ] **Step 2: Run and confirm they fail** — `cd ui && npx vitest run src/model/__tests__/draft.test.ts` → the new cases fail (the functions do not exist).
 
-- [ ] **Step 3: 实现（追加到 `draft.ts`）**
+- [ ] **Step 3: Implement (append to `draft.ts`)**
 
 ```ts
 import type { Halo } from "./keymap";
 import { CONTROL_NAMES } from "./labels";
 
-// ---- 光环 ----
+// ---- Halos ----
 
 export function newHaloId(map: HostKeymap): string {
   const used = new Set((map.halos ?? []).map((h) => h.id));
@@ -142,13 +142,13 @@ export function upsertHalo(d: Draft, halo: Halo): Draft {
 
 const GESTURE_NAME = { press: "单击", double: "双击", long: "长按" } as const;
 
-/** 谁在用这个光环：基础层 / 各层的手势动作，以及其它光环的槽位。 */
+/** Who uses this halo: gesture actions of the base layer / each layer, and slots of other halos. */
 export function haloReferences(map: HostKeymap, id: string): string[] {
   const refs: string[] = [];
   const isRef = (a: HostAction | null | undefined) => !!a && "halo" in a && (a as { halo: { _0: string } }).halo._0 === id;
   const scan = (controls: ControlActionMap[], prefix: string) => {
     for (const c of controls) {
-      const name = CONTROL_NAMES[c.index] ?? `控件 ${c.index}`;
+      const name = CONTROL_NAMES[c.index] ?? `Control ${c.index}`;
       if (isRef(c.pressAction)) refs.push(`${prefix}${name} › ${GESTURE_NAME.press}`);
       if (isRef(c.doublePressAction)) refs.push(`${prefix}${name} › ${GESTURE_NAME.double}`);
       if (isRef(c.longPressAction)) refs.push(`${prefix}${name} › ${GESTURE_NAME.long}`);
@@ -170,7 +170,7 @@ export function deleteHalo(d: Draft, id: string): { draft: Draft; blockedBy: str
   return { draft: { ...d, map, dirty: true }, blockedBy: [] };
 }
 
-/** 光环选项允许的动作：不能引用功能库、不能切层、不能套自己（与 Rust Halo::validate 一致）。 */
+/** Actions allowed for a halo option: no reference to the action library, no layer switch, no nesting itself (consistent with Rust Halo::validate). */
 export function haloActionAllowed(action: HostAction, editingId: string | null): boolean {
   if ("library" in action || "momentaryLayer" in action) return false;
   if ("halo" in action && (action as { halo: { _0: string } }).halo._0 === editingId) return false;
@@ -178,31 +178,31 @@ export function haloActionAllowed(action: HostAction, editingId: string | null):
 }
 ```
 
-`haloReferences` 的顺序：基础层 → 其它光环 → 各层（测试按此顺序断言）。
+Order of `haloReferences`: base layer → other halos → each layer (the tests assert this order).
 
-- [ ] **Step 4: 运行测试** → `npx vitest run` 全绿，`npm run check` 0 错。
-- [ ] **Step 5: 提交** `git add ui && git commit -m "feat(ui): halo upsert, delete with reference check, and option-action rules"`（带 Co-Authored-By）。
+- [ ] **Step 4: Run the tests** → `npx vitest run` all green, `npm run check` 0 errors.
+- [ ] **Step 5: Commit** `git add ui && git commit -m "feat(ui): halo upsert, delete with reference check, and option-action rules"` (with Co-Authored-By).
 
 ---
 
-### Task 2: 编辑器槽位模型 + 扇形几何（纯函数）
+### Task 2: Editor slot model + wedge geometry (pure functions)
 
 **Files:**
 - Create: `ui/src/model/halo.ts`, `ui/src/lib/wedge.ts`
 - Test: `ui/src/model/__tests__/halo.test.ts`, `ui/src/lib/__tests__/wedge.test.ts`
 
 **Interfaces:**
-- `halo.ts`：
+- `halo.ts`:
   - `type Slot = { label: string; action: HostAction | null }`
-  - `slotsFrom(halo: Halo | null): Slot[]`（固定 8 个；`null` = 全空）
-  - `haloFrom(id: string, name: string, slots: Slot[]): Halo`（只收 `action` 非空的槽位，保持顺序）
-  - `haloProblems(name: string, slots: Slot[]): string[]`（中文：名称为空 / 超过 80 字、没有任何选项、第 N 槽有动作但没名字 / 名字超过 80 字）
-  - `moveSlot(slots, from, delta: -1 | 1): Slot[]`、`clearSlot(slots, i): Slot[]`
-- `wedge.ts`：`wedgePath(n: number, i: number, outer: number, inner: number, cx = 0, cy = 0): string`（SVG path；n=1 画整环用两段弧）、`wedgeCenter(n, i, r, cx = 0, cy = 0): { x: number; y: number }`（标签位置，半径 r）。
+  - `slotsFrom(halo: Halo | null): Slot[]` (always 8; `null` = all empty)
+  - `haloFrom(id: string, name: string, slots: Slot[]): Halo` (takes only slots with a non-empty `action`, keeping the order)
+  - `haloProblems(name: string, slots: Slot[]): string[]` (readable messages: name empty / longer than 80 characters, no options at all, slot N has an action but no name / a name longer than 80 characters)
+  - `moveSlot(slots, from, delta: -1 | 1): Slot[]`, `clearSlot(slots, i): Slot[]`
+- `wedge.ts`: `wedgePath(n: number, i: number, outer: number, inner: number, cx = 0, cy = 0): string` (SVG path; n=1 draws the full ring with two arcs), `wedgeCenter(n, i, r, cx = 0, cy = 0): { x: number; y: number }` (label position, radius r).
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
-`ui/src/model/__tests__/halo.test.ts`：
+`ui/src/model/__tests__/halo.test.ts`:
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -225,18 +225,18 @@ describe("halo editor model", () => {
     expect(clearSlot(moved, 0)[0]).toEqual({ label: "", action: null });
     expect(slotsFrom(null).every((s) => s.action === null)).toBe(true);
   });
-  it("reports problems in Chinese", () => {
+  it("reports problems", () => {
     const empty = slotsFrom(null);
-    expect(haloProblems("", empty)).toEqual(["名称不能为空", "至少要有一个选项"]);
+    expect(haloProblems("", empty)).toEqual(["Name must not be empty", "At least one option is required"]);
     const s = slotsFrom(null); s[2] = { label: " ", action: kb(4) };
-    expect(haloProblems("主菜单", s)).toEqual(["槽位 3 有动作但没有名字"]);
-    expect(haloProblems("x".repeat(81), [{ label: "a", action: kb(4) }, ...empty.slice(1)])).toEqual(["名称不能超过 80 字"]);
+    expect(haloProblems("Main menu", s)).toEqual(["Slot 3 has an action but no name"]);
+    expect(haloProblems("x".repeat(81), [{ label: "a", action: kb(4) }, ...empty.slice(1)])).toEqual(["Name must be 80 characters or fewer"]);
     expect(haloProblems("ok", [{ label: "a", action: kb(4) }, ...empty.slice(1)])).toEqual([]);
   });
 });
 ```
 
-`ui/src/lib/__tests__/wedge.test.ts`：
+`ui/src/lib/__tests__/wedge.test.ts`:
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -263,11 +263,11 @@ describe("wedge geometry", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → 两个文件都找不到模块。
+- [ ] **Step 2: Run and confirm they fail** → neither file finds its module.
 
-- [ ] **Step 3: 实现**
+- [ ] **Step 3: Implement**
 
-`ui/src/model/halo.ts`：
+`ui/src/model/halo.ts`:
 
 ```ts
 import type { Halo, HostAction } from "./keymap";
@@ -289,13 +289,13 @@ export function haloFrom(id: string, name: string, slots: Slot[]): Halo {
 export function haloProblems(name: string, slots: Slot[]): string[] {
   const problems: string[] = [];
   const n = name.trim();
-  if (!n) problems.push("名称不能为空");
-  else if ([...n].length > 80) problems.push("名称不能超过 80 字");
-  if (!slots.some((s) => s.action)) problems.push("至少要有一个选项");
+  if (!n) problems.push("Name must not be empty");
+  else if ([...n].length > 80) problems.push("Name must be 80 characters or fewer");
+  if (!slots.some((s) => s.action)) problems.push("At least one option is required");
   slots.forEach((s, i) => {
     if (!s.action) return;
-    if (!s.label.trim()) problems.push(`槽位 ${i + 1} 有动作但没有名字`);
-    else if ([...s.label.trim()].length > 80) problems.push(`槽位 ${i + 1} 的名字不能超过 80 字`);
+    if (!s.label.trim()) problems.push(`Slot ${i + 1} has an action but no name`);
+    else if ([...s.label.trim()].length > 80) problems.push(`The name of slot ${i + 1} must be 80 characters or fewer`);
   });
   return problems;
 }
@@ -315,10 +315,10 @@ export function clearSlot(slots: Slot[], i: number): Slot[] {
 }
 ```
 
-`ui/src/lib/wedge.ts`：
+`ui/src/lib/wedge.ts`:
 
 ```ts
-// 扇形环几何：N 个等分扇形，第 0 个以 12 点钟为中心，顺时针。SVG 坐标 y 向下。
+// Segmented ring geometry: N equal wedges, wedge 0 centered on 12 o'clock, clockwise. In SVG coordinates y points down.
 const polar = (r: number, angle: number, cx: number, cy: number) => ({ x: cx + r * Math.sin(angle), y: cy - r * Math.cos(angle) });
 const fmt = (v: number) => (Math.abs(v) < 1e-9 ? 0 : Math.round(v * 1000) / 1000);
 
@@ -330,7 +330,7 @@ export function wedgeCenter(n: number, i: number, r: number, cx = 0, cy = 0) {
 
 export function wedgePath(n: number, i: number, outer: number, inner: number, cx = 0, cy = 0): string {
   if (n <= 1) {
-    // 整环：两段半圆拼起来（外圈顺时针，内圈逆时针）。
+    // Full ring: two half circles joined together (outer clockwise, inner counterclockwise).
     const o1 = polar(outer, 0, cx, cy), o2 = polar(outer, Math.PI, cx, cy);
     const i1 = polar(inner, 0, cx, cy), i2 = polar(inner, Math.PI, cx, cy);
     return `M ${fmt(o1.x)} ${fmt(o1.y)} A ${outer} ${outer} 0 1 1 ${fmt(o2.x)} ${fmt(o2.y)} A ${outer} ${outer} 0 1 1 ${fmt(o1.x)} ${fmt(o1.y)} ` +
@@ -345,52 +345,52 @@ export function wedgePath(n: number, i: number, outer: number, inner: number, cx
 }
 ```
 
-- [ ] **Step 4: 运行测试** → 全绿。
-- [ ] **Step 5: 提交** `git add ui && git commit -m "feat(ui): halo slot model and wedge geometry"`。
+- [ ] **Step 4: Run the tests** → all green.
+- [ ] **Step 5: Commit** `git add ui && git commit -m "feat(ui): halo slot model and wedge geometry"`.
 
 ---
 
-### Task 3: 键码面板的"动作模式"与光环分类入口
+### Task 3: "Action mode" of the keycode palette and halo category entries
 
 **Files:**
 - Modify: `ui/src/components/Palette.svelte`, `ui/src/pages/Keymap.svelte`, `ui/src/lib/i18n.ts`
-- Test: `ui/src/pages/__tests__/palette.test.svelte.ts`（追加）
+- Test: `ui/src/pages/__tests__/palette.test.svelte.ts` (append)
 
 **Interfaces:**
-- `Palette` 新 props（都可选，默认沿用现有手势模式）：
-  - `mode?: "gesture" | "action"`（`action` 模式下不读 `draft.selection`，所有选择都通过 `onAction` 回调给出一个 `HostAction`；不显示输出方式分段、不显示 ▽ / ⊠；Layer 分类隐藏）
+- New `Palette` props (all optional; the default keeps the existing gesture mode):
+  - `mode?: "gesture" | "action"` (in `action` mode it does not read `draft.selection`, and every choice yields a `HostAction` through the `onAction` callback; the output mode segments and ▽ / ⊠ are not shown; the Layer category is hidden)
   - `onAction?: (a: HostAction) => void`
-  - `excludeHalo?: string | null`（光环分类里隐藏这个 id——正在编辑的那个）
-  - `onEditHalo?: (id: string | null) => void`（光环卡片上的"编辑"按钮与"新建光环"卡片；`null` = 新建）
-  - `crumb?: string`（`action` 模式下面包屑文字，如"槽位 3"）
-- `Keymap.svelte` 新 prop：`onEditHalo: (id: string | null) => void`，透传给 Palette。
-- APP / 宏卡片在 `action` 模式下产出**内联**动作（`application` / `macro`，从 `actionLibrary` 项复制），因为光环选项不能引用功能库。
+  - `excludeHalo?: string | null` (hides this id in the halo category — the one being edited)
+  - `onEditHalo?: (id: string | null) => void` (the "Edit" button on a halo card and the "New halo" card; `null` = new)
+  - `crumb?: string` (breadcrumb text in `action` mode, such as "Slot 3")
+- New `Keymap.svelte` prop: `onEditHalo: (id: string | null) => void`, passed through to Palette.
+- In `action` mode, APP / macro cards produce **inline** actions (`application` / `macro`, copied from the `actionLibrary` item), because halo options cannot reference the action library.
 
-- [ ] **Step 1: 写失败的测试（追加到 `palette.test.svelte.ts`）**
+- [ ] **Step 1: Write the failing tests (append to `palette.test.svelte.ts`)**
 
 ```ts
 import Palette from "../../components/Palette.svelte";
 import type { HostAction } from "../../model/keymap";
-// …import 列表
+// … import list
 
 describe("Palette action mode", () => {
   it("emits actions instead of writing the draft, hides Layer and the halo being edited", () => {
     setLang("zh");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     const got: HostAction[] = [];
-    app = mount(Palette, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, halos: draft.v.map!.halos!, apps: [], macros: [], mode: "action", onAction: (a: HostAction) => got.push(a), excludeHalo: "main", crumb: "槽位 1" } });
+    app = mount(Palette, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, halos: draft.v.map!.halos!, apps: [], macros: [], mode: "action", onAction: (a: HostAction) => got.push(a), excludeHalo: "main", crumb: "Slot 1" } });
     flushSync();
     expect(byText("Layer")).toBeUndefined();
     expect(byText("保持按住")).toBeUndefined();
-    expect(document.body.textContent).toContain("槽位 1");
+    expect(document.body.textContent).toContain("Slot 1");
     byText("Enter")!.click();
     flushSync();
     expect(got).toEqual([{ keyboard: { _0: [{ type: 2, code: 0x28 }] } }]);
     expect(draft.v.dirty).toBe(false);
     byText("光环")!.click();
     flushSync();
-    expect(document.body.textContent).not.toContain("主菜单");
-    expect(document.body.textContent).toContain("更多");
+    expect(document.body.textContent).not.toContain("Main menu");
+    expect(document.body.textContent).toContain("More");
     byText("指针")!.click();
     flushSync();
     byText("↑")!.click();
@@ -415,11 +415,11 @@ describe("Palette action mode", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → 两个用例失败。
+- [ ] **Step 2: Run and confirm they fail** → two cases fail.
 
-- [ ] **Step 3: 实现**
+- [ ] **Step 3: Implement**
 
-`Palette.svelte` 的 `<script>`：
+`<script>` of `Palette.svelte`:
 
 ```ts
   let { draft = $bindable(), halos, apps, macros, mode = "gesture", onAction, excludeHalo = null, onEditHalo, crumb }: {
@@ -427,19 +427,19 @@ describe("Palette action mode", () => {
     mode?: "gesture" | "action"; onAction?: (a: HostAction) => void; excludeHalo?: string | null; onEditHalo?: (id: string | null) => void; crumb?: string;
   } = $props();
   const actionMode = $derived(mode === "action");
-  /** 手势模式写草稿；动作模式只回调。 */
+  /** Gesture mode writes the draft; action mode only calls back. */
   const emitEntries = (entries: KeyEntry[]) => { if (actionMode) onAction?.({ keyboard: { _0: entries } }); else draft = assignEntries(draft, entries); };
   const emitAction = (a: HostAction) => { if (actionMode) onAction?.(a); else draft = assignAction(draft, a); };
   const visibleHalos = $derived(halos.filter((h) => h.id !== excludeHalo));
   const layerAllowed = $derived(!actionMode && !rotation && sel.gesture !== "double");
 ```
 
-模板改动：
-- 分类按钮：`{#if c.id === "layer" && actionMode}{:else}<button …>{/if}`（动作模式不渲染 Layer）。
-- 面包屑：`{actionMode ? crumb ?? "" : `${t(CONTROL_NAMES[sel.index] ?? "")} › ${t(gestureName[sel.gesture] ?? "")}`}`；输出方式分段只在 `!actionMode` 时渲染。
-- `KeyGrid`：`showTransparent={!actionMode && sel.layer !== 0}`，`onPick={(e) => emitEntries(e)}`，`onClear` 在动作模式下 `onAction?.({ keyboard: { _0: [{ type: 2, code: 0 }] } })`，`onTransparent` 不变。
-- 指针：`pointer()` 改为 `emitAction({ pointerMove: … })`。
-- 光环分类：
+Template changes:
+- Category buttons: `{#if c.id === "layer" && actionMode}{:else}<button …>{/if}` (action mode does not render Layer).
+- Breadcrumb: `{actionMode ? crumb ?? "" : `${t(CONTROL_NAMES[sel.index] ?? "")} › ${t(gestureName[sel.gesture] ?? "")}`}`; the output mode segments are rendered only when `!actionMode`.
+- `KeyGrid`: `showTransparent={!actionMode && sel.layer !== 0}`, `onPick={(e) => emitEntries(e)}`, `onClear` in action mode is `onAction?.({ keyboard: { _0: [{ type: 2, code: 0 }] } })`, `onTransparent` does not change.
+- Pointer: `pointer()` becomes `emitAction({ pointerMove: … })`.
+- Halo category:
 
 ```svelte
       <div class="cards">
@@ -453,36 +453,36 @@ describe("Palette action mode", () => {
       </div>
 ```
 
-- APP / 宏分类：动作模式下 `emitAction(item.action)`（内联复制），手势模式下仍 `assignAction(draft, { library: { _0: item.id } })`：
+- APP / macro category: `emitAction(item.action)` in action mode (inline copy), still `assignAction(draft, { library: { _0: item.id } })` in gesture mode:
 
 ```svelte
         {#each (category === "app" ? apps : macros) as item}<button class="item" onclick={() => (actionMode ? emitAction(item.action) : (draft = assignAction(draft, { library: { _0: item.id } })))}>…</button>{/each}
 ```
 
-样式加：`.item.halo { display: flex; align-items: stretch; width: 150px; } .item.halo .pick { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 8px 0 0 8px; } .item.halo .edit { width: 32px; border-radius: 0 8px 8px 0; background: var(--card-on); } .item.new { border: 1px dashed var(--muted); background: transparent; color: var(--muted); }`。
+Add styles: `.item.halo { display: flex; align-items: stretch; width: 150px; } .item.halo .pick { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 8px 0 0 8px; } .item.halo .edit { width: 32px; border-radius: 0 8px 8px 0; background: var(--card-on); } .item.new { border: 1px dashed var(--muted); background: transparent; color: var(--muted); }`.
 
-`Keymap.svelte`：props 加 `onEditHalo?: (id: string | null) => void`，`<Palette … {onEditHalo} />`。
+`Keymap.svelte`: props gain `onEditHalo?: (id: string | null) => void`, `<Palette … {onEditHalo} />`.
 
-`i18n.ts` 补：`"编辑光环": "Edit halo"`, `"新建光环": "New halo"`。
+Add to `i18n.ts`: `"编辑光环": "Edit halo"`, `"新建光环": "New halo"`.
 
-- [ ] **Step 4: 运行** `npm test && npm run check` 全绿（原有手势模式测试不变）。
-- [ ] **Step 5: 提交** `git add ui && git commit -m "feat(ui): palette action mode and halo new/edit entries"`。
+- [ ] **Step 4: Run** `npm test && npm run check`, all green (the existing gesture mode tests do not change).
+- [ ] **Step 5: Commit** `git add ui && git commit -m "feat(ui): palette action mode and halo new/edit entries"`.
 
 ---
 
-### Task 4: 转盘悬浮窗换成扇形环
+### Task 4: Replace the wheel overlay window with the segmented ring
 
 **Files:**
 - Create: `ui/src/components/HaloWheel.svelte`
-- Modify: `ui/src/halo.ts`, `ui/src/lib/tauri.ts`（`haloShow` 事件带 `size`；mock 推假事件）
+- Modify: `ui/src/halo.ts`, `ui/src/lib/tauri.ts` (the `haloShow` event carries `size`; the mock pushes fake events)
 - Delete: `ui/src/components/HaloBubbles.svelte`
 - Test: `ui/src/components/__tests__/wheel.test.svelte.ts`
 
 **Interfaces:**
-- `UiEvent` 的 `haloShow` 变为 `{ kind: "haloShow"; halo: Halo; selected: number; size: number }`（`size` = 外径像素，Rust 按设置给 280 / 360 / 440；Task 5 实现，本任务前端先兼容缺省：`size ?? 360`）。
-- `HaloWheel` props：`{ halo: Halo | null; selected: number; size: number }`；根元素 `.wheel`，每个扇形 `path.wedge[data-index]`，高亮加 `class="sel"`；中心 `.center` 显示高亮项名称；`.hint` 提示。窗口由 Rust 设为 `size × (size + 28)`（底部提示一行）。
+- `haloShow` of `UiEvent` becomes `{ kind: "haloShow"; halo: Halo; selected: number; size: number }` (`size` = outer diameter in pixels, which Rust sets to 280 / 360 / 440 according to the settings; implemented in Task 5, and in this task the frontend tolerates its absence: `size ?? 360`).
+- `HaloWheel` props: `{ halo: Halo | null; selected: number; size: number }`; root element `.wheel`, each wedge is `path.wedge[data-index]`, highlighted with `class="sel"`; the center `.center` shows the name of the highlighted item; `.hint` is the hint. Rust sets the window to `size × (size + 28)` (one line for the hint at the bottom).
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing test**
 
 ```ts
 import { describe, it, expect, afterEach } from "vitest";
@@ -497,12 +497,12 @@ const kb = (c: number) => ({ keyboard: { _0: [{ type: 2, code: c }] } });
 describe("halo wheel", () => {
   it("draws one wedge per option, highlights the selection and names it in the centre", () => {
     setLang("zh");
-    const halo = { id: "m", name: "主菜单", options: [{ label: "甲", action: kb(4) }, { label: "乙", action: kb(5) }, { label: "丙", action: kb(6) }] };
+    const halo = { id: "m", name: "Main menu", options: [{ label: "One", action: kb(4) }, { label: "Two", action: kb(5) }, { label: "Three", action: kb(6) }] };
     app = mount(HaloWheel, { target: document.body, props: { halo, selected: 1, size: 360 } });
     flushSync();
     expect(document.querySelectorAll("path.wedge")).toHaveLength(3);
     expect(document.querySelector("path.wedge.sel")!.getAttribute("data-index")).toBe("1");
-    expect(document.querySelector(".center")!.textContent).toContain("乙");
+    expect(document.querySelector(".center")!.textContent).toContain("Two");
     expect(document.body.textContent).toContain("拧旋钮选择");
     const svg = document.querySelector("svg")!;
     expect(svg.getAttribute("width")).toBe("360");
@@ -515,9 +515,9 @@ describe("halo wheel", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → 找不到模块。
+- [ ] **Step 2: Run and confirm it fails** → module not found.
 
-- [ ] **Step 3: 实现 `HaloWheel.svelte`**
+- [ ] **Step 3: Implement `HaloWheel.svelte`**
 
 ```svelte
 <script lang="ts">
@@ -561,9 +561,9 @@ describe("halo wheel", () => {
 </style>
 ```
 
-（`.center` 的 `top` 用 `style:top={c}px` 以 SVG 为基准，因为 `.wheel` 还包含 28 px 的提示行。）
+(The `top` of `.center` uses `style:top={c}px` relative to the SVG, because `.wheel` also contains the 28 px hint line.)
 
-`ui/src/halo.ts`：
+`ui/src/halo.ts`:
 
 ```ts
 import { mount } from "svelte";
@@ -580,28 +580,28 @@ subscribe((e: UiEvent) => {
 });
 ```
 
-`.ts` 文件里不能用 `$state`：把 `halo.ts` 改名为 `halo.svelte.ts`（Svelte 5 允许在 `.svelte.ts` 里用 runes），`halo.html` 的 `src="/src/halo.svelte.ts"`，`csp.test.ts` 不受影响。`tauri.ts`：`haloShow` 类型加 `size?: number`；mock `subscribe` 里每 6 秒推一次 `haloShow`（用 `example.halos[0]`，`size: 360`）、3 秒后 `haloHide`，让 `halo.html` 在浏览器里能看。
+`$state` cannot be used in a `.ts` file: rename `halo.ts` to `halo.svelte.ts` (Svelte 5 allows runes in `.svelte.ts`), with `src="/src/halo.svelte.ts"` in `halo.html`; `csp.test.ts` is unaffected. `tauri.ts`: add `size?: number` to the `haloShow` type; in the mock `subscribe`, push a `haloShow` every 6 seconds (using `example.halos[0]`, `size: 360`) and a `haloHide` 3 seconds later, so that `halo.html` can be viewed in a browser.
 
-删除 `HaloBubbles.svelte`。
+Delete `HaloBubbles.svelte`.
 
-- [ ] **Step 4: 运行** `npm test && npm run check && npm run build`；浏览器打开 `http://localhost:5177/halo.html` 看扇形环（mock 每 6 秒出现一次）。
-- [ ] **Step 5: 提交** `git add -A ui && git commit -m "feat(ui): Surface-Dial style halo wheel"`。
+- [ ] **Step 4: Run** `npm test && npm run check && npm run build`; open `http://localhost:5177/halo.html` in a browser to see the segmented ring (the mock shows it every 6 seconds).
+- [ ] **Step 5: Commit** `git add -A ui && git commit -m "feat(ui): Surface-Dial style halo wheel"`.
 
 ---
 
-### Task 5: Rust — 转盘设置（位置 / 超时 / 大小）与 `set_settings`
+### Task 5: Rust — wheel settings (position / timeout / size) and `set_settings`
 
 **Files:**
 - Modify: `apps/halokey/src/main.rs`, `crates/runtime/src/lib.rs`
-- Test: `apps/halokey/src/main.rs` 的 `mod tests`（`settings_merge_keeps_unknown_and_defaults`）
+- Test: `mod tests` of `apps/halokey/src/main.rs` (`settings_merge_keeps_unknown_and_defaults`)
 
 **Interfaces:**
-- `AppSettings { idle_minutes: u64, halo: HaloSettings }`，`HaloSettings { position: "pointer"|"center", timeout_seconds: u64, size: "small"|"medium"|"large" }`，全部 `#[serde(default)]`，camelCase；`HaloSettings::size_px() -> u32`（280 / 360 / 440）。
-- 命令 `set_settings(patch: serde_json::Value) -> Result<AppSettings, String>`：读现有 → JSON 深合并（只覆盖 patch 里出现的键）→ 校验（`timeoutSeconds` 1–60，`idleMinutes` ≤ 1440）→ 写文件 → 把 `idleMinutes` 与 `halo.timeoutSeconds` 下发运行时 → 返回合并后的设置。`set_idle_minutes` 保留（内部改调 `set_settings`）。
-- 运行时：`Config.halo_timeout: Duration`，`Command::SetHaloTimeout(Duration)`，`Worker.halo_timeout` 取代常量 `HALO_TIMEOUT`（常量保留作默认值）。
-- `UiEvent::HaloShow { halo, selected, size: u32 }`；显示时窗口 `set_size(size, size + 28)`，位置按 `position`。
+- `AppSettings { idle_minutes: u64, halo: HaloSettings }`, `HaloSettings { position: "pointer"|"center", timeout_seconds: u64, size: "small"|"medium"|"large" }`, all `#[serde(default)]`, camelCase; `HaloSettings::size_px() -> u32` (280 / 360 / 440).
+- Command `set_settings(patch: serde_json::Value) -> Result<AppSettings, String>`: read the existing settings → JSON deep merge (overwriting only the keys that appear in the patch) → validate (`timeoutSeconds` 1–60, `idleMinutes` ≤ 1440) → write the file → send `idleMinutes` and `halo.timeoutSeconds` to the runtime → return the merged settings. `set_idle_minutes` stays (internally it now calls `set_settings`).
+- Runtime: `Config.halo_timeout: Duration`, `Command::SetHaloTimeout(Duration)`, and `Worker.halo_timeout` replaces the constant `HALO_TIMEOUT` (the constant is kept as the default).
+- `UiEvent::HaloShow { halo, selected, size: u32 }`; when showing, the window gets `set_size(size, size + 28)` and is positioned according to `position`.
 
-- [ ] **Step 1: 写失败的测试（追加到 `main.rs` 的 `mod tests`）**
+- [ ] **Step 1: Write the failing test (append to `mod tests` of `main.rs`)**
 
 ```rust
     #[test]
@@ -611,7 +611,7 @@ subscribe((e: UiEvent) => {
         let merged = merge_settings(old, &patch).unwrap();
         assert_eq!(merged.idle_minutes, 10);
         assert_eq!(merged.halo.size, HaloSize::Large);
-        assert_eq!(merged.halo.timeout_seconds, 4, "缺省段用默认值");
+        assert_eq!(merged.halo.timeout_seconds, 4, "a missing section uses defaults");
         assert_eq!(merged.halo.position, HaloPosition::Pointer);
         let json = serde_json::to_value(&merged).unwrap();
         assert_eq!(json["halo"]["size"], "large");
@@ -621,9 +621,9 @@ subscribe((e: UiEvent) => {
     }
 ```
 
-Run: `cargo test -p halokey-app 2>&1 | grep -E "^error|cannot find"` → 编译错误。
+Run: `cargo test -p halokey-app 2>&1 | grep -E "^error|cannot find"` → compile errors.
 
-- [ ] **Step 2: 实现设置类型与合并**
+- [ ] **Step 2: Implement the settings types and the merge**
 
 ```rust
 #[derive(Serialize, serde::Deserialize, Clone, Copy, PartialEq, Debug)]
@@ -672,7 +672,7 @@ impl Default for AppSettings {
     }
 }
 
-/// 深合并：patch 里出现的键覆盖，其余保留（包括本版本不认识的键）。
+/// Deep merge: keys that appear in the patch overwrite, everything else is kept (including keys this version does not know).
 fn deep_merge(base: &mut serde_json::Value, patch: &serde_json::Value) {
     match (base, patch) {
         (serde_json::Value::Object(b), serde_json::Value::Object(p)) => {
@@ -689,20 +689,20 @@ fn merge_settings(mut current: serde_json::Value, patch: &serde_json::Value) -> 
         current = serde_json::json!({});
     }
     deep_merge(&mut current, patch);
-    let settings: AppSettings = serde_json::from_value(current).map_err(|e| format!("设置格式无效：{e}"))?;
+    let settings: AppSettings = serde_json::from_value(current).map_err(|e| format!("Invalid settings format: {e}"))?;
     if !(1..=60).contains(&settings.halo.timeout_seconds) {
-        return Err("转盘自动关闭时间应为 1–60 秒".into());
+        return Err("The wheel auto-close time must be 1–60 seconds".into());
     }
     if settings.idle_minutes > 1440 {
-        return Err("空闲时间最多 1440 分钟".into());
+        return Err("The idle time must be at most 1440 minutes".into());
     }
     Ok(settings)
 }
 ```
 
-`load_settings` 改成先读原始 `Value`（保留未知键）：新增 `fn load_settings_value(config_path) -> serde_json::Value`（读不到 → `{}`），`load_settings` = `merge_settings(load_settings_value(..), &json!({})).unwrap_or_default()`。`save_settings` 写合并后的 `AppSettings`（未知键会丢——可接受，测试只要求合并阶段保留；在 `save_settings` 前把 `settings` 序列化后再 `deep_merge` 进原始 Value 即可两全：`let mut raw = load_settings_value(..); deep_merge(&mut raw, &serde_json::to_value(settings)?); write(raw)`，就按这个写）。
+Change `load_settings` to read the raw `Value` first (keeping unknown keys): add `fn load_settings_value(config_path) -> serde_json::Value` (unreadable → `{}`), and `load_settings` = `merge_settings(load_settings_value(..), &json!({})).unwrap_or_default()`. `save_settings` writes the merged `AppSettings` (unknown keys would be lost — acceptable, since the test only requires them to be kept in the merge stage; serializing `settings` before `save_settings` and then `deep_merge`-ing it into the raw Value achieves both: `let mut raw = load_settings_value(..); deep_merge(&mut raw, &serde_json::to_value(settings)?); write(raw)`, so write it this way).
 
-命令：
+Command:
 
 ```rust
 #[tauri::command]
@@ -710,26 +710,26 @@ fn set_settings(state: State<'_, App>, patch: serde_json::Value) -> Result<AppSe
     let settings = merge_settings(load_settings_value(&state.config_path), &patch)?;
     save_settings(&state.config_path, &settings)?;
     let guard = state.service.lock().map_err(|e| e.to_string())?;
-    let service = guard.as_ref().ok_or("服务未运行")?;
+    let service = guard.as_ref().ok_or("The service is not running")?;
     let idle = (settings.idle_minutes > 0).then(|| std::time::Duration::from_secs(settings.idle_minutes * 60));
     if !service.send(Command::SetIdleTimeout(idle))
         || !service.send(Command::SetHaloTimeout(std::time::Duration::from_secs(settings.halo.timeout_seconds)))
     {
-        return Err("设备线程已退出".into());
+        return Err("The device thread has exited".into());
     }
     Ok(settings)
 }
 ```
 
-`set_idle_minutes` 改为 `set_settings(state, json!({ "idleMinutes": minutes })).map(|_| ())`。注册 `set_settings` 到 `generate_handler!`。启动时 `Config { halo_timeout: Duration::from_secs(settings.halo.timeout_seconds), .. }`。
+`set_idle_minutes` becomes `set_settings(state, json!({ "idleMinutes": minutes })).map(|_| ())`. Register `set_settings` in `generate_handler!`. At startup, `Config { halo_timeout: Duration::from_secs(settings.halo.timeout_seconds), .. }`.
 
-- [ ] **Step 3: 运行时超时可配置**
+- [ ] **Step 3: Make the runtime timeout configurable**
 
-`crates/runtime/src/lib.rs`：`Config` 加 `pub halo_timeout: Duration`（CLI 的 `Config { … }` 构造处补 `halo_timeout: HALO_TIMEOUT`，`grep -rn "Config {" crates apps` 找齐）；`Command` 加 `SetHaloTimeout(Duration)`；`Worker` 加 `halo_timeout: Duration`（`new()` 里从 config 取）；两处命令循环里加 `Ok(Command::SetHaloTimeout(t)) => self.halo_timeout = t,`（等待循环与连接循环，照 `SetIdleTimeout` 的位置）；超时判断 `h.last_input.elapsed() > HALO_TIMEOUT` 改为 `> self.halo_timeout`。
+`crates/runtime/src/lib.rs`: add `pub halo_timeout: Duration` to `Config` (add `halo_timeout: HALO_TIMEOUT` where the CLI constructs `Config { … }`; find them all with `grep -rn "Config {" crates apps`); add `SetHaloTimeout(Duration)` to `Command`; add `halo_timeout: Duration` to `Worker` (taken from config in `new()`); add `Ok(Command::SetHaloTimeout(t)) => self.halo_timeout = t,` to both command loops (the waiting loop and the connection loop, in the same places as `SetIdleTimeout`); change the timeout check `h.last_input.elapsed() > HALO_TIMEOUT` to `> self.halo_timeout`.
 
-- [ ] **Step 4: 显示时按设置调窗口**
+- [ ] **Step 4: Adjust the window according to the settings when showing**
 
-`forward()` 的 `Event::HaloShow` 分支：
+The `Event::HaloShow` branch of `forward()`:
 
 ```rust
         Event::HaloShow(halo, selected) => {
@@ -756,27 +756,27 @@ fn set_settings(state: State<'_, App>, patch: serde_json::Value) -> Result<AppSe
         }
 ```
 
-`UiEvent::HaloShow` 加字段 `size: u32`。`tauri.conf.json` 的 halo 窗口 `width/height` 改为 360 / 388（默认中号）。
+Add the field `size: u32` to `UiEvent::HaloShow`. Change `width/height` of the halo window in `tauri.conf.json` to 360 / 388 (default medium size).
 
-- [ ] **Step 5: 验证** `cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`；`cargo build --release -p halokey-app` 后重启，按旋钮（配置里旋钮按下 = 光环）应出现 360 px 的扇形环。
-- [ ] **Step 6: 提交** `git add -A && git commit -m "feat(app,runtime): halo wheel settings (position, timeout, size) via set_settings"`。
+- [ ] **Step 5: Verify** `cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`; restart after `cargo build --release -p halokey-app`: pressing the knob (with knob press = halo in the config) should bring up a 360 px segmented ring.
+- [ ] **Step 6: Commit** `git add -A && git commit -m "feat(app,runtime): halo wheel settings (position, timeout, size) via set_settings"`.
 
 ---
 
-### Task 6: 光环编辑器页面 + 路由
+### Task 6: Halo editor page + routing
 
 **Files:**
 - Create: `ui/src/pages/HaloEditor.svelte`, `ui/src/components/RingPreview.svelte`
-- Modify: `ui/src/App.svelte`, `ui/src/pages/Keymap.svelte`（透传 `onEditHalo`，已在 Task 3）, `ui/src/lib/i18n.ts`
+- Modify: `ui/src/App.svelte`, `ui/src/pages/Keymap.svelte` (pass `onEditHalo` through, already done in Task 3), `ui/src/lib/i18n.ts`
 - Test: `ui/src/pages/__tests__/halo-editor.test.svelte.ts`
 
 **Interfaces:**
-- `App` 页面状态：`page: "keymap" | "settings" | "halo"`，`editing: { id: string | null }`；进入编辑器时记下 `returnTo = draft.selection`。
-- `HaloEditor` props：`{ draft: Draft (bindable); haloId: string | null; onClose: (savedId: string | null) => void }`。保存：`haloProblems` 为空 → `upsertHalo` → `onClose(id)`；取消 → `onClose(null)`；删除（仅编辑已有）→ `deleteHalo`，有引用则显示"被 … 引用，无法删除"。
-- `App` 收到 `onClose(savedId)`：如果是**新建**且 `savedId` 非空，就 `assignAction(draft, { halo: { _0: savedId } })` 到 `returnTo` 的手势（先 `select` 回去）；然后 `page = "keymap"`。
-- `RingPreview` props：`{ slots: Slot[]; selected: number; onPick: (i: number) => void }`：8 个扇形（`path.wedge[data-index]`），有动作的槽显示名称 + 动作简名，空槽显示 ＋；选中加 `sel`。
+- `App` page state: `page: "keymap" | "settings" | "halo"`, `editing: { id: string | null }`; on entering the editor, remember `returnTo = draft.selection`.
+- `HaloEditor` props: `{ draft: Draft (bindable); haloId: string | null; onClose: (savedId: string | null) => void }`. Save: `haloProblems` is empty → `upsertHalo` → `onClose(id)`; cancel → `onClose(null)`; delete (only when editing an existing one) → `deleteHalo`, and if there are references show "Referenced by …, cannot delete".
+- When `App` receives `onClose(savedId)`: if it was **new** and `savedId` is non-empty, `assignAction(draft, { halo: { _0: savedId } })` to the gesture of `returnTo` (`select` back to it first); then `page = "keymap"`.
+- `RingPreview` props: `{ slots: Slot[]; selected: number; onPick: (i: number) => void }`: 8 wedges (`path.wedge[data-index]`); slots with an action show the name + short action name, empty slots show ＋; the selected one gets `sel`.
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, it, expect, afterEach } from "vitest";
@@ -805,22 +805,22 @@ describe("halo editor", () => {
     expect(document.querySelectorAll("path.wedge")).toHaveLength(8);
     byText("保存光环")!.click();
     flushSync();
-    expect(document.body.textContent).toContain("名称不能为空");
-    expect(document.body.textContent).toContain("至少要有一个选项");
+    expect(document.body.textContent).toContain("Name must not be empty");
+    expect(document.body.textContent).toContain("At least one option is required");
     expect(closed).toEqual([]);
-    setInput(document.querySelector("input[data-role=halo-name]") as HTMLInputElement, "工具");
+    setInput(document.querySelector("input[data-role=halo-name]") as HTMLInputElement, "Tools");
     (document.querySelectorAll("path.wedge")[2] as SVGElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
     flushSync();
     expect(document.body.textContent).toContain("槽位 3");
     byText("Enter")!.click();
     flushSync();
-    setInput(document.querySelectorAll("input[data-role=slot-label]")[2] as HTMLInputElement, "回车");
+    setInput(document.querySelectorAll("input[data-role=slot-label]")[2] as HTMLInputElement, "Enter");
     byText("保存光环")!.click();
     flushSync();
     expect(closed).toEqual(["halo-1"]);
     const h = draft.v.map!.halos!.find((x) => x.id === "halo-1")!;
-    expect(h.name).toBe("工具");
-    expect(h.options).toEqual([{ label: "回车", action: { keyboard: { _0: [{ type: 2, code: 0x28 }] } } }]);
+    expect(h.name).toBe("Tools");
+    expect(h.options).toEqual([{ label: "Enter", action: { keyboard: { _0: [{ type: 2, code: 0x28 }] } } }]);
   });
   it("edits an existing halo, moves slots, and refuses to delete a referenced one", () => {
     setLang("zh");
@@ -828,12 +828,12 @@ describe("halo editor", () => {
     const closed: (string | null)[] = [];
     app = mount(HaloEditor, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, haloId: "main", onClose: (id: string | null) => closed.push(id) } });
     flushSync();
-    expect((document.querySelector("input[data-role=halo-name]") as HTMLInputElement).value).toBe("主菜单");
+    expect((document.querySelector("input[data-role=halo-name]") as HTMLInputElement).value).toBe("Main menu");
     ([...document.querySelectorAll("button[data-role=slot-down]")][0] as HTMLButtonElement).click();
     flushSync();
     byText("保存光环")!.click();
     flushSync();
-    expect(draft.v.map!.halos![0]!.options[1]!.label).toBe("文本编辑器");
+    expect(draft.v.map!.halos![0]!.options[1]!.label).toBe("Text editor");
     expect(closed).toEqual(["main"]);
   });
   it("blocks deleting a referenced halo", () => {
@@ -843,13 +843,13 @@ describe("halo editor", () => {
     flushSync();
     byText("删除光环")!.click();
     flushSync();
-    expect(document.body.textContent).toContain("光环「主菜单」槽位 7");
+    expect(document.body.textContent).toContain("光环「Main menu」槽位 7");
     expect(draft.v.map!.halos).toHaveLength(2);
   });
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → 找不到模块。
+- [ ] **Step 2: Run and confirm they fail** → module not found.
 
 - [ ] **Step 3: `RingPreview.svelte`**
 
@@ -954,8 +954,8 @@ describe("halo editor", () => {
   </section>
   <Palette bind:draft {halos} apps={(draft.map?.actionLibrary ?? []).filter((a) => "application" in a.action)} macros={(draft.map?.actionLibrary ?? []).filter((a) => "macro" in a.action)} mode="action" onAction={pickAction} excludeHalo={id} crumb={`${t("槽位")} ${selected + 1}`} />
   <footer>
-    {#if problems.length}<span class="bad">{problems.join("；")}</span>{/if}
-    {#if blocked.length}<span class="bad">{t("被以下位置引用，无法删除")}：{blocked.join("、")}</span>{/if}
+    {#if problems.length}<span class="bad">{problems.join("; ")}</span>{/if}
+    {#if blocked.length}<span class="bad">{t("被以下位置引用，无法删除")}: {blocked.join(", ")}</span>{/if}
     {#if existing}<button onclick={remove}>{t("删除光环")}</button>{/if}
     <button onclick={() => onClose(null)}>{t("取消")}</button>
     <button class="primary" onclick={save}>{t("保存光环")}</button>
@@ -982,9 +982,9 @@ describe("halo editor", () => {
 </style>
 ```
 
-`i18n.ts` 补：`"光环名称": "Halo name"`, `"返回": "Back"`, `"名称": "Name"`, `"（空）": "(empty)"`, `"槽位": "Slot"`, `"删除光环": "Delete halo"`, `"取消": "Cancel"`, `"保存光环": "Save halo"`, `"被以下位置引用，无法删除": "Cannot delete, referenced by"`, `"光环选项不能引用功能库、切层或自己": "A halo option cannot use the library, a layer switch or this halo itself"`, `"（未命名）": "(unnamed)"`。`RingPreview` 里的 `"（未命名）"` / `"＋"` 要经 `t()`（i18n 扫描测试会拦）。
+Add to `i18n.ts`: `"光环名称": "Halo name"`, `"返回": "Back"`, `"名称": "Name"`, `"（空）": "(empty)"`, `"槽位": "Slot"`, `"删除光环": "Delete halo"`, `"取消": "Cancel"`, `"保存光环": "Save halo"`, `"被以下位置引用，无法删除": "Cannot delete, referenced by"`, `"光环选项不能引用功能库、切层或自己": "A halo option cannot use the library, a layer switch or this halo itself"`, `"（未命名）": "(unnamed)"`. `"（未命名）"` / `"＋"` in `RingPreview` must go through `t()` (the i18n scan test would block them).
 
-- [ ] **Step 5: `App.svelte` 路由**
+- [ ] **Step 5: `App.svelte` routing**
 
 ```ts
   let page = $state<"keymap" | "settings" | "halo">("keymap");
@@ -1002,25 +1002,25 @@ describe("halo editor", () => {
   }
 ```
 
-模板：`{:else if page === "halo"}<HaloEditor bind:draft haloId={editing?.id ?? null} onClose={closeHalo} />{/if}`；`<Keymap … onEditHalo={openHalo} />`；`TopBar` 的 `page` 在编辑器时传 `"keymap"`（页签仍高亮键位）。`import { assignAction, select, type Selection } from "./model/draft"`。
+Template: `{:else if page === "halo"}<HaloEditor bind:draft haloId={editing?.id ?? null} onClose={closeHalo} />{/if}`; `<Keymap … onEditHalo={openHalo} />`; in the editor, `TopBar` gets `"keymap"` as its `page` (the Keymap tab stays highlighted). `import { assignAction, select, type Selection } from "./model/draft"`.
 
-- [ ] **Step 6: 运行** `npm test && npm run check && npm run build`；浏览器：键位页 → 光环 → 新建光环 → 编辑器能用。
-- [ ] **Step 7: 提交** `git add -A ui && git commit -m "feat(ui): full-page halo editor with ring preview and slot list"`。
+- [ ] **Step 6: Run** `npm test && npm run check && npm run build`; in the browser: keymap page → Halo → New halo → the editor works.
+- [ ] **Step 7: Commit** `git add -A ui && git commit -m "feat(ui): full-page halo editor with ring preview and slot list"`.
 
 ---
 
-### Task 7: 设置页"光环转盘"卡 + 文档 + 真机清单
+### Task 7: "Halo wheel" card on the settings page + documentation + hardware checklist
 
 **Files:**
-- Modify: `ui/src/pages/Settings.svelte`, `ui/src/lib/tauri.ts`（`AppSettings.halo`、`api.setSettings`），`ui/src/lib/i18n.ts`, `docs/03-config-format.md` (+zh), `docs/01-architecture.md` (+zh)
-- Test: `ui/src/pages/__tests__/settings.test.svelte.ts`（追加）
+- Modify: `ui/src/pages/Settings.svelte`, `ui/src/lib/tauri.ts` (`AppSettings.halo`, `api.setSettings`), `ui/src/lib/i18n.ts`, `docs/03-config-format.md` (+zh), `docs/01-architecture.md` (+zh)
+- Test: `ui/src/pages/__tests__/settings.test.svelte.ts` (append)
 
 **Interfaces:**
-- `AppSettings = { idleMinutes: number; halo: { position: "pointer" | "center"; timeoutSeconds: number; size: "small" | "medium" | "large" } }`；`api.setSettings(patch: Partial<…深>): Promise<AppSettings>`（mock：深合并到内存）。
-- 设置页新卡"光环转盘"：出现位置分段 [指针周围][屏幕中央]、自动关闭下拉 2 / 4 / 6 / 10 秒、大小分段 [小][中][大]；每项改动立即 `setSettings`，失败行内红字。
-- 第 1 期的"第 1 期：设置页只读"提示改成"写入项将在后续计划中补全"。
+- `AppSettings = { idleMinutes: number; halo: { position: "pointer" | "center"; timeoutSeconds: number; size: "small" | "medium" | "large" } }`; `api.setSettings(patch: Partial<…deep>): Promise<AppSettings>` (mock: deep merge into memory).
+- New "Halo wheel" card on the settings page: position segments [Around the pointer][Screen center], auto-close dropdown 2 / 4 / 6 / 10 seconds, size segments [Small][Medium][Large]; every change calls `setSettings` immediately, and failures show red text in the row.
+- Change the phase 1 hint "Phase 1: settings are read-only" to "Writable items will be completed in later plans".
 
-- [ ] **Step 1: 写失败的测试（追加到 `settings.test.svelte.ts`）**
+- [ ] **Step 1: Write the failing test (append to `settings.test.svelte.ts`)**
 
 ```ts
 import { api } from "../../lib/tauri";
@@ -1040,22 +1040,22 @@ import { api } from "../../lib/tauri";
   });
 ```
 
-- [ ] **Step 2: 运行确认失败**。
+- [ ] **Step 2: Run and confirm it fails**.
 
-- [ ] **Step 3: 实现**
+- [ ] **Step 3: Implement**
 
-`tauri.ts`：
+`tauri.ts`:
 
 ```ts
 export type HaloSettings = { position: "pointer" | "center"; timeoutSeconds: number; size: "small" | "medium" | "large" };
 export type AppSettings = { idleMinutes: number; halo: HaloSettings };
 let mockSettings: AppSettings = { idleMinutes: 5, halo: { position: "pointer", timeoutSeconds: 4, size: "medium" } };
-// api 里：
+// in api:
   getSettings: (): Promise<AppSettings> => isTauri() ? invoke("get_settings") : Promise.resolve(JSON.parse(JSON.stringify(mockSettings))),
   setSettings: (patch: { idleMinutes?: number; halo?: Partial<HaloSettings> }): Promise<AppSettings> => isTauri() ? invoke("set_settings", { patch }) : Promise.resolve((mockSettings = { ...mockSettings, ...patch, halo: { ...mockSettings.halo, ...(patch.halo ?? {}) } }, JSON.parse(JSON.stringify(mockSettings)))),
 ```
 
-`Settings.svelte`：`let halo = $state<HaloSettings>({ position: "pointer", timeoutSeconds: 4, size: "medium" })`，`load()` 里 `halo = (await api.getSettings()).halo`；新卡放在"电源"旁（`.two` 网格里）：
+`Settings.svelte`: `let halo = $state<HaloSettings>({ position: "pointer", timeoutSeconds: 4, size: "medium" })`, with `halo = (await api.getSettings()).halo` in `load()`; the new card goes next to "Power" (in the `.two` grid):
 
 ```svelte
     <section class="card">
@@ -1077,24 +1077,24 @@ let mockSettings: AppSettings = { idleMinutes: 5, halo: { position: "pointer", t
   }
 ```
 
-分段样式复用 `.seg` 与 `.on`（参照 `OutputModeSegment`）。`i18n` 补：`"光环转盘"`（已有）, `"出现位置": "Position"`, `"指针周围": "Around the pointer"`, `"屏幕中央": "Screen centre"`, `"自动关闭": "Auto close"`, `"秒": "s"`, `"大小": "Size"`, `"小": "Small"`, `"中": "Medium"`, `"大": "Large"`, 把 `"第 1 期：设置页只读；写入项在后续计划中"` 的文案与英文改为 `"其余写入项在后续计划中补全"` / `"Remaining settings become editable in later phases"`（旧 key 删除）。
+The segments reuse the `.seg` and `.on` styles (see `OutputModeSegment`). Add to `i18n`: `"光环转盘"` (already there), `"出现位置": "Position"`, `"指针周围": "Around the pointer"`, `"屏幕中央": "Screen centre"`, `"自动关闭": "Auto close"`, `"秒": "s"`, `"大小": "Size"`, `"小": "Small"`, `"中": "Medium"`, `"大": "Large"`, and change the text of `"第 1 期：设置页只读；写入项在后续计划中"` and its English to `"其余写入项在后续计划中补全"` / `"Remaining settings become editable in later phases"` (delete the old key).
 
-文档：`docs/03-config-format.md` §4 光环末尾加一句 "The settings window's halo editor writes only slots that have an action, in slot order; the on-screen wheel's position, timeout and size live in `settings.json` (`halo` section), not in the keymap."（中文版对应）。`docs/01-architecture.md` 第 4 条里程碑追加 "**Wheel redesign + halo editor 2026-10-18** (phase 3): Surface-Dial style wedge wheel with size / position / timeout settings; full-page halo editor."（中文版对应）。
+Documentation: append to the end of §4 Halo in `docs/03-config-format.md` the sentence "The settings window's halo editor writes only slots that have an action, in slot order; the on-screen wheel's position, timeout and size live in `settings.json` (`halo` section), not in the keymap." (with the counterpart in the Chinese version). Append to milestone 4 in `docs/01-architecture.md` "**Wheel redesign + halo editor 2026-10-18** (phase 3): Surface-Dial style wedge wheel with size / position / timeout settings; full-page halo editor." (with the counterpart in the Chinese version).
 
-- [ ] **Step 4: 全量检查** `python3 tools/check_docs.py && cd ui && npm test && npm run check && npm run build && cd .. && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo build --release -p halokey-app`。
+- [ ] **Step 4: Full check** `python3 tools/check_docs.py && cd ui && npm test && npm run check && npm run build && cd .. && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo build --release -p halokey-app`.
 
-- [ ] **Step 5: 真机清单（本机，逐项记录到提交信息）**
+- [ ] **Step 5: Hardware checklist (this machine, record each item in the commit message)**
 
-1. 旋钮按下已分配光环时按下旋钮：扇形环在指针周围出现，中号 360 px，第一个扇形高亮、中心显示它的名字；拧旋钮高亮顺时针走；按下执行并关闭；按任意键取消；4 秒不动自动关闭。
-2. 设置页把大小改"大"、位置改"屏幕中央"、超时改 10 秒：再按旋钮，环 440 px 居中，10 秒后关闭；改回。
-3. 键位页 → 光环 → 新建光环：名字"工具"，槽 1 Enter、槽 3 指针 →20、槽 5 另一个光环"更多"；保存后当前手势自动分配了"光环「工具」"；保存到本机；按下该手势 → 转盘出现 3 个扇形（1 = 整环？不，3 个），选第 3 个按下 → 打开"更多"的转盘（嵌套）。
-4. 编辑"主菜单"：把槽 1 下移、改名、保存；转盘顺序随之变化。
-5. 删除"更多"：提示被"主菜单 槽位 7"引用；把主菜单槽 7 清空保存后再删 → 成功；保存到本机后 Rust 不报错。
-6. 只有 1 个选项的光环：转盘是整环，拧动不崩，按下执行。
-7. 英文界面：编辑器、转盘提示、设置卡全英文。
-8. 重启应用后 `settings.json` 的 `halo` 段仍在，`idleMinutes` 没丢。
+1. With a halo assigned to the knob press, press the knob: the segmented ring appears around the pointer, medium size 360 px, with the first wedge highlighted and its name in the center; turning the knob moves the highlight clockwise; pressing executes and closes; any key cancels; it closes automatically after 4 seconds without input.
+2. On the settings page, change the size to "Large", the position to "Screen center" and the timeout to 10 seconds: press the knob again, and the ring is 440 px, centered, and closes after 10 seconds; change them back.
+3. Keymap page → Halo → New halo: name "Tools", slot 1 Enter, slot 3 pointer →20, slot 5 another halo "More"; after saving, the current gesture is automatically assigned the halo "Tools"; save locally; press that gesture → the wheel appears with 3 wedges (1 = full ring? No, 3), choose the 3rd and press → the "More" wheel opens (nested).
+4. Edit "Main menu": move slot 1 down, rename it, save; the wheel order changes accordingly.
+5. Delete "More": a message says it is referenced by "Main menu, slot 7"; clear slot 7 of the main menu, save, then delete again → success; Rust reports no error after saving locally.
+6. A halo with only 1 option: the wheel is a full ring, turning does not crash, pressing executes.
+7. English interface: the editor, wheel hint and settings card are all in English.
+8. After restarting the app, the `halo` section of `settings.json` is still there, and `idleMinutes` is not lost.
 
-- [ ] **Step 6: 提交并推送**
+- [ ] **Step 6: Commit and push**
 
 ```bash
 git add -A && git commit -m "feat(ui,docs): halo wheel settings card; phase 3 complete
@@ -1104,9 +1104,9 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>" && git push origin mai
 
 ---
 
-## 自检记录
+## Self-check record
 
-- 规格覆盖：§4.4 光环分类的卡片 + 新建 / 编辑入口（Task 3）；§5.1 编辑器：整页、环形预览 8 槽、槽位列表（名称 / 动作简名 / 上下移 / 删除）、复用键码面板去掉 Layer、动作可以是另一个光环、底栏取消 / 保存、空槽不写进配置（Task 2、6）；§5.2 扇形环尺寸 280 / 360 / 440、内径 60%、12 点钟顺时针、强调色高亮、中心名称、提示行、位置 / 超时可设（Task 4、5）；§6 光环转盘卡（Task 7）；§7 `settings.json` 的 `halo` 段（Task 5）；§8 `set_settings(partial)`（Task 5；`get_autostart / set_autostart` 的合并留第 5 期）。Wayland 退化属已知限制，本期不碰。
-- 类型一致性：`Slot` / `slotsFrom` / `haloFrom` / `haloProblems` / `moveSlot` / `clearSlot`（Task 2）在 Task 6 同名；`wedgePath(n, i, outer, inner, cx, cy)` / `wedgeCenter(n, i, r, cx, cy)` 在 Task 4、6 同参；`upsertHalo` / `deleteHalo` / `haloReferences` / `haloActionAllowed` / `newHaloId`（Task 1）在 Task 6 同名；`Palette` 的 `mode / onAction / excludeHalo / onEditHalo / crumb`（Task 3）在 Task 6 同名；`AppSettings.halo` 与 Rust `HaloSettings` 字段 camelCase 一致（Task 5、7）；`haloShow.size` 在 Task 4、5 一致。
-- Review Focus 五项：1 → Task 1 `deleteHalo` 测试 + Task 6 "blocks deleting"；2 → Task 1 `haloActionAllowed` + Task 3 `excludeHalo` 测试；3 → Task 2 `haloProblems` + Task 6 保存前提示测试；4 → Task 2 `wedgePath` n=1、2 测试 + 真机清单 6；5 → Task 5 Rust 合并测试。
-- 无自动化测试的部分：运行时 `SetHaloTimeout`（Worker 需假后端）、Tauri 窗口尺寸 / 位置——由真机清单 1、2 覆盖；执行时按 Ruling 记录。
+- Spec coverage: §4.4 cards + new / edit entries of the halo category (Task 3); §5.1 editor: full page, 8-slot ring preview, slot list (name / short action name / move up and down / delete), reused keycode palette without Layer, an action can be another halo, bottom bar cancel / save, empty slots not written to the config (Tasks 2, 6); §5.2 segmented ring sizes 280 / 360 / 440, inner diameter 60%, clockwise from 12 o'clock, accent color highlight, center name, hint line, configurable position / timeout (Tasks 4, 5); §6 halo wheel card (Task 7); §7 `halo` section of `settings.json` (Task 5); §8 `set_settings(partial)` (Task 5; merging in `get_autostart / set_autostart` is left for phase 5). The Wayland degradation is a known limitation and is not touched in this phase.
+- Type consistency: `Slot` / `slotsFrom` / `haloFrom` / `haloProblems` / `moveSlot` / `clearSlot` (Task 2) have the same names in Task 6; `wedgePath(n, i, outer, inner, cx, cy)` / `wedgeCenter(n, i, r, cx, cy)` have the same parameters in Tasks 4, 6; `upsertHalo` / `deleteHalo` / `haloReferences` / `haloActionAllowed` / `newHaloId` (Task 1) have the same names in Task 6; `mode / onAction / excludeHalo / onEditHalo / crumb` of `Palette` (Task 3) have the same names in Task 6; `AppSettings.halo` and the fields of Rust `HaloSettings` match in camelCase (Tasks 5, 7); `haloShow.size` is consistent in Tasks 4, 5.
+- The five Review Focus items: 1 → Task 1 `deleteHalo` test + Task 6 "blocks deleting"; 2 → Task 1 `haloActionAllowed` + Task 3 `excludeHalo` tests; 3 → Task 2 `haloProblems` + Task 6 test of the message before saving; 4 → Task 2 `wedgePath` n=1, 2 tests + hardware checklist item 6; 5 → Task 5 Rust merge test.
+- Parts without automated tests: `SetHaloTimeout` in the runtime (Worker needs a fake backend) and the Tauri window size / position — covered by items 1 and 2 of the hardware checklist; record per the Ruling during execution.

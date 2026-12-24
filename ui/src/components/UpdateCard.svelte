@@ -3,16 +3,16 @@
   import { t, colon } from "../lib/i18n";
   import { api, subscribeUpdate, type UpdateState } from "../lib/tauri";
 
-  /** 设置页"更新"一节：当前版本、自动检查开关、检查 / 安装按钮与状态行。状态以 Rust 为准（挂载时读一次，之后订阅推送）。 */
+  /** The "Updates" section of the Settings page: current version, auto-check switch, check / install buttons and a status line. Rust owns the state (read once on mount, then pushed through a subscription). */
   let us = $state<UpdateState>({ state: "idle" });
   let version = $state("—");
   let autoCheck = $state(true);
   let err = $state("");
-  /** 点了"下载并安装"、调用还没结束：按钮立刻禁用，不等 Rust 推送下载状态，连点也只发一次。 */
+  /** "Download and install" was clicked and the call has not finished: the button is disabled at once, without waiting for Rust to push the download state, so repeated clicks send only one call. */
   let starting = $state(false);
 
   const busy = $derived(starting || us.state === "checking" || us.state === "downloading" || us.state === "installing");
-  /** 字节 → MB，保留一位小数。 */
+  /** Bytes → MB, with one decimal. */
   const mb = (n: number) => (n / 1048576).toFixed(1);
   const progress = (s: Extract<UpdateState, { state: "downloading" }>) =>
     s.total != null && s.total > 0 ? `${mb(s.downloaded)} / ${mb(s.total)} MB` : `${mb(s.downloaded)} MB`;
@@ -22,7 +22,7 @@
     let gone = false;
     api.snapshot().then((s) => { version = s.version; }).catch(() => {});
     api.getSettings().then((s) => { autoCheck = s.updates.autoCheck; }).catch(() => {});
-    // 先订阅再读一次当前状态，避免两者之间漏掉推送；推送到达后不被稍晚返回的旧读数覆盖。
+    // Subscribe first, then read the current state once, so no push is missed in between; once a push has arrived, an old reading that returns later does not overwrite it.
     let pushed = false;
     subscribeUpdate((s) => { pushed = true; us = s; }).then((u) => { if (gone) u(); else un = u; });
     api.updateStatus().then((s) => { if (!pushed) us = s; }).catch((e) => { err = String(e); });
@@ -33,7 +33,7 @@
     err = "";
     try { us = await api.checkUpdate(); } catch (e) { err = String(e); }
   }
-  /** 失败时 Rust 已把状态恢复成"有新版本"（按钮回来，可直接重试），原因只在下面的错误行显示一次。 */
+  /** On failure Rust has already put the state back to "New version available" (the button returns and can be used to retry), so the reason is shown only once, in the error line below. */
   async function install() {
     err = "";
     starting = true;
@@ -42,37 +42,37 @@
   async function toggleAuto(e: Event) {
     const want = (e.target as HTMLInputElement).checked;
     try { autoCheck = (await api.setSettings({ updates: { autoCheck: want } })).updates.autoCheck; err = ""; }
-    // 单向绑定下 autoCheck 没变 Svelte 不会动 DOM，所以显式把复选框拨回去。
+    // With one-way binding Svelte does not touch the DOM when autoCheck is unchanged, so set the checkbox back explicitly.
     catch (x) { autoCheck = !want; (e.target as HTMLInputElement).checked = autoCheck; err = String(x); }
   }
 </script>
 
-<h3>{t("更新")}</h3>
-<div class="row"><span class="k">{t("当前版本")}</span><span class="v mono">{version}</span></div>
-<div class="row"><span class="k">{t("自动检查更新")}</span><span class="v"><input class="switch" type="checkbox" data-role="auto-check" aria-label={t("自动检查更新")} checked={autoCheck} onchange={toggleAuto}></span></div>
+<h3>{t("Updates")}</h3>
+<div class="row"><span class="k">{t("Current version")}</span><span class="v mono">{version}</span></div>
+<div class="row"><span class="k">{t("Check for updates automatically")}</span><span class="v"><input class="switch" type="checkbox" data-role="auto-check" aria-label={t("Check for updates automatically")} checked={autoCheck} onchange={toggleAuto}></span></div>
 <div class="row">
   <span class="k"></span>
-  <span class="v"><button data-role="check-update" disabled={busy || us.state === "unsupported"} onclick={check}>{t("检查更新")}</button></span>
+  <span class="v"><button data-role="check-update" disabled={busy || us.state === "unsupported"} onclick={check}>{t("Check for updates")}</button></span>
   <span class="h st" data-role="update-status">
-    {#if us.state === "unsupported"}{us.reason === "fromSource" ? t("从源码运行，不自动更新") : t("这种安装方式不支持自动更新")}
-    {:else if us.state === "checking"}{t("正在检查…")}
-    {:else if us.state === "upToDate"}{t("已是最新版本")}
-    {:else if us.state === "available"}{t("有新版本")}{colon()}<span class="mono">{us.version}</span>
-    {:else if us.state === "downloading"}{t("正在下载")} <span class="mono">{progress(us)}</span>
-    {:else if us.state === "installing"}{t("正在安装…")}
+    {#if us.state === "unsupported"}{us.reason === "fromSource" ? t("Running from source; updates are not automatic") : t("Automatic updates are not supported for this install type")}
+    {:else if us.state === "checking"}{t("Checking…")}
+    {:else if us.state === "upToDate"}{t("You're up to date")}
+    {:else if us.state === "available"}{t("New version available")}{colon()}<span class="mono">{us.version}</span>
+    {:else if us.state === "downloading"}{t("Downloading")} <span class="mono">{progress(us)}</span>
+    {:else if us.state === "installing"}{t("Installing…")}
     {:else if us.state === "error"}<span class="bad">{us.message}</span>{/if}
   </span>
 </div>
 {#if us.state === "available"}
   <div class="row"><span class="k"></span><span class="v">
-    <button data-role="release-notes" onclick={() => { if (us.state === "available") api.openReleaseNotes(us.version).catch((e) => { err = String(e); }); }}>{t("发布说明")}</button>
-    <button data-role="install-update" disabled={busy} onclick={install}>{t("下载并安装")}</button>
+    <button data-role="release-notes" onclick={() => { if (us.state === "available") api.openReleaseNotes(us.version).catch((e) => { err = String(e); }); }}>{t("Release notes")}</button>
+    <button data-role="install-update" disabled={busy} onclick={install}>{t("Download and install")}</button>
   </span></div>
 {/if}
 {#if err}<div class="row"><span class="k"></span><span class="h bad">{err}</span></div>{/if}
 
 <style>
-  /* 沿用设置页卡片的行样式（样式是 Settings 的作用域，这里重复必要的几条）。 */
+  /* Same row styles as the Settings page cards (those styles are scoped to Settings, so the few needed ones are repeated here). */
   h3 { margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--muted); }
   .row { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
   .k { width: 140px; color: var(--text-2); } .v { display: flex; align-items: center; gap: 10px; }

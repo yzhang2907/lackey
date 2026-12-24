@@ -1,9 +1,10 @@
-//! 把主机动作变成真实输入事件的平台后端。
+//! Platform backends that turn host actions into real input events.
 //!
-//! [`Injector`] 是平台无关的接口：键盘条目按 HID Usage ID 传入，鼠标按键与滚轮、
-//! 指针移动用相对量。Linux 用 uinput 虚拟设备（X11 与 Wayland 通吃）；
-//! macOS 用 CGEvent（需要辅助功能权限），Windows 用 SendInput。
-//! macOS 与 Windows 后端只经编译检查，尚未在真机验证。
+//! [`Injector`] is the platform-independent interface: keyboard entries are passed as HID usage
+//! IDs, while mouse buttons, the wheel and pointer movement use relative amounts. Linux uses a
+//! uinput virtual device (works on both X11 and Wayland); macOS uses CGEvent (needs the
+//! Accessibility permission); Windows uses SendInput. The macOS and Windows backends have only been
+//! checked by compiling, not yet verified on real machines.
 
 #![deny(unsafe_code)]
 
@@ -23,14 +24,14 @@ pub mod macos;
 #[cfg(target_os = "windows")]
 pub mod windows;
 
-/// 注入错误。
+/// Injection errors.
 #[derive(Debug)]
 pub enum Error {
-    /// 当前平台还没有后端。
+    /// There is no backend for the current platform yet.
     Unsupported(&'static str),
-    /// 没有对应平台键码的 HID 键码。
+    /// A HID keycode with no corresponding platform keycode.
     UnmappedKey(u8),
-    /// 底层 I/O 失败（通常是没有 `/dev/uinput` 权限）。
+    /// Low-level I/O failure (usually no permission for `/dev/uinput`).
     Io(std::io::Error),
 }
 
@@ -64,24 +65,25 @@ impl From<std::io::Error> for Error {
     }
 }
 
-/// 鼠标按键编号 1–5（左、右、中、后退、前进）。
+/// Mouse button numbers 1–5 (left, right, middle, back, forward).
 pub type MouseButton = u8;
 
-/// 平台无关的注入接口。实现者负责把一组条目按顺序按下、按相反顺序松开。
+/// Platform-independent injection interface. Implementations press a set of entries in order and
+/// release them in reverse order.
 pub trait Injector {
-    /// 按下一组键盘条目（修饰键先于普通键）。
+    /// Press a set of keyboard entries (modifiers before ordinary keys).
     fn press(&mut self, entries: &[KeyEntry]) -> Result<(), Error>;
-    /// 松开一组键盘条目（普通键先于修饰键）。
+    /// Release a set of keyboard entries (ordinary keys before modifiers).
     fn release(&mut self, entries: &[KeyEntry]) -> Result<(), Error>;
-    /// 鼠标按键按下 / 松开。
+    /// Press / release a mouse button.
     fn mouse_button(&mut self, button: MouseButton, down: bool) -> Result<(), Error>;
-    /// 滚轮：垂直正值向上，水平正值向右。
+    /// Wheel: positive vertical is up, positive horizontal is right.
     fn wheel(&mut self, vertical: i32, horizontal: i32) -> Result<(), Error>;
-    /// 相对移动指针。
+    /// Move the pointer relatively.
     fn pointer_move(&mut self, dx: i32, dy: i32) -> Result<(), Error>;
 }
 
-/// 打开当前平台的默认后端。
+/// Open the default backend for the current platform.
 pub fn open_default() -> Result<Box<dyn Injector>, Error> {
     #[cfg(target_os = "linux")]
     {
@@ -101,7 +103,8 @@ pub fn open_default() -> Result<Box<dyn Injector>, Error> {
     }
 }
 
-/// 把条目排成按下顺序：修饰键在前，其余保持原序；松开时反转即可。
+/// Put entries in press order: modifiers first, the rest in their original order; reverse it to
+/// release.
 pub fn press_order(entries: &[KeyEntry]) -> Vec<KeyEntry> {
     let mut ordered: Vec<KeyEntry> = entries
         .iter()
@@ -112,12 +115,12 @@ pub fn press_order(entries: &[KeyEntry]) -> Vec<KeyEntry> {
     ordered
 }
 
-/// 记录在案的注入器：只记录调用，用于测试守护进程逻辑。
+/// Recording injector: only records calls, for testing the daemon logic.
 #[derive(Debug, Default)]
 pub struct RecordingInjector {
-    /// `(条目, 按下)` 的顺序记录。
+    /// `(entry, pressed)` in call order.
     pub keys: Vec<(KeyEntry, bool)>,
-    /// 鼠标与滚轮、移动调用的文字记录。
+    /// Text record of mouse, wheel and movement calls.
     pub others: Vec<String>,
 }
 

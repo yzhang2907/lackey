@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 把 apps/halokey/icons/AppIcon.icon（Icon Composer 格式）编译成 apps/halokey/icons/Assets.car。
-# macOS 26 只认 Assets.car 里的原生图标；只有 icns 时，系统会把图标缩小后放在灰色底板上显示。
-# 需要 Xcode 26 或更新版本的 actool。产物提交进仓库，CI 不用再编译。
+# Compiles apps/halokey/icons/AppIcon.icon (Icon Composer format) into apps/halokey/icons/Assets.car.
+# macOS 26 only recognises native icons inside Assets.car; with just an icns, the system shrinks the icon and shows it on a grey plate.
+# Needs actool from Xcode 26 or newer. The output is committed to the repository, so CI does not have to compile it.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -9,22 +9,22 @@ icons="$root/apps/halokey/icons"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# actool 的诊断写在 stdout：留到日志里，失败时打印出来。
+# actool writes its diagnostics to stdout: keep them in a log and print it on failure.
 if ! xcrun actool "$icons/AppIcon.icon" \
   --compile "$tmp" \
   --app-icon AppIcon \
   --platform macosx \
   --minimum-deployment-target 10.13 \
   --output-partial-info-plist "$tmp/partial.plist" >"$tmp/actool.log" 2>&1; then
-  echo "actool 失败：" >&2
+  echo "actool failed:" >&2
   cat "$tmp/actool.log" >&2
   exit 1
 fi
-# Xcode 26 之前的 actool 不认 .icon，可能"成功"退出却不生成 Assets.car。
+# actool before Xcode 26 does not know .icon and may exit "successfully" without producing Assets.car.
 if [[ ! -f "$tmp/Assets.car" ]]; then
-  echo "actool 没有生成 Assets.car（需要 Xcode 26 或更新版本）。actool 输出：" >&2
+  echo "actool did not produce Assets.car (Xcode 26 or newer is required). actool output:" >&2
   cat "$tmp/actool.log" >&2
   exit 1
 fi
 cp "$tmp/Assets.car" "$icons/Assets.car"
-echo "已生成 $icons/Assets.car"
+echo "Generated $icons/Assets.car"

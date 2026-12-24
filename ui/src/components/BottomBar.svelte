@@ -4,8 +4,8 @@
 </script>
 <footer>
   <span class="msg" class:error>{message}</span>
-  <button disabled={!dirty || saving} onclick={onRevert}>{t("撤销更改")}</button>
-  <button class="primary" disabled={!dirty || saving} onclick={onSave}>{t("保存到本机")}</button>
+  <button disabled={!dirty || saving} onclick={onRevert}>{t("Discard changes")}</button>
+  <button class="primary" disabled={!dirty || saving} onclick={onSave}>{t("Save locally")}</button>
 </footer>
 <style>
   footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--line); background: var(--bg); flex: none; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** 一套 16px 线性图标（描边 currentColor），替代散落的 emoji 与文字符号。 */
+  /** A set of 16px line icons (stroke currentColor), replacing scattered emoji and text symbols. */
   let { name, size = 16, level }: { name: string; size?: number; level?: number | null } = $props();
   const sw = 1.75;
 </script>

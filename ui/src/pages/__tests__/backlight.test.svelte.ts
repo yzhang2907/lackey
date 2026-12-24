@@ -15,21 +15,21 @@ const byText = (t: string) => buttons().find((b) => b.textContent?.trim() === t)
 
 describe("backlight strip", () => {
   it("shows the effective lighting, expands an editor and writes the draft", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    expect(document.body.textContent).toContain("本层背光");
-    // 键 1 在 AU05 上没有可见的灯：状态条和渲染图都不显示它，编辑器里那一行不画控件、只留说明。
+    expect(document.body.textContent).toContain("Layer backlight");
+    // Key 1 has no visible light on the AU05: neither the status strip nor the rendering shows it, and its editor row has no controls, only a note.
     expect(document.querySelectorAll(".strip .dot[data-mode=solid]")).toHaveLength(2);
     expect(document.querySelectorAll(".device .spot[data-mode=solid]")).toHaveLength(2);
     (document.querySelector(".strip .toggle") as HTMLButtonElement).click();
     flushSync();
     const rows = document.querySelectorAll(".editor .light");
     expect(rows).toHaveLength(4);
-    expect(rows[0]!.textContent).toContain("无可见灯");
-    expect(rows[0]!.querySelector("button[data-mode]")).toBeNull(); // 键 1 无可见灯：不画控件，只留说明
-    expect(rows[0]!.textContent).toContain("此设备无可见灯");
+    expect(rows[0]!.textContent).toContain("No visible light");
+    expect(rows[0]!.querySelector("button[data-mode]")).toBeNull(); // key 1 has no visible light: no controls, only a note
+    expect(rows[0]!.textContent).toContain("No visible light on this device");
     (rows[3]!.querySelector("button[data-mode=breathe]") as HTMLButtonElement).click();
     flushSync();
     expect(draft.v.map!.lighting!.lights[3]!.mode).toBe("breathe");
@@ -37,7 +37,7 @@ describe("backlight strip", () => {
     expect(document.querySelectorAll(".device .spot[data-mode=breathe]")).toHaveLength(1);
   });
   it("layer 1 follows layer 0 when its record is removed", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();

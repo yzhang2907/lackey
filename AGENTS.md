@@ -1,87 +1,82 @@
-# AGENTS.md · 项目 Memory
+# AGENTS.md · Project memory
 
-> 项目级记忆，每次会话开始时自动加载。修改约定前先读这里。本文件不翻译。
+> Project-level memory, loaded automatically at the start of every session. Read this before changing any convention.
 
 ---
 
-## 1. 语言约定
+## 1. Language conventions
 
-| 场景 | 语言 |
+| Context | Language |
 |---|---|
-| 与用户对话 | **英文**（默认） |
-| 代码注释 | 中文 |
-| 提交信息 | **英文**（仓库公开） |
-| 文档 | **中英双语（强制）** |
-| 界面上会看到的文案 | **中英日三语**：前端用 `t()`，后端用 `halokey_i18n::tr!(中文, English, 日本語)` |
+| Chat with the user | **English** by default |
+| Code comments, test names and messages, logs, `halokey-cli` output, tool and script output | English |
+| Internal plans and specs (`docs/superpowers/`), this file | English |
+| Commit messages | English (the repository is public) |
+| Documentation (`README`, `docs/`) | **English and Chinese (mandatory)**, see §2 |
+| Text visible in the UI | **English, Chinese and Japanese**: `t()` in the frontend, `halokey_i18n::tr!(zh, en, ja)` in the backend |
 
-## 2. 文档双语规则
+- Chinese appears only in the localization, nowhere else in the repository: `*.zh.md` files, the Chinese argument of `tr!(zh, en, ja)`, `apps/halokey/src/text.rs` (tray and notification text), and the `ZH` table in `ui/src/lib/i18n.ts`. Language-switch links such as `[中文](README.zh.md)` are part of it, and a test may quote a localized string only to check the localization itself.
+- Frontend: the English text is the lookup key, `t("Save locally")`; the `ZH` and `JA` tables in `ui/src/lib/i18n.ts` hold the translations. A new string needs an entry in both tables.
+- Backend: any text that can reach the UI (errors, status, prompts) is written as `halokey_i18n::tr!(zh, en, ja)`; the test `crates/i18n/tests/no_chinese_only_text.rs` fails on Chinese anywhere outside `tr!`, comments and logs included. Terminal logs and `halokey-cli` output do not need `tr!`; write them in plain English.
 
-- 英文是默认入口，文件名不带语言后缀；中文版加 `.zh.md`，同目录兄弟文件。
-- 新增文档必须同时产出两份；改一份必须同步另一份。
-- 两版 Markdown 结构一一对应：标题层级、表格形状、代码块数量。
-- 每份 `docs/` 文档头部要有 `📚` 文档集导航行和 `🌐` 语言互链。
-- 十六进制、字节序列、命令、路径、符号名、错误码、`[CONFIRMED]` / `[INFERRED]` 标签一律不翻译。
-- 首页 README 另有日文版 `README.ja.md`（只有 README 有日文版）：改 README 时三份一起改，`check_docs.py` 同样检查它。
-- 改完必须跑 `python3 tools/check_docs.py`，不通过就是没做完。
+## 2. Bilingual documentation rules
 
-## 3. 技术栈
+- English is the default entry point and its file names carry no language suffix; the Chinese version adds `.zh.md` and sits next to it in the same directory.
+- A new document must be created in both versions; a change to one must be made in the other.
+- The two versions have the same Markdown structure: heading levels, table shapes, number of code blocks.
+- Every document in `docs/` has a `📚` docs-set navigation line and a `🌐` language link at the top.
+- Never translate hex, byte sequences, commands, paths, symbol names, error codes or the `[CONFIRMED]` / `[INFERRED]` tags.
+- The root README also has a Japanese version, `README.ja.md` (only the README has one): change all three READMEs together; `check_docs.py` checks it too.
+- These rules do not apply to this file or to `docs/superpowers/`, which exist in English only.
+- After any change, run `python3 tools/check_docs.py`; the work is not done until it passes.
 
-Rust workspace + Tauri 2；前端在 `ui/`，Svelte 5 + Vite + TypeScript（`npm test` / `npm run check`，调试版 `cargo run -p halokey-app --no-default-features` 加载 Vite 开发服务器 `http://localhost:5177`（先 `npm run dev`）；`cargo build --release -p halokey-app`（默认特性 `custom-protocol`）与 `cargo tauri build` 嵌入 `ui/dist`，后者会自己跑 `npm run build`，前者要先手动 `npm run build`；**所有 cargo 命令（含 `cargo test` / `cargo clippy`）都要求 `ui/dist` 已存在**，否则 `build.rs` 会报错提示）。crate 划分与数据流见 `docs/01-architecture.md`。
-开启 `bundle.createUpdaterArtifacts` 后，本地 `cargo tauri build` 需要 `TAURI_SIGNING_PRIVATE_KEY`，否则加 `--no-sign`（跳过更新签名，本地使用即可）。
-平台相关代码只允许出现在 `crates/input`、`crates/wm`、`crates/hid` 的平台模块和 `apps/halokey` 里。
+## 3. Tech stack
 
-## 4. 协议不变量（直接用，不要重新推导）
+Rust workspace + Tauri 2. The frontend is in `ui/`: Svelte 5 + Vite + TypeScript (`npm test` / `npm run check`). The debug build `cargo run -p halokey-app --no-default-features` loads the Vite dev server at `http://localhost:5177` (run `npm run dev` first). `cargo build --release -p halokey-app` (default feature `custom-protocol`) and `cargo tauri build` embed `ui/dist`; the latter runs `npm run build` itself, the former needs a manual `npm run build` first. **Every cargo command (including `cargo test` / `cargo clippy`) requires `ui/dist` to exist**, otherwise `build.rs` stops with an error that says so. For the crate layout and data flow see `docs/01-architecture.md`.
+With `bundle.createUpdaterArtifacts` enabled, a local `cargo tauri build` needs `TAURI_SIGNING_PRIVATE_KEY`; otherwise add `--no-sign` (it skips the update signature, which is fine for local use).
+Platform-specific code is allowed only in the platform modules of `crates/input`, `crates/wm` and `crates/hid`, and in `apps/halokey`.
 
-- 设备 AU05，VID `0xFFF1` / PID `0x00DD`。接口 2 = 标准 HID（Consumer `0x01` / Mouse `0x02` / Keyboard `0x03`），接口 3 = 厂商通道（usage page `0xFFFC`，report ID `0x55`）。
-- TEA / ECB / 8 字节分组 / 32 轮，delta `0x9E3779B9`，解密 sum 起始 `0xC6EF3720`，密钥 `ca ba a5 ca 6d 8a 2a bc ba 9e 5a ca ca 8b b8 9b`，自检 `TEA_Enc(00×8) == 38 90 c4 99 a3 60 aa ad`。
-- 明文 64 字节，线上为 report ID + 前 63 字节密文；回复只解前 7 个分组。
-- 按键表：读 `01 06 50 01 <index>`，写 `01 06 50 04 <index> 01 <num> <type> <code>`，写确认 access `0x14`，读回 access `0x11`。
-- 条目类型：`0x02` 键盘，`0x03` 系统/多媒体，`0x07` 鼠标页（键码 N = 鼠标按键 N+1，`0x05`/`0x06` = 滚轮上/下，**没有指针移动**）。
-- 控件 index：0 键 1（上）、1 键 2（中）、2 键 3（下）、3 旋钮按下、4 右拧、5 左拧。
-- 旋钮转动 = 0–10 ms 脉冲，人手按键 = 80–2000 ms，阈值 25 ms。
-- 设备唯一标识（deviceSn、flashId）不公开，文档里写 `<REDACTED>`。
-- 完整协议记录在 olanzi 仓库 `docs/02-vibekey-protocol.md` 与 `docs/05-verification-log.md`。
+## 4. Protocol invariants (use them as they are, do not derive them again)
 
-## 5. 踩过的坑
+- Device AU05, VID `0xFFF1` / PID `0x00DD`. Interface 2 = standard HID (Consumer `0x01` / Mouse `0x02` / Keyboard `0x03`), interface 3 = vendor channel (usage page `0xFFFC`, report ID `0x55`).
+- TEA / ECB / 8-byte blocks / 32 rounds, delta `0x9E3779B9`, decryption sum starts at `0xC6EF3720`, key `ca ba a5 ca 6d 8a 2a bc ba 9e 5a ca ca 8b b8 9b`, self-check `TEA_Enc(00×8) == 38 90 c4 99 a3 60 aa ad`.
+- The plaintext is 64 bytes; on the wire it is the report ID + the first 63 bytes of ciphertext; for replies, decrypt only the first 7 blocks.
+- Key table: read `01 06 50 01 <index>`, write `01 06 50 04 <index> 01 <num> <type> <code>`, write acknowledgement access `0x14`, read-back access `0x11`.
+- Entry types: `0x02` keyboard, `0x03` system/multimedia, `0x07` mouse page (key code N = mouse button N+1, `0x05`/`0x06` = wheel up/down, **no pointer movement**).
+- Control index: 0 key 1 (top), 1 key 2 (middle), 2 key 3 (bottom), 3 knob press, 4 turn right, 5 turn left.
+- A knob turn = a 0–10 ms pulse, a human key press = 80–2000 ms, threshold 25 ms.
+- Device-unique identifiers (deviceSn, flashId) are never published; write `<REDACTED>` in documents.
+- The complete protocol record is in the olanzi repository, `docs/02-vibekey-protocol.md` and `docs/05-verification-log.md`.
 
-| 约束 | 说明 |
+## 5. Known pitfalls
+
+| Constraint | Explanation |
 |---|---|
-| macOS 不要用 `IOHIDManagerOpen` | 全有全无；hidapi 按设备逐个 `IOHIDDeviceOpen`，验证后再信 |
-| Linux `/dev/hidraw*` 默认 `root:root 0600` | 开发时 `chmod a+rw`，发布附 udev 规则；`/dev/uinput` 同理 |
-| Windows 输出报告必须等长 | 含 report ID 补满 64 字节 |
-| 判断设备离线看原始明文 | 真离线：`06 03 0a 11 00`；代码 bug：一行都不打印 |
-| 输入监控 / 辅助功能权限失败要大声报错 | 静默跳过会变成"按了没反应" |
-| `pkill -f` 会杀掉包含同样字符串的当前 shell | 用 `pgrep` 精确匹配 |
-| NVIDIA + WebKitGTK 窗口空白 | 设 `WEBKIT_DISABLE_DMABUF_RENDERER=1`（应用已内置） |
-| `cargo build -p` 不会重编其他 bin | 验证 CLI 行为前先 `cargo build --workspace`，否则用的是旧二进制 |
-| 产品显示名是 HaloKey，标识一律小写 halokey | `productName` = HaloKey（macOS / Windows 的 app 名、安装包文件名都跟着它）；bundle id、可执行文件、crate、配置目录、仓库名保持小写。Linux 由 `tauri.linux.conf.json` 把 productName 改回 `halokey`，因为 deb 包名由它生成且必须小写，改了老用户就升级不上；应用菜单显示名靠 `packaging/linux/halokey.desktop`。Windows MSI 的 upgradeCode 固定为旧名算出的值 |
+| Do not use `IOHIDManagerOpen` on macOS | It is all or nothing; hidapi calls `IOHIDDeviceOpen` device by device. Verify before trusting it |
+| Linux `/dev/hidraw*` defaults to `root:root 0600` | `chmod a+rw` during development, ship udev rules with releases; the same goes for `/dev/uinput` |
+| Windows output reports must have the exact length | Pad to 64 bytes including the report ID |
+| Look at the raw plaintext to tell whether the device is offline | Really offline: `06 03 0a 11 00`; a bug in the code: not a single line is printed |
+| Input Monitoring / Accessibility permission failures must be reported loudly | Skipping silently turns into "I press it and nothing happens" |
+| `pkill -f` kills the current shell if its command line contains the same string | Use `pgrep` for an exact match |
+| Blank window with NVIDIA + WebKitGTK | Set `WEBKIT_DISABLE_DMABUF_RENDERER=1` (already built into the app) |
+| `cargo build -p` does not rebuild other bins | Run `cargo build --workspace` before verifying CLI behavior, otherwise you are using an old binary |
+| The product display name is HaloKey, identifiers are always lowercase halokey | `productName` = HaloKey (the macOS / Windows app name and the installer file names follow it); the bundle id, executables, crates, config directory and repository name stay lowercase. On Linux, `tauri.linux.conf.json` changes productName back to `halokey`, because the deb package name is generated from it and must be lowercase, and changing it would leave existing users unable to upgrade; the display name in the application menu comes from `packaging/linux/halokey.desktop`. The Windows MSI upgradeCode is fixed to the value computed from the old name |
 
-## 6. 安全规则
+## 6. Safety rules
 
-- 读命令（查询、读键位、读电量）随时可发。
-- 写键位持久化但可还原；试验先选"改坏也没关系"的槽位，并先读回原值留底。
-- 其他 `access=0x04` 写命令（亮度、麦克风、灯、OTA）参数格式未明前不要乱发。
-- 电源键长按可能直接关机，不要测。
+- Read commands (queries, reading the key table, reading the battery) may be sent at any time.
+- Writing the key table is persistent but reversible; for experiments pick a slot where "it does not matter if it breaks" first, and read and keep the original value beforehand.
+- Do not send other `access=0x04` write commands (brightness, microphone, lights, OTA) until their parameter format is known.
+- A long press of the power key may power the device off; do not test it.
 
-## 7. 证据标准
+## 7. Evidence standard
 
-- **[CONFIRMED]**：有直接证据（实测数据、字面量、设备回复）。
-- **[INFERRED]**：间接推断，待验证。
-- 永远不把推断写成结论；失败尝试也要留档。
+- **[CONFIRMED]**: direct evidence (measured data, literals, device replies).
+- **[INFERRED]**: indirect inference, still to be verified.
+- Never write an inference as a conclusion; record failed attempts too.
 
-## 8. 协作偏好
+## 8. Working with the user
 
-- 用户愿意动手验证；需要实测时直接说明按哪个控件、什么顺序、间隔多久。
-- 用户的现场观察优先于推断。
-- 对外行为（开 PR、发 issue、评论）每次单独确认。
-
-## 9. Rules (English)
-
-- Chat with the user in English by default; code comments in Chinese; commit messages in English.
-- Every document under `README` and `docs/` exists in English (unsuffixed) and Chinese (`.zh.md`), with identical structure; run `python3 tools/check_docs.py` after any change.
-- The root README also has a Japanese version (`README.ja.md`); keep all three READMEs in sync.
-- Never translate hex, byte sequences, commands, paths, symbols, error codes or the `[CONFIRMED]` / `[INFERRED]` tags.
-- Platform-specific code is confined to the adapter crates and the Tauri app.
-- Any backend text that can reach the UI (errors, status, prompts) is written as `halokey_i18n::tr!(zh, en, ja)`; a test fails on Chinese-only literals. Terminal logs and `halokey-cli` output are exempt.
-- Device-unique identifiers are never published.
-- Follow the pitfalls in §5 and the safety rules in §6.
+- The user is willing to verify things by hand; when a hardware test is needed, say directly which control to press, in what order and how far apart.
+- The user's observations on the spot take precedence over inference.
+- Confirm every outward-facing action (opening a PR, filing an issue, commenting) separately, each time.

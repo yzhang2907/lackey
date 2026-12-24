@@ -1,24 +1,25 @@
-//! 非键盘动作的执行器：切换应用与顺序宏。
+//! Runner for non-keyboard actions: switching apps and sequential macros.
 //!
-//! 所有步骤在设备线程分次推进；同一控件最多一个动作，全局最多八个动作。
-//! 时间由调用者注入；应用启动通过 [`Launcher`] 抽象，平台后端在 `halokey-wm`。
-//! 逐行对应 olanzi 的 `HostActionRunner`。
+//! All steps advance piecemeal on the device thread; at most one action per control and eight in
+//! total. Time is injected by the caller; app launching is abstracted by [`Launcher`], with
+//! platform backends in `halokey-wm`. Corresponds line by line to olanzi's `HostActionRunner`.
 
 use std::sync::{Arc, Mutex};
 
 use crate::action::{ApplicationTarget, HostAction, KeyEntry, MacroStep};
 use crate::Error;
 
-/// 宏按键使用的保留"控件"编号，避免与六个真实控件争抢同一个键。
+/// Reserved "control" number for macro keys, so they do not compete with the six real controls for
+/// the same key.
 pub const KEYBOARD_OWNER: u8 = 0xFF;
-/// 全局最多排队的动作数。
+/// Maximum number of queued actions overall.
 pub const MAX_QUEUED: usize = 8;
-/// 等待应用进入前台的上限（秒）。
+/// Longest wait for an app to reach the foreground (seconds).
 pub const ACTIVATION_TIMEOUT: f64 = 5.0;
-/// 宏按键的按住时长（秒）。
+/// How long a macro key is held (seconds).
 pub const KEY_PULSE: f64 = 0.04;
 
-/// 一次应用激活的状态。
+/// State of one app activation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActivationState {
     Pending,
@@ -27,17 +28,18 @@ pub enum ActivationState {
     Cancelled,
 }
 
-/// 启动结果的句柄：后端完成时调用 [`complete`](Self::complete)，执行器取消时调用 [`cancel`](Self::cancel)。
+/// Handle to a launch result: the backend calls [`complete`](Self::complete) when done, and the
+/// runner calls [`cancel`](Self::cancel) to cancel.
 #[derive(Debug, Clone, Default)]
 pub struct Activation(Arc<Mutex<Option<ActivationState>>>);
 
 impl Activation {
-    /// 新的待定激活。
+    /// A new pending activation.
     pub fn pending() -> Activation {
         Activation(Arc::new(Mutex::new(Some(ActivationState::Pending))))
     }
 
-    /// 当前状态。
+    /// Current state.
     pub fn state(&self) -> ActivationState {
         self.0
             .lock()
@@ -45,7 +47,7 @@ impl Activation {
             .unwrap_or(ActivationState::Failed)
     }
 
-    /// 后端报告成功或失败；只在待定时生效。
+    /// The backend reports success or failure; only takes effect while pending.
     pub fn complete(&self, success: bool) {
         if let Ok(mut s) = self.0.lock() {
             if *s == Some(ActivationState::Pending) {
@@ -58,7 +60,7 @@ impl Activation {
         }
     }
 
-    /// 执行器取消。
+    /// The runner cancels.
     pub fn cancel(&self) {
         if let Ok(mut s) = self.0.lock() {
             *s = Some(ActivationState::Cancelled);
@@ -66,13 +68,13 @@ impl Activation {
     }
 }
 
-/// 平台的应用启动与前台查询。
+/// Platform app launching and foreground queries.
 pub trait Launcher {
-    /// 开始把目标应用带到前台；立即返回句柄。
+    /// Start bringing the target app to the foreground; returns a handle immediately.
     fn launch(&mut self, target: &ApplicationTarget) -> Activation;
-    /// 目标是否为当前前台应用。
+    /// Whether the target is the current foreground app.
     fn is_frontmost(&mut self, target: &ApplicationTarget) -> bool;
-    /// 推进后台工作（轮询窗口等）；默认什么都不做。
+    /// Advance background work (polling windows and so on); does nothing by default.
     fn poll(&mut self) {}
 }
 
@@ -88,24 +90,25 @@ impl<L: Launcher + ?Sized> Launcher for Box<L> {
     }
 }
 
-/// 宏按键的发布接口：按下一组条目、松开上次按下的条目。
+/// Emission interface for macro keys: press a set of entries, release the entries pressed last.
 pub trait MacroKeys {
-    /// 回调错误类型。
+    /// Callback error type.
     type Error;
-    /// 按下。
+    /// Press.
     fn press(&mut self, entries: &[KeyEntry]) -> Result<(), Self::Error>;
-    /// 松开上次按下的条目；没有按下时也应成功。
+    /// Release the entries pressed last; must also succeed when nothing is pressed.
     fn release(&mut self) -> Result<(), Self::Error>;
 }
 
-/// 执行器错误；`E` 是按键回调的错误类型。
+/// Runner error; `E` is the key callback's error type.
 #[derive(Debug)]
 pub enum RunError<E> {
-    /// 应用没能在限时内到前台。
+    /// The app did not reach the foreground in time.
     ActivationFailed,
-    /// 前台应用改变，已停止当前宏以避免发送到其他窗口。
+    /// The foreground app changed, and the current macro was stopped to avoid sending to another
+    /// window.
     ForegroundChanged,
-    /// 按键回调失败。
+    /// The key callback failed.
     Callback(E),
 }
 
@@ -142,7 +145,7 @@ enum Wait {
     Application(ApplicationTarget, Activation, f64),
 }
 
-/// 动作执行器。
+/// Action runner.
 #[derive(Debug)]
 pub struct ActionRunner<L: Launcher> {
     queue: Vec<Work>,
@@ -153,7 +156,7 @@ pub struct ActionRunner<L: Launcher> {
 }
 
 impl<L: Launcher> ActionRunner<L> {
-    /// 新建。
+    /// Create.
     pub fn new(launcher: L) -> ActionRunner<L> {
         ActionRunner {
             queue: Vec::new(),
@@ -164,17 +167,18 @@ impl<L: Launcher> ActionRunner<L> {
         }
     }
 
-    /// 访问启动器。
+    /// Access the launcher.
     pub fn launcher_mut(&mut self) -> &mut L {
         &mut self.launcher
     }
 
-    /// 是否有动作在执行或排队。
+    /// Whether any action is running or queued.
     pub fn is_busy(&self) -> bool {
         self.current.is_some() || !self.queue.is_empty()
     }
 
-    /// 排队一个动作；同一控件已有动作或队列已满时返回 `Ok(false)`。
+    /// Queue an action; returns `Ok(false)` if the control already has an action or the queue is
+    /// full.
     pub fn enqueue(&mut self, index: u8, action: HostAction) -> Result<bool, Error> {
         action.validate()?;
         let total = self.queue.len() + usize::from(self.current.is_some());
@@ -201,7 +205,7 @@ impl<L: Launcher> ActionRunner<L> {
         Ok(true)
     }
 
-    /// 取消一切，包括等待中的应用激活。
+    /// Cancel everything, including app activations being waited for.
     pub fn cancel(&mut self) {
         if let Some(Wait::Application(_, activation, _)) = &self.waiting {
             activation.cancel();
@@ -212,13 +216,15 @@ impl<L: Launcher> ActionRunner<L> {
         self.expected_foreground = None;
     }
 
-    /// 推进一步。失败时取消全部并尝试松开按键，再把错误返回。
+    /// Advance one step. On failure, cancel everything, try to release the keys, then return the
+    /// error.
     pub fn pump<K: MacroKeys>(&mut self, now: f64, keys: &mut K) -> Result<(), RunError<K::Error>> {
         self.launcher.poll();
         match self.advance(now, keys) {
             Ok(()) => Ok(()),
             Err(e) => {
-                // 发键失败或用户切走前台后，不能继续运行积压动作。
+                // After a key failure, or after the user switches away from the foreground app, the
+                // backlog of actions must not continue.
                 self.cancel();
                 let _ = keys.release();
                 Err(e)
@@ -227,7 +233,8 @@ impl<L: Launcher> ActionRunner<L> {
     }
 
     fn advance<K: MacroKeys>(&mut self, now: f64, keys: &mut K) -> Result<(), RunError<K::Error>> {
-        // 等待期间也持续检查；用户切走又切回，不应复活已经失去目标的宏。
+        // Keep checking while waiting too; if the user switches away and back, a macro that has
+        // already lost its target must not come back to life.
         if let Some(expected) = self.expected_foreground.clone() {
             if !self.launcher.is_frontmost(&expected) {
                 return Err(RunError::ForegroundChanged);
@@ -401,12 +408,15 @@ mod tests {
         assert!(log.0.borrow().is_empty());
         state.borrow().activations[0].complete(true);
         pump(&mut runner, 1.1, &log).unwrap();
-        assert!(log.0.borrow().is_empty(), "已启动但还没到前台时不发键");
+        assert!(
+            log.0.borrow().is_empty(),
+            "no keys are sent while the app is launched but not yet in the foreground"
+        );
         state.borrow_mut().frontmost = Some(editor.clone());
-        pump(&mut runner, 1.2, &log).unwrap(); // 激活完成，进入 delay
+        pump(&mut runner, 1.2, &log).unwrap(); // activation done, entering the delay
         pump(&mut runner, 1.3, &log).unwrap();
         assert!(log.0.borrow().is_empty());
-        pump(&mut runner, 1.4, &log).unwrap(); // delay 到期，按下
+        pump(&mut runner, 1.4, &log).unwrap(); // delay over, press
         assert_eq!(*log.0.borrow(), vec!["press [4]"]);
         pump(&mut runner, 1.43, &log).unwrap();
         assert_eq!(log.0.borrow().len(), 1);
@@ -444,7 +454,7 @@ mod tests {
             assert_eq!(
                 *log.0.borrow(),
                 vec!["release"],
-                "失败后只补一次松开，不发键"
+                "after a failure only one release is sent, and no keys"
             );
             assert!(!runner.is_busy());
         }
@@ -471,9 +481,9 @@ mod tests {
         pump(&mut runner, 0.0, &log).unwrap();
         state.borrow().activations[0].complete(true);
         state.borrow_mut().frontmost = Some(editor.clone());
-        pump(&mut runner, 0.1, &log).unwrap(); // 到前台，第一个键立刻按下
+        pump(&mut runner, 0.1, &log).unwrap(); // in the foreground, the first key is pressed at once
         assert_eq!(*log.0.borrow(), vec!["press [4]"]);
-        pump(&mut runner, 0.2, &log).unwrap(); // 松开，进入 delay
+        pump(&mut runner, 0.2, &log).unwrap(); // released, entering the delay
         assert_eq!(*log.0.borrow(), vec!["press [4]", "release"]);
         state.borrow_mut().frontmost = Some(target("other"));
         let result = pump(&mut runner, 0.5, &log);
@@ -486,7 +496,7 @@ mod tests {
                 .count(),
             1
         );
-        // 取消后迟到的激活不再推进。
+        // A late activation after cancelling no longer advances anything.
         runner
             .enqueue(2, HostAction::Application(editor.clone()))
             .unwrap();

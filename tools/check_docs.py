@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""文档双语一致性校验。
+"""Checks that the bilingual docs are consistent.
 
-按 AGENTS.md §2 的约定检查：
-  1. 每份英文文档都有对应的 .zh.md
-  2. 两版的 Markdown 结构一一对应（标题层级、代码块数、表格形状）
-  3. 两版互相有语言切换链接
-  4. 所有相对链接都能解析
-  5. 可选的日文版 .ja.md（目前只有 README）：结构、数值、互链、链接与英文版一致
+Checks the conventions in AGENTS.md §2:
+  1. Every English document has a matching .zh.md
+  2. Both versions have the same Markdown structure (heading levels, number of code blocks, table shapes)
+  3. The two versions link to each other
+  4. All relative links resolve
+  5. Optional Japanese versions, .ja.md (currently only the README): structure, values, language links and links agree with the English version
 
-**英文是默认入口**（文件名不带语言后缀），中文版加 `.zh.md`。
+**English is the default** (no language suffix in the file name); Chinese versions add `.zh.md`.
 
-用法:
-    python3 tools/check_docs.py          # 从仓库根目录运行
-    python3 tools/check_docs.py -v       # 打印每份文档的结构指纹
+Usage:
+    python3 tools/check_docs.py          # run from the repository root
+    python3 tools/check_docs.py -v       # also print each document's line counts
 """
 
 import argparse
@@ -28,16 +28,16 @@ LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 H1_RE = re.compile(r"^#\s+(.*)$")
 HEAD_RE = re.compile(r"^(#{1,6})\s")
 FENCE_RE = re.compile(r"^\s*```")
-# 十六进制字面量 或 连续的十六进制字节序列
+# Hex literals or runs of hex bytes
 HEX_RE = re.compile(r"\b(?:0[xX][0-9a-fA-F]+|[0-9a-fA-F]{2}(?:\s+[0-9a-fA-F]{2})+)\b")
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
-# 语言切换行 `> 🌐 [中文](…)` —— 英文版里这行本来就含中文，检查残留时要排除
+# The language switch line `> 🌐 [<Chinese>](…)` contains Chinese in the English version by design, so it is excluded from the leftover check
 LANG_SWITCH_RE = re.compile(r"^\s*>\s*🌐.*$", re.M)
 
 
 def hex_tokens(text):
-    """提取数值 token 的多重集，用于检查翻译是否丢失/篡改了数值。"""
+    """Extract the multiset of hex tokens, to check that a translation did not lose or alter any values."""
     c = collections.Counter()
     for m in HEX_RE.finditer(text):
         c[re.sub(r"\s+", " ", m.group(0)).lower()] += 1
@@ -45,19 +45,19 @@ def hex_tokens(text):
 
 
 def collect_docs():
-    """返回 [(中文路径, 英文路径)]。英文是默认入口（无后缀），中文加 .zh.md。"""
+    """Return [(Chinese path, English path)]. English is the default (no suffix); Chinese adds .zh.md."""
     zh = []
     for p in sorted(ROOT.rglob("*.zh.md")):
         if any(part in SKIP_DIRS for part in p.parts):
             continue
         if p.name in ("AGENTS.zh.md", "CLAUDE.zh.md"):
-            continue                       # 项目记忆，不属于文档集
+            continue                       # project memory, not part of the docs set
         zh.append(p)
     return [(p, p.with_name(p.name[: -len(".zh.md")] + ".md")) for p in zh]
 
 
 def find_orphan_zh():
-    """找出没有默认英文版的中文文档（说明命名没跟上约定）。"""
+    """Find Chinese documents without a default English version (a sign that the naming convention was not followed)."""
     out = []
     for p in sorted(ROOT.rglob("*.zh.md")):
         if any(part in SKIP_DIRS for part in p.parts):
@@ -68,7 +68,7 @@ def find_orphan_zh():
 
 
 def collect_ja():
-    """返回 [(日文路径, 英文路径)]。日文版是可选的，加 .ja.md。"""
+    """Return [(Japanese path, English path)]. Japanese versions are optional and add .ja.md."""
     out = []
     for p in sorted(ROOT.rglob("*.ja.md")):
         if any(part in SKIP_DIRS for part in p.parts):
@@ -78,34 +78,34 @@ def collect_ja():
 
 
 def head_of(text):
-    """H1 之后约 900 字符，用来找语言切换链接。"""
+    """Roughly the first 900 characters after the H1, used to find the language links."""
     m = H1_RE.search(text)
     return text[:m.end() + 900] if m else text[:900]
 
 
 def check_ja(ja, en):
-    """日文版对照英文版检查；返回是否通过。"""
+    """Check a Japanese version against the English one; return whether it passed."""
     print(f"\n📄 {ja.relative_to(ROOT)}")
     if not en.exists():
-        print(f"   ❌ 缺少英文版 {en.name}")
+        print(f"   ❌ Missing English version {en.name}")
         return False
     ok = True
     jt, et = ja.read_text(encoding="utf-8", errors="ignore"), en.read_text(encoding="utf-8", errors="ignore")
     jp, ep = profile(jt), profile(et)
-    diffs = [f"{k} 日={jp[k]} 英={ep[k]}" for k in ("heads", "fences", "tables") if jp[k] != ep[k]]
+    diffs = [f"{k} ja={jp[k]} en={ep[k]}" for k in ("heads", "fences", "tables") if jp[k] != ep[k]]
     if diffs:
         for d in diffs:
-            print(f"   ❌ 结构不一致: {d}")
+            print(f"   ❌ Structure differs: {d}")
         ok = False
     else:
-        print("   ✅ 结构一致")
+        print("   ✅ Structure matches")
     hj, he = hex_tokens(jt), hex_tokens(et)
     if hj != he:
-        print(f"   ❌ 数值不一致: 日文多 {dict(hj - he)} / 日文少 {dict(he - hj)}")
+        print(f"   ❌ Values differ: extra in Japanese {dict(hj - he)} / missing in Japanese {dict(he - hj)}")
         ok = False
     else:
-        print("   ✅ 数值保真")
-    # 三份互链：每份头部的 Markdown 链接都要指向另外两份（中文版不存在时只看英文、日文）
+        print("   ✅ Values preserved")
+    # Links between the three: the Markdown links in each header must point to the other two (only English and Japanese if there is no Chinese version)
     zh = en.with_name(en.name[: -len(".md")] + ".zh.md")
     trio = [f for f in (en, zh, ja) if f.exists()]
     missing = []
@@ -115,13 +115,13 @@ def check_ja(ja, en):
                    for m in LINK_RE.finditer(head) if not m.group(2).startswith(("http", "#", "mailto"))}
         for other in trio:
             if other is not f and other.resolve() not in targets:
-                missing.append(f"{f.name} 头部缺少指向 {other.name} 的链接")
+                missing.append(f"{f.name} header has no link to {other.name}")
     for m in missing:
         print(f"   ❌ {m}")
     if missing:
         ok = False
     else:
-        print("   ✅ 语言互链正常")
+        print("   ✅ Language links OK")
     problems = []
     check_links(ja, problems)
     for p in problems:
@@ -129,15 +129,15 @@ def check_ja(ja, en):
     if problems:
         ok = False
     else:
-        print("   ✅ 所有相对链接有效")
+        print("   ✅ All relative links valid")
     return ok
 
 
 def strip_literals(text):
-    """去掉围栏代码块 + 行内代码。
+    """Remove fenced code blocks and inline code.
 
-    行内代码里的中文是**对程序真实输出的引用**（vibekey.py 的输出就是中文），
-    属于合法保留；只有散文里残留的中文才说明漏译。
+    Chinese inside inline code is a **quote of real program output** (vibekey.py prints Chinese),
+    so it may stay; only Chinese left in the prose means something was not translated.
     """
     out, inf = [], False
     for line in text.splitlines():
@@ -150,7 +150,7 @@ def strip_literals(text):
 
 
 def profile(text):
-    """提取结构性指纹：标题层级序列、代码块数、表格形状。"""
+    """Extract a structural fingerprint: sequence of heading levels, number of code blocks, table shapes."""
     heads, fences, tables = [], 0, []
     in_fence, cur = False, None
     for line in text.splitlines():
@@ -185,7 +185,7 @@ def check_links(md, problems):
             continue
         path = (md.parent / target.split("#")[0]).resolve()
         if not path.exists():
-            problems.append(f"失效链接 [{m.group(1)}]({target})")
+            problems.append(f"Broken link [{m.group(1)}]({target})")
 
 
 def main():
@@ -195,87 +195,87 @@ def main():
 
     pairs = collect_docs()
     if not pairs:
-        print("没找到任何文档")
+        print("No documents found")
         return 1
 
     ok = True
 
-    # 0. 不能有孤立的中文版 —— 英文默认版必须存在
+    # 0. No orphaned Chinese versions: the default English version must exist
     orphans = find_orphan_zh()
     if orphans:
         for o in orphans:
-            print(f"❌ 孤立的中文版（缺少默认英文版）: {o.relative_to(ROOT)}")
+            print(f"❌ Orphaned Chinese version (no default English version): {o.relative_to(ROOT)}")
         ok = False
 
     for zh, en in pairs:
         rel = zh.relative_to(ROOT)
         print(f"\n📄 {rel}")
 
-        # 1. 英文版存在
+        # 1. The English version exists
         if not en.exists():
-            print(f"   ❌ 缺少英文版 {en.name}")
+            print(f"   ❌ Missing English version {en.name}")
             ok = False
             continue
 
         zt, et = zh.read_text(encoding="utf-8", errors="ignore"), en.read_text(encoding="utf-8", errors="ignore")
         zp, ep = profile(zt), profile(et)
 
-        # 2. 结构一致
+        # 2. Same structure
         diffs = []
         if zp["heads"] != ep["heads"]:
-            diffs.append(f"标题层级 中={zp['heads']} 英={ep['heads']}")
+            diffs.append(f"heading levels zh={zp['heads']} en={ep['heads']}")
         if zp["fences"] != ep["fences"]:
-            diffs.append(f"代码块数 中={zp['fences']} 英={ep['fences']}")
+            diffs.append(f"code blocks zh={zp['fences']} en={ep['fences']}")
         if zp["tables"] != ep["tables"]:
-            diffs.append(f"表格形状 中={zp['tables']} 英={ep['tables']}")
+            diffs.append(f"table shapes zh={zp['tables']} en={ep['tables']}")
         if diffs:
             for d in diffs:
-                print(f"   ❌ 结构不一致: {d}")
+                print(f"   ❌ Structure differs: {d}")
             ok = False
         else:
-            print(f"   ✅ 结构一致（{len(zp['heads'])} 个标题 / "
-                  f"{zp['fences']} 个代码块 / {len(zp['tables'])} 个表格）")
+            print(f"   ✅ Structure matches ({len(zp['heads'])} headings / "
+                  f"{zp['fences']} code fences / {len(zp['tables'])} tables)")
 
-        # 2.5 数值保真：十六进制 token 必须一一对应（不上不下）
+        # 2.5 Values preserved: hex tokens must match one to one (none lost, none added)
         hz, he = hex_tokens(zt), hex_tokens(et)
         lost, gained = hz - he, he - hz
         if lost or gained:
             if lost:
-                print(f"   ❌ 数值丢失 {sum(lost.values())} 个: {dict(lost)}")
+                print(f"   ❌ {sum(lost.values())} value(s) lost: {dict(lost)}")
             if gained:
-                print(f"   ❌ 数值多出 {sum(gained.values())} 个: {dict(gained)}")
+                print(f"   ❌ {sum(gained.values())} value(s) added: {dict(gained)}")
             ok = False
         else:
-            print(f"   ✅ 数值保真（{sum(hz.values())} 个十六进制 token 完全一致）")
+            print(f"   ✅ Values preserved (all {sum(hz.values())} hex tokens match)")
 
-        # 3. 互链
+        # 3. Links between versions
         zh_title = H1_RE.search(zt)
         en_title = H1_RE.search(et)
         head_zh = zt[:zh_title.end() + 900] if zh_title else zt[:900]
         head_en = et[:en_title.end() + 900] if en_title else et[:900]
         if en.name not in head_zh:
-            print(f"   ❌ 中文版头部缺少指向 {en.name} 的链接")
+            print(f"   ❌ Chinese version's header has no link to {en.name}")
             ok = False
         if zh.name not in head_en:
-            print(f"   ❌ 英文版头部缺少指向 {zh.name} 的链接")
+            print(f"   ❌ English version's header has no link to {zh.name}")
             ok = False
         if en.name in head_zh and zh.name in head_en:
-            print("   ✅ 中英互链正常")
+            print("   ✅ Chinese and English link to each other")
 
-        # 4. 文档集导航行（docs/ 下的文档强制）
+        # 4. Docs navigation line (required for documents under docs/)
         if zh.parent.name == "docs":
             miss = []
             if "📚" not in head_zh:
-                miss.append("中文版")
+                miss.append("Chinese version")
             if "📚" not in head_en:
-                miss.append("英文版")
+                miss.append("English version")
             if miss:
-                print(f"   ❌ 缺少文档集导航行（📚）：{'、'.join(miss)}")
+                print(f"   ❌ Missing docs navigation line (📚): {', '.join(miss)}")
                 ok = False
             else:
-                print("   ✅ 文档集导航行正常")
+                print("   ✅ Docs navigation line OK")
 
-        # 5. 链接可解析
+        # 5. Links resolve
         problems = []
         check_links(zh, problems)
         check_links(en, problems)
@@ -284,31 +284,31 @@ def main():
                 print(f"   ❌ {p}")
             ok = False
         else:
-            print("   ✅ 所有相对链接有效")
+            print("   ✅ All relative links valid")
 
-        # 6. 英文版散文不应残留中文
-        #    （围栏代码块 + 行内代码里的中文是合法引用，语言切换行也不算漏译）
+        # 6. No Chinese left in the English version's prose
+        #    (Chinese in fenced code blocks and inline code is a legitimate quote, and the language switch line does not count either)
         prose = LANG_SWITCH_RE.sub("", strip_literals(et))
         leaked = [l.strip() for l in prose.splitlines() if CJK_RE.search(l)]
         if leaked:
-            print(f"   ❌ 英文版**散文**残留中文 {len(leaked)} 行（行内代码引用不算）：")
+            print(f"   ❌ {len(leaked)} line(s) of Chinese left in the English **prose** (inline code quotes not counted):")
             for l in leaked[:5]:
                 print(f"        {l[:88]}")
             if len(leaked) > 5:
-                print(f"        …另有 {len(leaked) - 5} 行")
+                print(f"        …and {len(leaked) - 5} more line(s)")
             ok = False
         else:
-            print("   ✅ 英文版散文无中文残留")
+            print("   ✅ No Chinese left in the English prose")
 
         if a.verbose:
-            print(f"   ℹ️  中文 {len(zt.splitlines())} 行 / 英文 {len(et.splitlines())} 行")
+            print(f"   ℹ️  Chinese {len(zt.splitlines())} lines / English {len(et.splitlines())} lines")
 
     for ja, en in collect_ja():
         ok = check_ja(ja, en) and ok
 
     print()
     print("═" * 60)
-    print("✅ 全部通过" if ok else "❌ 存在问题，见上方")
+    print("✅ All checks passed" if ok else "❌ Problems found, see above")
     return 0 if ok else 1
 
 

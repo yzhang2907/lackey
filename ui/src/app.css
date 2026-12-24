@@ -1,23 +1,23 @@
-/* 色板：bg → surface → card → card-on 四级面层，相邻差 ≥ 6% 亮度；--line 比它所在的面亮一档。
-   实心强调色只给 .primary 按钮和设备图上的灯光；选中态 = card-on 底 + 强调色文字。 */
+/* Palette: four surface levels bg → surface → card → card-on, adjacent ones ≥ 6% lightness apart; --line is one step brighter than the surface it sits on.
+   Solid accent is only for .primary buttons and the lights on the device picture; selected state = card-on background + accent text. */
 :root {
   --bg: #1b1b1d; --surface: #222225; --panel: var(--surface); --card: #2b2b2f; --card-on: #3a3a40;
   --line: #35353b; --line-strong: #4a4a52;
   --text: #ececee; --text-2: #c4c4ca; --muted: #8f8f98;
-  /* --accent 用于实心填充与发光；--accent-ink 用于强调色文字（浅色下要更深才够对比度）。 */
+  /* --accent is for solid fills and glows; --accent-ink is for accent-coloured text (it must be darker in the light theme for enough contrast). */
   --accent: #f2c9b5; --accent-ink: #f2c9b5; --accent-text: #1c1c1e; --accent-soft: rgba(242, 201, 181, .16); --accent-glow: rgba(242, 201, 181, .55);
   --scrim: rgba(0, 0, 0, .5);
   --ok: #7ee787; --bad: #ff7b72; --bad-soft: rgba(255, 123, 114, .12); --warn: #fbbf24;
-  /* 圆角三档：sm 标记 / 芯片，md 按钮 / 输入 / 分段，lg 卡片 / 对话框 / 浮层 */
+  /* Three radii: sm for marks / chips, md for buttons / inputs / segments, lg for cards / dialogs / popovers */
   --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --radius: var(--r-lg);
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, .45); --shadow-modal: 0 16px 48px rgba(0, 0, 0, .5);
-  /* 字号六档：11 标签 / 12 说明 / 13 控件 / 14 正文 / 16 区块标题 / 18 页标题 */
+  /* Six font sizes: 11 labels / 12 notes / 13 controls / 14 body / 16 section titles / 18 page titles */
   --font: 14px/1.5 -apple-system, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", Menlo, monospace;
-  /* 让 WebKitGTK 的原生控件（下拉菜单弹层、复选框）也按深色绘制，否则会白底白字。 */
+  /* Make WebKitGTK draw native controls (select popups, checkboxes) dark too; otherwise they are white on white. */
   color-scheme: dark;
 }
-/* 浅色：显式选择，或"跟随系统"且系统是浅色。 */
+/* Light: chosen explicitly, or "follow the system" with a light system. */
 :root[data-theme="light"],
 :root[data-theme="system"].light-system {
   --bg: #f5f5f7; --surface: #ffffff; --card: #ececf0; --card-on: #dcdce3; --line: #dedee4; --line-strong: #c2c2ca;
@@ -34,7 +34,7 @@ button { font: inherit; color: inherit; background: var(--card); border: 0; bord
 button:hover { background: var(--card-on); }
 button.primary { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.primary:hover { filter: brightness(1.06); }
-/* 幽灵：透明，hover 才有底；危险：透明 + 红字。 */
+/* Ghost: transparent, background only on hover; danger: transparent + red text. */
 button.ghost { background: transparent; }
 button.ghost:hover { background: var(--card); }
 button.danger { background: transparent; color: var(--bad); }
@@ -42,12 +42,12 @@ button.danger:hover { background: var(--bad-soft); }
 button:disabled { opacity: .45; cursor: default; filter: none; background: var(--card); }
 button.primary:disabled { background: var(--accent); }
 button.ghost:disabled, button.danger:disabled { background: transparent; }
-/* 输入框和下拉定高 35px（= 默认按钮 7px 内边距 + 一行 21px 文字），与同行的按钮、标签对齐；
-   WebKitGTK 的原生下拉只给内边距会比按钮高一截。 */
+/* Inputs and selects have a fixed height of 35px (= the default button's 7px padding + one 21px line of text) to line up with buttons and labels in the same row;
+   with padding alone, WebKitGTK's native select ends up taller than the buttons. */
 input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); height: 35px; padding: 0 10px; line-height: 1; vertical-align: middle; }
 select { padding-right: 26px; }
 input[type="checkbox"], input[type="range"] { height: auto; padding: 0; border: 0; background: transparent; }
-/* 输入类控件鼠标点选也会匹配 :focus-visible，不画外框，改为边框变强调色。 */
+/* Input controls match :focus-visible on mouse clicks too, so draw no outline and turn the border accent-coloured instead. */
 input:focus-visible, select:focus-visible { outline: none; border-color: var(--accent); }
 input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
 select option { background: var(--surface); color: var(--text); }

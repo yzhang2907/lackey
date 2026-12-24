@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
   let { index, label, selected, onPick }: { index: 4 | 5; label: string; selected: boolean; onPick: () => void } = $props();
-  const title = $derived(index === 4 ? t("右旋") : t("左旋"));
+  const title = $derived(index === 4 ? t("Turn right") : t("Turn left"));
 </script>
 <button class="knob" class:on={selected} onclick={onPick}>
   {#if index === 5}<i>↺</i>{/if}

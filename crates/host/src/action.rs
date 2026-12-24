@@ -1,18 +1,20 @@
-//! 主机动作：键盘条目、切换应用、宏、动作库引用、切层（MO / TG / TO / OSL）。
+//! Host actions: keyboard entries, switching apps, macros, library references, layer switches (MO /
+//! TG / TO / OSL).
 //!
-//! JSON 编码沿用 Swift Codable 的外部标签形式：`{"keyboard": {"_0": [...]}}`。
+//! The JSON encoding keeps Swift Codable's externally tagged form: `{"keyboard": {"_0": [...]}}`.
 
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
-/// 键盘条目；`type` 为设备端类型字节，主机动作目前只接受键盘页 `0x02`。
+/// A keyboard entry; `type` is the device-side type byte. Host actions currently accept only the
+/// keyboard page `0x02`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct KeyEntry {
-    /// 条目类型；缺省为键盘页。
+    /// Entry type; defaults to the keyboard page.
     #[serde(rename = "type", default = "KeyEntry::default_kind")]
     pub kind: u8,
-    /// HID Usage ID；`0` 表示不执行动作。
+    /// HID usage ID; `0` means no action.
     pub code: u8,
 }
 
@@ -21,17 +23,17 @@ impl KeyEntry {
         0x02
     }
 
-    /// 键盘页条目。
+    /// A keyboard page entry.
     pub const fn new(code: u8) -> KeyEntry {
         KeyEntry { kind: 0x02, code }
     }
 
-    /// 是否为修饰键 `0xE0`–`0xE7`。
+    /// Whether this is a modifier, `0xE0`–`0xE7`.
     pub const fn is_modifier(self) -> bool {
         self.kind == 0x02 && matches!(self.code, 0xE0..=0xE7)
     }
 
-    /// 鼠标页条目（类型 `0x07`）。
+    /// A mouse page entry (type `0x07`).
     pub const fn mouse(code: halokey_proto::MouseCode) -> KeyEntry {
         KeyEntry {
             kind: 0x07,
@@ -39,7 +41,7 @@ impl KeyEntry {
         }
     }
 
-    /// 鼠标页条目的解释；键盘页返回 `None`。
+    /// Interpretation of a mouse page entry; `None` for the keyboard page.
     pub const fn mouse_code(self) -> Option<halokey_proto::MouseCode> {
         if self.kind == 0x07 {
             halokey_proto::MouseCode::from_code(self.code)
@@ -49,12 +51,14 @@ impl KeyEntry {
     }
 }
 
-/// 一个动作最多包含的键盘条目数。
+/// Maximum number of keyboard entries in one action.
 pub const MAX_KEY_ENTRIES: usize = 24;
 
-/// 校验一组条目：键盘页只接受已确认可用的键码，鼠标页只接受按键 1–5 与滚轮；允许为空。
+/// Validate a set of entries: the keyboard page accepts only keycodes confirmed to work, the mouse
+/// page only buttons 1–5 and the wheel; empty is allowed.
 ///
-/// 鼠标页条目是 halokey 对 olanzi 格式的扩展：设备自己的表就能存它们，主机侧由注入器执行。
+/// Mouse page entries are a halokey extension to the olanzi format: the device's own table can
+/// store them, and on the host side the injector carries them out.
 pub fn validate_entries(entries: &[KeyEntry]) -> Result<(), Error> {
     if entries.len() > MAX_KEY_ENTRIES {
         return Err(Error::TooManyKeyEntries);
@@ -72,20 +76,22 @@ pub fn validate_entries(entries: &[KeyEntry]) -> Result<(), Error> {
     Ok(())
 }
 
-/// 切换 / 启动的目标应用。平台适配层决定用 bundle、路径还是名称去找。
+/// Target app to switch to / launch. The platform adapter decides whether to look it up by bundle,
+/// path or name.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationTarget {
-    /// macOS bundle ID；其他平台可为空。
+    /// macOS bundle ID; may be empty on other platforms.
     pub bundle_identifier: String,
-    /// 可执行文件或 .app 路径；可为空。
+    /// Path to the executable or .app; may be empty.
     pub path: String,
-    /// 显示名称。
+    /// Display name.
     pub name: String,
 }
 
 impl ApplicationTarget {
-    /// 名称非空且不超过 200 字，路径与标识至少一个非空，不含 NUL。
+    /// The name is non-empty and at most 200 characters, at least one of path and identifier is
+    /// non-empty, and there is no NUL.
     pub fn validate(&self) -> Result<(), Error> {
         let name_ok = !self.name.trim().is_empty() && self.name.chars().count() <= 200;
         let sizes_ok = self.bundle_identifier.len() <= 255 && self.path.len() <= 4096;
@@ -107,15 +113,15 @@ struct Arg<T> {
     value: T,
 }
 
-/// 宏的一步。
+/// One step of a macro.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(from = "MacroStepWire", into = "MacroStepWire")]
 pub enum MacroStep {
-    /// 按一组键。
+    /// Tap a set of keys.
     Keyboard(Vec<KeyEntry>),
-    /// 切换到应用。
+    /// Switch to an app.
     Application(ApplicationTarget),
-    /// 等待秒数。
+    /// Seconds to wait.
     Delay(f64),
 }
 
@@ -147,7 +153,7 @@ impl From<MacroStep> for MacroStepWire {
     }
 }
 
-/// 指针相对位移（像素）。halokey 扩展，olanzi 不识别。
+/// Relative pointer movement (pixels). A halokey extension that olanzi does not recognize.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PointerDelta {
     pub dx: i32,
@@ -155,11 +161,12 @@ pub struct PointerDelta {
 }
 
 impl PointerDelta {
-    /// 单次位移的绝对值上限。
+    /// Upper limit on the absolute value of a single movement.
     pub const MAX_STEP: i32 = 1000;
 }
 
-/// 滚轮格数，方向同屏幕坐标：`dy` 正值向下、`dx` 正值向右。halokey 扩展，olanzi 不识别。
+/// Wheel notches, in screen coordinates: positive `dy` is down, positive `dx` is right. A halokey
+/// extension that olanzi does not recognize.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ScrollDelta {
     pub dx: i32,
@@ -167,35 +174,41 @@ pub struct ScrollDelta {
 }
 
 impl ScrollDelta {
-    /// 单次触发的格数绝对值上限。
+    /// Upper limit on the absolute number of notches per trigger.
     pub const MAX_STEP: i32 = 10;
 }
 
-/// 控件可绑定的动作。
+/// An action that can be bound to a control.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(from = "HostActionWire", into = "HostActionWire")]
 pub enum HostAction {
-    /// 键盘条目（可为组合键），也可含鼠标页条目。
+    /// Keyboard entries (may be a combo); may also contain mouse page entries.
     Keyboard(Vec<KeyEntry>),
-    /// 切换 / 启动应用。
+    /// Switch to / launch an app.
     Application(ApplicationTarget),
-    /// 顺序宏。
+    /// A sequential macro.
     Macro(Vec<MacroStep>),
-    /// 引用动作库中的一项（UUID 字符串）。
+    /// Reference to an item in the action library (UUID string).
     Library(String),
-    /// 按住期间激活 Layer 1–3。
+    /// Activate Layer 1–3 while held.
     MomentaryLayer(u8),
-    /// 开 / 关 Layer 1–3，松开后保持（QMK `TG`）。halokey 扩展，配置版本 6。
+    /// Turn Layer 1–3 on / off; stays after release (QMK `TG`). A halokey extension, config
+    /// version 6.
     ToggleLayer(u8),
-    /// 只留 Layer 0–3 这一层锁定，`0` = 回到基础层（QMK `TO`）。halokey 扩展，配置版本 6。
+    /// Leave only Layer 0–3 locked; `0` = back to the base layer (QMK `TO`). A halokey extension,
+    /// config version 6.
     ToLayer(u8),
-    /// 下一次按键或下一段旋钮转动走 Layer 1–3（QMK `OSL`）。halokey 扩展，配置版本 6。
+    /// The next key press or the next run of knob turning uses Layer 1–3 (QMK `OSL`). A halokey
+    /// extension, config version 6.
     OneShotLayer(u8),
-    /// 每次触发把指针移动给定像素；旋钮每格一次。halokey 扩展，配置版本 6。
+    /// Move the pointer by the given pixels on each trigger; once per knob notch. A halokey
+    /// extension, config version 6.
     PointerMove(PointerDelta),
-    /// 每次触发一次性滚动给定格数；旋钮每格一次。halokey 扩展，配置版本 6。
+    /// Scroll the given number of notches at once on each trigger; once per knob notch. A halokey
+    /// extension, config version 6.
     Scroll(ScrollDelta),
-    /// 打开一个光环菜单（按 id 引用配置里的 `halos`）。halokey 扩展，配置版本 6。
+    /// Open a halo menu (references the config's `halos` by id). A halokey extension, config
+    /// version 6.
     Halo(String),
 }
 
@@ -252,7 +265,8 @@ impl From<HostAction> for HostActionWire {
 }
 
 impl HostAction {
-    /// 校验动作本身；库引用的目标由整份配置校验。
+    /// Validate the action itself; the target of a library reference is validated by the config as
+    /// a whole.
     pub fn validate(&self) -> Result<(), Error> {
         match self {
             HostAction::Library(_) => Ok(()),
@@ -326,12 +340,12 @@ impl HostAction {
         }
     }
 
-    /// 是否为临时切层。
+    /// Whether this is a momentary layer switch.
     pub const fn is_momentary_layer(&self) -> bool {
         matches!(self, HostAction::MomentaryLayer(_))
     }
 
-    /// 是否为任意一种切层（MO / TG / TO / OSL）。
+    /// Whether this is any kind of layer switch (MO / TG / TO / OSL).
     pub const fn is_layer_switch(&self) -> bool {
         matches!(
             self,
@@ -343,20 +357,21 @@ impl HostAction {
     }
 }
 
-/// 动作库中的一项；控件通过 UUID 绑定，改名或改内容不影响绑定。
+/// An item in the action library; controls bind to it by UUID, so renaming it or changing its
+/// content does not affect bindings.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NamedHostAction {
-    /// UUID 字符串（8-4-4-4-12）。
+    /// UUID string (8-4-4-4-12).
     pub id: String,
-    /// 显示名称。
+    /// Display name.
     pub name: String,
-    /// 同类动作内的编号 0–15。
+    /// Number among actions of the same kind, 0–15.
     pub slot: u8,
-    /// 只能是应用或宏。
+    /// Must be an app or a macro.
     pub action: HostAction,
 }
 
-/// 松散的 UUID 格式检查：36 个字符、四个连字符位置正确、其余为十六进制。
+/// Loose UUID format check: 36 characters, four hyphens in the right places, the rest hexadecimal.
 pub fn is_uuid(text: &str) -> bool {
     let bytes = text.as_bytes();
     bytes.len() == 36
@@ -367,12 +382,13 @@ pub fn is_uuid(text: &str) -> bool {
 }
 
 impl NamedHostAction {
-    /// 是否为宏（否则为应用）。
+    /// Whether this is a macro (otherwise an app).
     pub const fn is_macro(&self) -> bool {
         matches!(self.action, HostAction::Macro(_))
     }
 
-    /// 名称 1–80 字且不含 NUL，编号 0–15，动作只能是应用或宏，id 必须是 UUID。
+    /// The name is 1–80 characters without NUL, the number is 0–15, the action must be an app or a
+    /// macro, and the id must be a UUID.
     pub fn validate(&self) -> Result<(), Error> {
         if self.name.trim().is_empty() || self.name.chars().count() > 80 || self.name.contains('\0')
         {
@@ -492,7 +508,7 @@ mod tests {
         assert_eq!(app.validate(), Err(Error::InvalidApplication));
         let item = NamedHostAction {
             id: "123e4567-e89b-12d3-a456-426614174000".into(),
-            name: "切换".into(),
+            name: "Switch".into(),
             slot: 15,
             action: HostAction::Macro(vec![MacroStep::Delay(1.0)]),
         };
@@ -512,30 +528,31 @@ mod tests {
     }
 }
 
-/// 光环菜单里的一个选项。
+/// One option in a halo menu.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HaloOption {
-    /// 显示文字。
+    /// Display text.
     pub label: String,
-    /// 选中后执行的动作；可以是另一个光环。
+    /// Action to run when chosen; may be another halo.
     pub action: HostAction,
 }
 
-/// 一个光环菜单：最多八个选项，旋钮旋转选择、旋钮按下确认。
+/// A halo menu: at most eight options; turn the knob to select, press it to confirm.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Halo {
-    /// 配置内唯一的标识。
+    /// Identifier, unique within the config.
     pub id: String,
-    /// 显示名称。
+    /// Display name.
     pub name: String,
     pub options: Vec<HaloOption>,
 }
 
 impl Halo {
-    /// 每个光环最多的选项数。
+    /// Maximum number of options per halo.
     pub const MAX_OPTIONS: usize = 8;
 
-    /// 标识与名称非空且不超过 80 字，1–8 个选项，每个选项的动作合法且不能是库引用或任何切层。
+    /// The identifier and name are non-empty and at most 80 characters; 1–8 options, each with a
+    /// valid action that is not a library reference or any layer switch.
     pub fn validate(&self) -> Result<(), Error> {
         let text_ok =
             |t: &str| !t.trim().is_empty() && t.chars().count() <= 80 && !t.contains('\0');

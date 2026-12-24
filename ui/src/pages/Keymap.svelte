@@ -17,7 +17,7 @@
   import { assignAction, controlAt, resolvedControl, select, type Draft } from "../model/draft";
 
   let { draft = $bindable(), snapshot, activeLayers = [], onEditHalo, onEditMacro }: { draft: Draft; snapshot: UiSnapshot | null; activeLayers?: number[]; onEditHalo?: (id: string | null) => void; onEditMacro?: (id: string | null) => void } = $props();
-  // APP 编辑器是本页的对话框；新建成功后把它分配到当前选中的手势。
+  // The app editor is a dialog on this page; a newly created app is assigned to the selected gesture.
   let appEditing = $state<{ id: string | null } | null>(null);
   function closeApp(savedId: string | null) {
     if (appEditing && appEditing.id === null && savedId) draft = assignAction(draft, { library: { _0: savedId } });
@@ -29,28 +29,28 @@
   const library = $derived(map?.actionLibrary ?? []);
   const ctl = (i: number) => resolvedControl(map!, sel.layer, i);
   const pick = (index: number, gesture: Gesture) => { draft = select(draft, { layer: sel.layer, index, gesture }); };
-  // 引线：从图上控件出发先水平一段，再折向卡片高度，再水平接入卡片（左右镜像）。
+  // Leader lines: start horizontally from the control on the picture, bend towards the card's height, then run horizontally into the card (mirrored left / right).
   const leader = (side: "left" | "right", from: number, to: number) =>
     side === "left" ? `M40 ${from} H30 L10 ${to} H0` : `M0 ${from} H10 L30 ${to} H40`;
   const LEFT: [number, number, number][] = [[5, 84, 30], [3, 84, 127], [1, 201, 211]];
   const RIGHT: [number, number, number][] = [[4, 84, 30], [0, 153, 127], [2, 249, 211]];
   const lighting = $derived(map ? effectiveLighting(map, sel.layer) : null);
   const lights = $derived(lighting?.lights ?? null);
-  const _snapshot = $derived(snapshot); // 第 2 期接本层背光时使用
+  const _snapshot = $derived(snapshot); // for use when the layer backlight is wired up in phase 2
   let saving = $state(false);
   let message = $state("");
   let error = $state(false);
   async function save() {
     if (!draft.map) return;
     saving = true; error = false; message = "";
-    try { await api.validateKeymap(draft.map); await api.saveKeymap(draft.map); draft = markSaved(draft); message = t("已保存"); }
+    try { await api.validateKeymap(draft.map); await api.saveKeymap(draft.map); draft = markSaved(draft); message = t("Saved"); }
     catch (e) { error = true; message = String(e); }
     finally { saving = false; }
   }
 </script>
 
 {#if !map}
-  <p class="empty">{t("未连接")}</p>
+  <p class="empty">{t("Disconnected")}</p>
 {:else}
 <div class="keymap">
   <LayerBar layer={sel.layer} active={activeLayers} onSelect={(l) => { draft = select(draft, { ...sel, layer: l }); }}>
@@ -95,19 +95,19 @@
 
 <style>
   .empty { padding: 40px; color: var(--muted); text-align: center; }
-  /* 舞台固定，键码面板占满剩余高度并自己滚动，底栏固定在最下面。 */
+  /* The stage is fixed, the keycode palette fills the remaining height and scrolls by itself, and the bottom bar stays at the bottom. */
   .keymap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   .keymap > :global(.panel) { flex: 1; min-height: 0; }
-  /* 参考 olanzi：渲染图 100×295，舞台高度就是图高。左右旋在最上面一行（高于旋钮），旋钮按下在其下；
-     右侧三张卡片紧凑堆叠；位置对不上的用引线指到图上的控件。 */
+  /* Modelled on olanzi: the rendering is 100×295 and the stage is as high as the picture. Turn left / right are in the top row (above the knob), knob press below them;
+     the three cards on the right are stacked tightly; cards that do not line up point to their control on the picture with a leader line. */
   .stage { display: grid; grid-template-columns: 1fr 40px 100px 40px 1fr; align-items: start; padding: 4px 40px 14px; }
   .side { display: flex; flex-direction: column; gap: 6px; height: 295px; }
   .knobs { display: flex; margin-top: 8px; }
   .knobs.end { justify-content: flex-end; }
   .left .name { color: var(--muted); font-size: 14px; margin-top: 12px; }
   .left > :global(.card:last-of-type) { margin-top: 6px; }
-  /* 右侧两张卡片与左侧两张同高（顶 91 / 175 px），左右对称。 */
-  .right > :global(.card:nth-of-type(2)) { margin-top: 39px; } /* 第一个 div 是旋转标签行，卡片从第二个起 */
+  /* The two cards on the right are level with the two on the left (tops at 91 / 175 px), symmetrical. */
+  .right > :global(.card:nth-of-type(2)) { margin-top: 39px; } /* the first div is the rotation label row; cards start from the second */
   .leader { display: block; overflow: visible; }
   .leader path { fill: none; stroke: var(--line-strong); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; transition: stroke 120ms; }
   .leader circle { fill: var(--line-strong); transition: fill 120ms; }

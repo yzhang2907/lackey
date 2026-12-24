@@ -1,29 +1,31 @@
-//! 设备设置类命令：指示灯参数、麦克风降噪、固件 / 接收器版本。
+//! Device settings commands: light parameters, microphone noise reduction, firmware / receiver
+//! versions.
 //!
-//! 读命令随时安全。写命令只实现 olanzi 在 macOS 上实测过的指示灯写入；
-//! 降噪等其他写命令参数格式未明，不提供。
+//! Read commands are always safe. The only write command implemented is the light write that olanzi
+//! measured on macOS; the parameter formats of other writes such as noise reduction are unclear, so
+//! they are not provided.
 
 use crate::Error;
 
-/// 指示灯参数查询 `01 0b 88 01`。
+/// Light parameter query `01 0b 88 01`.
 pub const LIGHTING_REQUEST: [u8; 4] = [0x01, 0x0B, 0x88, 0x01];
-/// 麦克风降噪查询 `01 01 90 01`。
+/// Microphone noise reduction query `01 01 90 01`.
 pub const NOISE_REDUCTION_REQUEST: [u8; 4] = [0x01, 0x01, 0x90, 0x01];
-/// 本体固件版本查询 `01 04 04 01`（本体关机时无回复）。
+/// Key unit firmware version query `01 04 04 01` (no reply when the key unit is off).
 pub const FIRMWARE_VERSION_REQUEST: [u8; 4] = [0x01, 0x04, 0x04, 0x01];
-/// 接收器固件版本查询 `06 02 03 01`（接收器应答）。
+/// Receiver firmware version query `06 02 03 01` (answered by the receiver).
 pub const DONGLE_VERSION_REQUEST: [u8; 4] = [0x06, 0x02, 0x03, 0x01];
 
-/// 一盏指示灯的参数（键 1–3 与旋钮各一组，共 4 组，每组 5 字节）。
+/// Parameters of one light (one group each for keys 1–3 and the knob: 4 groups of 5 bytes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IndicatorLight {
-    /// 灯效：0 关、1 常亮、2 呼吸。
+    /// Effect: 0 off, 1 solid, 2 breathe.
     pub kind: u8,
     pub work_time: u8,
     pub breathe_level: u8,
-    /// 呼吸亮度 0–20。
+    /// Breathe brightness, 0–20.
     pub breathe_brightness: u8,
-    /// 常亮亮度 0–20。
+    /// Solid brightness, 0–20.
     pub always_on_brightness: u8,
 }
 
@@ -39,25 +41,27 @@ impl IndicatorLight {
     }
 }
 
-/// 指示灯整体参数。
+/// Overall light parameters.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Lighting {
-    /// 灯光模式 0–2。
+    /// Light mode, 0–2.
     pub mode: u8,
-    /// 全亮亮度 0–20。
+    /// All-on brightness, 0–20.
     pub brightness: u8,
-    /// 四盏灯：键 1、键 2、键 3、旋钮。
+    /// The four lights: key 1, key 2, key 3, knob.
     pub lights: [IndicatorLight; 4],
 }
 
-/// 是否为指示灯读回复 `81 0b 88 11 …`。
+/// Whether this is a light read reply `81 0b 88 11 …`.
 pub fn is_lighting_reply(frame: &[u8]) -> bool {
     frame.len() >= 4 && frame[0] & 0x1F == 0x01 && frame[1..4] == [0x0B, 0x88, 0x11]
 }
 
-/// 解析指示灯读回复：模式在偏移 6、亮度在 7，四组灯参数从 8 起每组 5 字节。
+/// Parse a light read reply: the mode is at offset 6 and the brightness at 7, followed by four
+/// groups of light parameters from offset 8, 5 bytes each.
 ///
-/// [CONFIRMED] 布局来自 olanzi 的 macOS 实测与 Studio 反汇编；未知字段原样保留。
+/// [CONFIRMED] The layout comes from olanzi's measurements on macOS and from disassembling Studio;
+/// unknown fields are kept as they are.
 pub fn parse_lighting(frame: &[u8]) -> Result<Lighting, Error> {
     if !is_lighting_reply(frame) || frame.len() < 28 {
         return Err(Error::InvalidFrame);
@@ -79,11 +83,15 @@ pub fn parse_lighting(frame: &[u8]) -> Result<Lighting, Error> {
     })
 }
 
-/// 生成把 `expected` 改成 `desired` 所需的写命令序列（每条命令只改一个字段，但携带完整记录）。
+/// Generate the sequence of write commands needed to change `expected` into `desired` (each command
+/// changes only one field but carries the complete record).
 ///
-/// [CONFIRMED] 掩码 1 模式、2 全亮亮度、4 灯效、0x20 呼吸亮度、0x40 常亮亮度；偏移 5 为灯序号。
-/// [INFERRED] 掩码 0x08 工作时长（vibed 实测）。呼吸参数不允许修改。
-/// 一条指示灯写命令：掩码选字段、`focus` 选灯，帧里携带完整的期望记录。
+/// [CONFIRMED] Mask 1 mode, 2 all-on brightness, 4 effect, 0x20 breathe brightness, 0x40 solid
+/// brightness; offset 5 is the light index.
+/// [INFERRED] Mask 0x08 is the work time (measured by vibed). Breathe parameters must not be
+/// changed.
+/// One light write command: the mask selects the field, `focus` selects the light, and the frame
+/// carries the complete desired record.
 pub fn lighting_write_frame(desired: &Lighting, mask: u8, focus: u8) -> Vec<u8> {
     let mut f = vec![
         0x01,
@@ -126,8 +134,9 @@ pub fn lighting_writes(desired: &Lighting, expected: &Lighting) -> Result<Vec<Ve
             return Err(Error::InvalidFrame);
         }
         if new.work_time != old.work_time {
-            // [INFERRED] 掩码 0x08 = 工作时长（字段位序 0x04 << 1），vibed 在 4.4.2 固件上实测可写；
-            // 工作模式下灯效显示这么久后熄灭，255 约等于常显。
+            // [INFERRED] Mask 0x08 = work time (field bit order 0x04 << 1); vibed measured it as
+            // writable on firmware 4.4.2. In working mode the effect goes out after showing for
+            // this long; 255 is roughly always on.
             writes.push(frame(0x08, i as u8));
         }
         if new.breathe_brightness != old.breathe_brightness {
@@ -143,8 +152,9 @@ pub fn lighting_writes(desired: &Lighting, expected: &Lighting) -> Result<Vec<Ve
             writes.push(frame(0x40, i as u8));
         }
         if new.kind != old.kind {
-            // 0 关、1 常亮、2 呼吸。olanzi 只在键 1 上实测过呼吸；doitian 的 Windows 工具
-            // 用厂商 SDK 读回确认四个通道都接受 workType=2，故四盏灯都放开。
+            // 0 off, 1 solid, 2 breathe. olanzi measured breathe only on key 1; doitian's Windows
+            // tool confirmed through vendor SDK read-back that all four channels accept workType=2,
+            // so it is allowed for all four lights.
             if new.kind > 2 {
                 return Err(Error::InvalidFrame);
             }
@@ -154,7 +164,8 @@ pub fn lighting_writes(desired: &Lighting, expected: &Lighting) -> Result<Vec<Ve
     Ok(writes)
 }
 
-/// 是否为与给定写请求匹配的指示灯写确认（access 0x14，掩码、灯序号与被改字段一致）。
+/// Whether this is the light write acknowledgement matching the given write request (access 0x14,
+/// with the same mask, light index and changed field).
 pub fn matches_lighting_write_reply(frame: &[u8], request: &[u8]) -> bool {
     if frame.len() < 28
         || request.len() < 28
@@ -179,18 +190,19 @@ pub fn matches_lighting_write_reply(frame: &[u8], request: &[u8]) -> bool {
     frame[offset] == request[offset]
 }
 
-/// 麦克风降噪读回复：两个麦克风各一对（低、高）。
+/// Microphone noise reduction read reply: one (low, high) pair for each of the two microphones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NoiseReduction {
     pub raw: [u8; 4],
 }
 
-/// 是否为降噪读回复 `81 01 90 11 …`。
+/// Whether this is a noise reduction read reply `81 01 90 11 …`.
 pub fn is_noise_reduction_reply(frame: &[u8]) -> bool {
     frame.len() >= 8 && frame[0] & 0x1F == 0x01 && frame[1..4] == [0x01, 0x90, 0x11]
 }
 
-/// 解析降噪读回复；[INFERRED] 四个字节为"双麦各 低 / 高"，样本 `00 64 00 64`。
+/// Parse a noise reduction read reply; [INFERRED] the four bytes are "low / high for each of the
+/// two microphones", sample `00 64 00 64`.
 pub fn parse_noise_reduction(frame: &[u8]) -> Result<NoiseReduction, Error> {
     if !is_noise_reduction_reply(frame) {
         return Err(Error::InvalidFrame);
@@ -200,7 +212,7 @@ pub fn parse_noise_reduction(frame: &[u8]) -> Result<NoiseReduction, Error> {
     })
 }
 
-/// 版本号三元组。
+/// Version number triple.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Version(pub u8, pub u8, pub u8);
 
@@ -210,28 +222,33 @@ impl core::fmt::Display for Version {
     }
 }
 
-/// 是否为本体固件版本回复 `81 04 04 11 …`。
+/// Whether this is a key unit firmware version reply `81 04 04 11 …`.
 pub fn is_firmware_version_reply(frame: &[u8]) -> bool {
     frame.len() >= 7 && frame[0] & 0x1F == 0x01 && frame[1..4] == [0x04, 0x04, 0x11]
 }
 
-/// 是否为接收器版本回复 `06 02 03 11 …`。
+/// Whether this is a receiver version reply `06 02 03 11 …`.
 pub fn is_dongle_version_reply(frame: &[u8]) -> bool {
     frame.len() >= 7 && frame[0] & 0x1F == 0x06 && frame[1..4] == [0x02, 0x03, 0x11]
 }
 
-/// 解析版本回复：payload 前三字节为主、次、修订号（样本 `04 04 02` = 4.4.2）。
+/// Parse a version reply: the first three payload bytes are major, minor and patch (sample `04 04
+/// 02` = 4.4.2).
 ///
-/// [INFERRED] 回复里版本三元组的精确偏移只由 olanzi 的 `… 04 04 02 …` 样本推断为紧跟 access 字节；
-/// 本函数先在偏移 4 取，若那里是 0 则向后找第一个非零三元组，待真机确认。
+/// [INFERRED] The exact offset of the version triple in the reply is inferred, only from olanzi's
+/// `… 04 04 02 …` sample, to directly follow the access byte; this function tries offset 4 first
+/// and, if that is 0, searches onward for the first non-zero triple, pending confirmation on a real
+/// device.
 pub fn parse_version(frame: &[u8]) -> Result<Version, Error> {
     if !(is_firmware_version_reply(frame) || is_dongle_version_reply(frame)) {
         return Err(Error::InvalidFrame);
     }
-    // [CONFIRMED fw 4.6.3] 完整回复的版本号在帧偏移 10–12：
-    // 接收器 `06 02 03 11 41 00 00 16 28 00 04 06 03 …`，
-    // 本体 `81 04 04 11 41 00 00 28 28 01 04 06 03 …`（vibekey-elements 读同样的偏移）。
-    // 第一个非零字节是 `0x41`，下面的启发式会把它读成 65.0.0，所以只对短帧保留。
+    // [CONFIRMED fw 4.6.3] In full replies the version number is at frame offsets 10–12:
+    // receiver `06 02 03 11 41 00 00 16 28 00 04 06 03 …`,
+    // key unit `81 04 04 11 41 00 00 28 28 01 04 06 03 …` (vibekey-elements reads the same
+    // offsets).
+    // The first non-zero byte is `0x41`, which the heuristic below would read as 65.0.0, so it is
+    // kept only for short frames.
     if frame.len() >= 13 && frame[10] != 0 {
         return Ok(Version(frame[10], frame[11], frame[12]));
     }
@@ -255,7 +272,8 @@ mod tests {
     use super::*;
 
     fn sample_lighting() -> Vec<u8> {
-        // olanzi 文档样本：`00 00 02 07 02 | 0a 02 07 02 02 | 0a 02 07 02 01 | 0a 02 07 02 00` 前置 `81 0b 88 11 00 00 mode brightness`
+        // Sample from olanzi's docs: `00 00 02 07 02 | 0a 02 07 02 02 | 0a 02 07 02 01 | 0a 02 07
+        // 02 00` preceded by `81 0b 88 11 00 00 mode brightness`
         let mut f = vec![0x81, 0x0B, 0x88, 0x11, 0, 0, 1, 10];
         f.extend_from_slice(&[
             0, 0, 2, 7, 2, 0x0a, 2, 7, 2, 2, 0x0a, 2, 7, 2, 1, 0x0a, 2, 7, 2, 0,
@@ -276,7 +294,8 @@ mod tests {
         desired.lights[3].always_on_brightness = 5;
         let writes = lighting_writes(&desired, &lighting).unwrap();
         assert_eq!(writes.len(), 3);
-        // 顺序：模式、全亮亮度，然后按灯序号逐灯（呼吸亮度、常亮亮度、灯效）。
+        // Order: mode, all-on brightness, then light by light in index order (breathe brightness,
+        // solid brightness, effect).
         assert_eq!(&writes[0][..6], &[1, 0x0B, 0x88, 4, 2, 0]);
         assert_eq!(&writes[1][..6], &[1, 0x0B, 0x88, 4, 4, 0]);
         assert_eq!(&writes[2][..6], &[1, 0x0B, 0x88, 4, 0x40, 3]);
@@ -296,7 +315,8 @@ mod tests {
         let mut breathe = lighting.clone();
         breathe.lights[2].kind = 2;
         assert_eq!(lighting_writes(&breathe, &lighting).unwrap().len(), 1);
-        // 工作时长可写（掩码 0x08，vibed 实测）；呼吸参数仍不允许改。
+        // The work time is writable (mask 0x08, measured by vibed); breathe parameters still must
+        // not be changed.
         let mut longer = lighting.clone();
         longer.lights[0].work_time = 255;
         let w = lighting_writes(&longer, &lighting).unwrap();
@@ -305,7 +325,7 @@ mod tests {
         assert_eq!(
             lighting_write_frame(&longer, 0x08, 0),
             w[0],
-            "单独构帧与最小差异序列一致"
+            "a frame built on its own matches the minimal-difference sequence"
         );
         assert_eq!(
             lighting_write_frame(&longer, 4, 3)[..6],
@@ -347,7 +367,7 @@ mod tests {
 
     #[test]
     fn full_version_replies_from_fw_4_6_3() {
-        // 真机回复（接收器与本体均为 4.6.3）。
+        // Replies from real hardware (receiver and key unit both on 4.6.3).
         let receiver = [
             0x06, 0x02, 0x03, 0x11, 0x41, 0x00, 0x00, 0x16, 0x28, 0x00, 0x04, 0x06, 0x03, 0x26,
             0x09, 0x29, 0x09, 0x10,
@@ -361,44 +381,47 @@ mod tests {
     }
 }
 
-// ---- 电源与麦克风（来自 vibed 对 Studio SDK 的恢复，写入后以读回核对，不依赖确认帧格式） ----
+// ---- Power and microphone (from vibed's recovery of the Studio SDK; writes are verified by
+// reading back, not by relying on the acknowledgement format) ----
 
-/// 待机状态查询 `01 01 0d 01`（回复字节 4：0 / 1）。
+/// Standby state query `01 01 0d 01` (reply byte 4: 0 / 1).
 pub const STANDBY_STATE_REQUEST: [u8; 4] = [0x01, 0x01, 0x0D, 0x01];
-/// 待机延时查询 `01 01 2c 01`（回复偏移 4 起 u32 小端，秒）。
+/// Standby delay query `01 01 2c 01` (u32 little-endian from reply offset 4, seconds).
 pub const STANDBY_DELAY_REQUEST: [u8; 4] = [0x01, 0x01, 0x2C, 0x01];
-/// 休眠 / 自动关机延时查询 `01 01 42 01`（u32 小端，秒；0 = 永不）。
+/// Sleep / auto power-off delay query `01 01 42 01` (u32 little-endian, seconds; 0 = never).
 pub const SLEEP_DELAY_REQUEST: [u8; 4] = [0x01, 0x01, 0x42, 0x01];
-/// 麦克风开关查询 `01 01 2a 01`（字节 4：0 / 1）。
+/// Microphone switch query `01 01 2a 01` (byte 4: 0 / 1).
 pub const MIC_ENABLE_REQUEST: [u8; 4] = [0x01, 0x01, 0x2A, 0x01];
 
-/// Studio 提供的休眠延时选项（秒）；0 表示永不。
+/// Sleep delay options offered by Studio (seconds); 0 means never.
 pub const SLEEP_DELAY_CHOICES: [u32; 5] = [0, 3600, 7200, 10800, 14400];
-/// Studio 写降噪时固定使用的低 / 高参数。
+/// The fixed low / high parameters Studio uses when writing noise reduction.
 pub const NOISE_REDUCTION_STUDIO_PARAMS: (u16, u16) = (1600, 1000);
 
-/// 构造 u32 写命令：`01 01 <cmd> 02 <seconds LE>`。
+/// Build a u32 write command: `01 01 <cmd> 02 <seconds LE>`.
 const fn write_u32(cmd: u8, value: u32) -> [u8; 8] {
     let b = value.to_le_bytes();
     [0x01, 0x01, cmd, 0x02, b[0], b[1], b[2], b[3]]
 }
 
-/// 待机延时写命令。[INFERRED] 来自 SDK 恢复，vibed 在固件 4.4.0 上读回成功。
+/// Standby delay write command. [INFERRED] From the SDK recovery; vibed read it back successfully
+/// on firmware 4.4.0.
 pub const fn standby_delay_write(seconds: u32) -> [u8; 8] {
     write_u32(0x2C, seconds)
 }
 
-/// 休眠延时写命令。[INFERRED] 同上。
+/// Sleep delay write command. [INFERRED] As above.
 pub const fn sleep_delay_write(seconds: u32) -> [u8; 8] {
     write_u32(0x42, seconds)
 }
 
-/// 麦克风开关写命令 `01 01 2a 00 <0|1>`。[INFERRED]
+/// Microphone switch write command `01 01 2a 00 <0|1>`. [INFERRED]
 pub const fn mic_enable_write(enabled: bool) -> [u8; 5] {
     [0x01, 0x01, 0x2A, 0x00, if enabled { 1 } else { 0 }]
 }
 
-/// 降噪写命令 `01 01 90 04 <level> <low LE> <high LE>`。[INFERRED] Studio 用 level 0/1，low 1600，high 1000。
+/// Noise reduction write command `01 01 90 04 <level> <low LE> <high LE>`. [INFERRED] Studio uses
+/// level 0/1, low 1600, high 1000.
 pub fn noise_reduction_write(level: u8, low: u16, high: u16) -> [u8; 9] {
     let l = low.to_le_bytes();
     let h = high.to_le_bytes();
@@ -413,24 +436,24 @@ fn is_reply_of(frame: &[u8], cmd: u8) -> bool {
         && frame[3] == 0x11
 }
 
-/// 是否为待机状态回复。
+/// Whether this is a standby state reply.
 pub fn is_standby_state_reply(frame: &[u8]) -> bool {
     is_reply_of(frame, 0x0D)
 }
-/// 是否为待机延时回复。
+/// Whether this is a standby delay reply.
 pub fn is_standby_delay_reply(frame: &[u8]) -> bool {
     is_reply_of(frame, 0x2C) && frame.len() >= 8
 }
-/// 是否为休眠延时回复。
+/// Whether this is a sleep delay reply.
 pub fn is_sleep_delay_reply(frame: &[u8]) -> bool {
     is_reply_of(frame, 0x42) && frame.len() >= 8
 }
-/// 是否为麦克风开关回复。
+/// Whether this is a microphone switch reply.
 pub fn is_mic_enable_reply(frame: &[u8]) -> bool {
     is_reply_of(frame, 0x2A)
 }
 
-/// 解析字节 4 的布尔值。
+/// Parse the boolean in byte 4.
 pub fn parse_bool_reply(frame: &[u8]) -> Result<bool, Error> {
     match frame.get(4) {
         Some(0) => Ok(false),
@@ -439,7 +462,7 @@ pub fn parse_bool_reply(frame: &[u8]) -> Result<bool, Error> {
     }
 }
 
-/// 解析偏移 4 起的 u32 小端。
+/// Parse the little-endian u32 from offset 4.
 pub fn parse_u32_reply(frame: &[u8]) -> Result<u32, Error> {
     if frame.len() < 8 {
         return Err(Error::InvalidFrame);
@@ -447,7 +470,8 @@ pub fn parse_u32_reply(frame: &[u8]) -> Result<u32, Error> {
     Ok(u32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]]))
 }
 
-/// 降噪读回复的结构化解释：level 在 4，low u16 在 5，high u16 在 7。
+/// Structured interpretation of a noise reduction read reply: level at 4, low u16 at 5, high u16
+/// at 7.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NoiseReductionSetting {
     pub level: u8,
@@ -455,7 +479,7 @@ pub struct NoiseReductionSetting {
     pub high: u16,
 }
 
-/// 按 SDK 恢复的布局解析降噪回复。[INFERRED]
+/// Parse a noise reduction reply using the layout recovered from the SDK. [INFERRED]
 pub fn parse_noise_reduction_setting(frame: &[u8]) -> Result<NoiseReductionSetting, Error> {
     if !is_noise_reduction_reply(frame) || frame.len() < 9 {
         return Err(Error::InvalidFrame);
@@ -467,12 +491,12 @@ pub fn parse_noise_reduction_setting(frame: &[u8]) -> Result<NoiseReductionSetti
     })
 }
 
-/// 通知子类型：待机状态变化（字节 2）。
+/// Notice subtype: standby state change (byte 2).
 pub const NOTICE_STANDBY: u8 = 0x0D;
-/// 通知子类型：本体链路（字节 2 的 bit 0）。
+/// Notice subtype: key unit link (bit 0 of byte 2).
 pub const NOTICE_LINK: u8 = 0x0B;
 
-/// 解析待机 / 链路通知；返回 `(子类型, 值)`，其他通知返回 `None`。
+/// Parse a standby / link notice; returns `(subtype, value)`, or `None` for other notices.
 pub fn parse_state_notice(frame: &[u8]) -> Option<(u8, u8)> {
     if frame.len() < 3 || frame[0] & 0x1F != 0x0B {
         return None;

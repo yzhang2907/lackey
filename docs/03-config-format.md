@@ -17,7 +17,7 @@ Size: the content may be up to 32 KiB, counted as compact JSON (indentation and 
   "controls": [ … six entries, index 0–5 … ],
   "layers": [ { "id": 1, "controls": [ … ] } ],
   "actionLibrary": [ { "id": "UUID", "name": "…", "slot": 0, "action": { … } } ],
-  "halos": [ { "id": "main", "name": "主菜单", "options": [ … ] } ],
+  "halos": [ { "id": "main", "name": "Main menu", "options": [ … ] } ],
   "doublePressWindow": 0.25,
   "longPressThreshold": 0.5
 }
@@ -89,10 +89,10 @@ The settings window edits `actionLibrary` through the APP and Macro editors (the
 ```json
 {
   "id": "main",
-  "name": "主菜单",
+  "name": "Main menu",
   "options": [
     { "label": "Chrome", "action": { "application": { "_0": { "bundleIdentifier": "google-chrome", "path": "", "name": "Chrome" } } } },
-    { "label": "更多…", "action": { "halo": { "_0": "more" } } }
+    { "label": "More…", "action": { "halo": { "_0": "more" } } }
   ]
 }
 ```

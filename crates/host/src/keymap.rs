@@ -1,8 +1,10 @@
-//! 带层的键位表 `HostKeymap`，与 olanzi 的 JSON 格式兼容（版本 1–5）。
+//! Layered keymap `HostKeymap`, compatible with olanzi's JSON format (versions 1–5).
 //!
-//! Layer 0 是完整的六控件基础映射；Layer 1–3 是稀疏覆盖，未记录的控件或标记为
-//! 透明继承的手势从较低的活动层继承。版本号由内容决定：使用了哪些特性就写哪个版本。
-//! 版本 6 是 halokey 扩展（指针移动、鼠标页条目、TG / TO / OSL 切层），olanzi 会拒绝，这正是想要的。
+//! Layer 0 is the complete base mapping of the six controls; Layers 1–3 are sparse overrides, where
+//! controls not recorded, or gestures marked as transparent, inherit from lower active layers. The
+//! version number is determined by the content: whichever features are used decide the version
+//! written. Version 6 is a halokey extension (pointer movement, mouse page entries, TG / TO / OSL
+//! layer switches); olanzi rejects it, which is exactly what we want.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -13,21 +15,22 @@ use crate::action::{validate_entries, Halo, HostAction, KeyEntry, NamedHostActio
 use crate::lighting::LayerLighting;
 use crate::Error;
 
-/// 键盘动作的输出方式。
+/// Output behavior of a keyboard action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum LongPressBehavior {
-    /// 跟随物理按住 / 松开（长按：阈值到达后保持到松开）。
+    /// Follows the physical press / release (long press: held from reaching the threshold until
+    /// release).
     Hold,
-    /// 短按一次。
+    /// Tap once.
     Tap,
-    /// 连按 N 次。
+    /// Tap N times in a burst.
     Burst,
-    /// 按一次开始按住，同一控件再按一次松开；只能用在控件 0–3。
+    /// Press once to start holding, press the same control again to release; only for controls 0–3.
     Toggle,
 }
 
-/// 可标记为透明继承的手势。
+/// Gestures that can be marked as transparent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ControlGesture {
@@ -36,13 +39,13 @@ pub enum ControlGesture {
     LongPress,
 }
 
-/// 一个控件在某一层的动作与输出设置。
+/// Actions and output settings of one control on one layer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ControlActionMap {
-    /// 控件 index 0–5。
+    /// Control index 0–5.
     pub index: u8,
-    /// 单击的键盘条目；`press_action` 存在时被覆盖。
+    /// Keyboard entries for a press; overridden by `press_action` when present.
     pub press: Vec<KeyEntry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub double_press: Option<Vec<KeyEntry>>,
@@ -62,7 +65,8 @@ pub struct ControlActionMap {
     pub double_press_behavior: LongPressBehavior,
     #[serde(default = "ControlActionMap::two")]
     pub double_press_tap_count: u32,
-    /// 旧配置没有该字段，其长按动作一直保持到物理松开。
+    /// Old configs do not have this field; their long-press action stays held until physical
+    /// release.
     #[serde(default = "ControlActionMap::hold")]
     pub long_press_behavior: LongPressBehavior,
     #[serde(default = "ControlActionMap::two")]
@@ -82,7 +86,7 @@ impl ControlActionMap {
         2
     }
 
-    /// 只有单击键盘条目的控件。
+    /// A control with only press keyboard entries.
     pub fn new(index: u8, press: Vec<KeyEntry>) -> ControlActionMap {
         ControlActionMap {
             index,
@@ -102,21 +106,21 @@ impl ControlActionMap {
         }
     }
 
-    /// 单击的有效动作。
+    /// Effective action for a press.
     pub fn effective_press(&self) -> HostAction {
         self.press_action
             .clone()
             .unwrap_or_else(|| HostAction::Keyboard(self.press.clone()))
     }
 
-    /// 双击的有效动作；`None` 表示关闭。
+    /// Effective action for a double press; `None` means off.
     pub fn effective_double_press(&self) -> Option<HostAction> {
         self.double_press_action
             .clone()
             .or_else(|| self.double_press.clone().map(HostAction::Keyboard))
     }
 
-    /// 长按的有效动作；`None` 表示关闭。
+    /// Effective action for a long press; `None` means off.
     pub fn effective_long_press(&self) -> Option<HostAction> {
         self.long_press_action
             .clone()
@@ -124,43 +128,46 @@ impl ControlActionMap {
     }
 }
 
-/// 稀疏层：未配置的控件继续查找较低的活动层，最后回到基础层。
+/// Sparse layer: controls not configured here are looked up in lower active layers, ending at the
+/// base layer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HostLayer {
-    /// 1–3。
+    /// 1–3.
     pub id: u8,
     #[serde(default)]
     pub controls: Vec<ControlActionMap>,
-    /// 本层背光；缺省 = 跟随 Layer 0。
+    /// Backlight of this layer; missing = follow Layer 0.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lighting: Option<LayerLighting>,
 }
 
-/// 主机键位表。
+/// Host keymap.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostKeymap {
-    /// 固定为 [`HostKeymap::VERSION`]；halokey 自己的格式，不与 olanzi 互通。
+    /// Always [`HostKeymap::VERSION`]; halokey's own format, not interchangeable with olanzi.
     pub version: u32,
     pub controls: Vec<ControlActionMap>,
     pub action_library: Vec<NamedHostAction>,
     pub layers: Vec<HostLayer>,
-    /// 光环菜单（halokey 扩展）。
+    /// Halo menus (a halokey extension).
     pub halos: Vec<Halo>,
-    /// Layer 0 背光；缺省 = 不管灯。
+    /// Layer 0 backlight; missing = leave the lights alone.
     pub lighting: Option<LayerLighting>,
-    /// 双击判定窗口，秒。
+    /// Double-press window, seconds.
     pub double_press_window: f64,
-    /// 长按阈值，秒。
+    /// Long-press threshold, seconds.
     pub long_press_threshold: f64,
 }
 
 impl HostKeymap {
-    /// 内容大小上限：按紧凑写出的 JSON 算，缩进、换行等空白不计。
+    /// Content size limit: measured on the JSON written compactly, not counting whitespace such as
+    /// indentation and newlines.
     pub const MAX_JSON_BYTES: usize = 32 * 1024;
-    /// 文件大小上限：超过就不解析。保存时写的是带缩进的格式，层级多时文件比内容大好几倍。
+    /// File size limit: anything larger is not parsed. Saved files are indented, so with many
+    /// levels the file is several times larger than its content.
     pub const MAX_FILE_BYTES: usize = 1024 * 1024;
 
-    /// 六个控件各一个单键动作，默认时序。
+    /// One single-key action for each of the six controls, with default timing.
     pub fn new(controls: Vec<ControlActionMap>) -> HostKeymap {
         HostKeymap {
             version: Self::VERSION,
@@ -174,9 +181,10 @@ impl HostKeymap {
         }
     }
 
-    /// 出厂六键的主机映射，作为首次编辑的草稿。出厂表里键 1 存的是 ErrorRollOver（0x01，
-    /// Studio 把它当麦克风键），主机侧显示成"无效码"没有意义，这里写成"无动作"；
-    /// 写回设备时空条目仍会映射成 0x01。
+    /// Host mapping of the six factory keys, used as the draft for the first edit. The factory
+    /// table stores ErrorRollOver for key 1 (0x01, which Studio uses as the microphone key);
+    /// showing it as an "invalid code" on the host side is pointless, so it is written as "no
+    /// action" here; when written back to the device, an empty entry still maps to 0x01.
     pub fn default_keymap() -> HostKeymap {
         HostKeymap::new(
             halokey_proto::Control::FACTORY_CODES
@@ -190,7 +198,8 @@ impl HostKeymap {
         )
     }
 
-    /// 从设备读回的六格表生成基础映射；条目原样保留（含组合键），按 index 排序。
+    /// Generate a base mapping from the six-slot table read from the device; entries are kept as
+    /// they are (including combos) and sorted by index.
     pub fn from_device_bindings(bindings: &[(u8, Vec<KeyEntry>)]) -> Result<HostKeymap, Error> {
         let mut sorted: Vec<&(u8, Vec<KeyEntry>)> = bindings.iter().collect();
         sorted.sort_by_key(|b| b.0);
@@ -210,7 +219,8 @@ impl HostKeymap {
             .chain(self.layers.iter().flat_map(|l| l.controls.iter()))
     }
 
-    /// 活动层集合（从底到顶）→ 有效背光：编号最高且带记录的活动层，否则 Layer 0 的记录。
+    /// Set of active layers (bottom to top) → effective backlight: the highest active layer with a
+    /// record, otherwise Layer 0's record.
     pub fn effective_lighting(&self, active: &[u8]) -> Option<&LayerLighting> {
         active
             .iter()
@@ -224,10 +234,11 @@ impl HostKeymap {
             .or(self.lighting.as_ref())
     }
 
-    /// 键位文件格式版本：只认这一个（没发布过，不保留旧版兼容）。
+    /// Keymap file format version: only this one is accepted (never released, so no compatibility
+    /// with old versions).
     pub const VERSION: u32 = 6;
 
-    /// 完整校验。
+    /// Full validation.
     pub fn validate(&self) -> Result<(), Error> {
         if self.version != Self::VERSION {
             return Err(Error::UnsupportedVersion);
@@ -313,7 +324,8 @@ impl HostKeymap {
                     return Err(Error::InvalidLayerAction);
                 }
             }
-            // TG / TO / OSL 是一次性触发，任何手势都行；旋转一格一触发，切层没有意义。
+            // TG / TO / OSL are one-off triggers, so any gesture works; a turn triggers once per
+            // notch, so switching layers there makes no sense.
             if control.index >= 4 && press.is_layer_switch() {
                 return Err(Error::InvalidLayerAction);
             }
@@ -322,7 +334,8 @@ impl HostKeymap {
             {
                 return Err(Error::InvalidPressTapCount);
             }
-            // 旋转只发按下事件，每格都是一次触发，切换按住没有意义；三个手势一并拒绝。
+            // A turn only sends press events and every notch is a trigger, so toggle hold makes no
+            // sense; reject all three gestures.
             if control.index >= 4
                 && [
                     control.press_behavior,
@@ -363,7 +376,8 @@ impl HostKeymap {
                 validate_entries(entries)?;
             }
         }
-        // 分别继承后可能拼出 MO + 双击；覆盖所有三个附加层的活动组合。
+        // Separate inheritance can end up combining MO + double press; cover the active
+        // combinations of all three additional layers.
         for mask in 0u8..8 {
             let active: Vec<u8> = (1..=3u8).filter(|l| mask & (1 << (l - 1)) != 0).collect();
             for index in 0..4u8 {
@@ -379,12 +393,13 @@ impl HostKeymap {
         Ok(())
     }
 
-    /// 按 id 查光环菜单。
+    /// Look up a halo menu by id.
     pub fn halo(&self, id: &str) -> Option<&Halo> {
         self.halos.iter().find(|h| h.id == id)
     }
 
-    /// 只解析一层引用；无效目标或嵌套引用返回 `None`，由 [`validate`](Self::validate) 给出明确错误。
+    /// Resolve only one level of reference; an invalid target or nested reference returns `None`,
+    /// and [`validate`](Self::validate) gives the specific error.
     pub fn resolve(&self, action: &HostAction) -> Option<HostAction> {
         match action {
             HostAction::Library(id) => {
@@ -398,7 +413,8 @@ impl HostKeymap {
         }
     }
 
-    /// 精确查找某层的控件记录；缺失返回 `None`，不把继承动作误当成覆盖。
+    /// Look up exactly one layer's control record; returns `None` when missing, so an inherited
+    /// action is not mistaken for an override.
     pub fn control(&self, index: u8, layer: u8) -> Option<&ControlActionMap> {
         if layer == 0 {
             return self.controls.iter().find(|c| c.index == index);
@@ -411,7 +427,8 @@ impl HostKeymap {
             .find(|c| c.index == index)
     }
 
-    /// 从基础层向高层逐个叠加；动作与该手势的输出设置一起继承。
+    /// Stack layers one by one from the base layer up; an action is inherited together with that
+    /// gesture's output settings.
     pub fn resolved_control(&self, index: u8, active_layers: &[u8]) -> Option<ControlActionMap> {
         let mut result = self.control(index, 0)?.clone();
         let mut layers: Vec<u8> = active_layers
@@ -454,13 +471,14 @@ impl HostKeymap {
         Some(result)
     }
 
-    /// 从 JSON 导入：先限制大小，再检查版本，再解码并校验。
+    /// Import from JSON: limit the size first, then check the version, then decode and validate.
     pub fn from_json(bytes: &[u8]) -> Result<HostKeymap, Error> {
         HostKeymap::from_value(parse_size_limited(bytes)?)
     }
 
     fn from_value(value: serde_json::Value) -> Result<HostKeymap, Error> {
-        // 新版动作可能无法解码，先报告版本不兼容，避免误报配置损坏。
+        // Actions from newer versions may not decode; report the incompatible version first, so it
+        // is not misreported as a corrupt config.
         let version = value
             .get("version")
             .and_then(serde_json::Value::as_u64)
@@ -468,7 +486,8 @@ impl HostKeymap {
         if version != u64::from(Self::VERSION) {
             return Err(Error::UnsupportedVersion);
         }
-        // 背光记录的灯数先在原始 JSON 上检查，这样错误是中文的 InvalidLightingCount 而不是 serde 的英文。
+        // Check the number of lights in backlight records on the raw JSON first, so the error is
+        // the translated InvalidLightingCount rather than serde's English one.
         let lighting_records = std::iter::once(value.get("lighting")).chain(
             value
                 .get("layers")
@@ -504,16 +523,16 @@ impl HostKeymap {
         Ok(map)
     }
 
-    /// 导出 JSON：先校验，空的层与动作库不写出。
+    /// Export JSON: validate first; an empty layer list or action library is not written.
     pub fn to_json(&self) -> Result<Vec<u8>, Error> {
         self.validate()?;
         Ok(serde_json::to_vec(&Wire::from(self.clone()))?)
     }
 }
 
-/// 解析键位或配置 JSON 并限制大小：文件超过 [`HostKeymap::MAX_FILE_BYTES`] 不解析；
-/// 内容超过 [`HostKeymap::MAX_JSON_BYTES`] 拒绝。内容按紧凑写出算，这样同一份内容
-/// 不论存成紧凑还是带缩进的格式，结果都一样。
+/// Parse keymap or config JSON with size limits: a file over [`HostKeymap::MAX_FILE_BYTES`] is not
+/// parsed; content over [`HostKeymap::MAX_JSON_BYTES`] is rejected. Content is measured as written
+/// compactly, so the same content gives the same result whether it is stored compactly or indented.
 pub(crate) fn parse_size_limited(bytes: &[u8]) -> Result<serde_json::Value, Error> {
     if bytes.len() > HostKeymap::MAX_FILE_BYTES {
         return Err(Error::TooLarge);

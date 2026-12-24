@@ -1,81 +1,81 @@
-# 自动更新 · 实施计划
+# Automatic updates · Implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 通过安装包安装的 halokey（Linux deb、macOS .app、Windows NSIS / MSI）在 GitHub 发布新 Release 后提醒用户，用户确认后自动下载、校验、安装并重启；发布流程产出带签名的更新包和 `latest.json`；托盘菜单与通知跟随界面语言。
+**Goal:** After a new Release is published on GitHub, a halokey installed from a package (Linux deb, macOS .app, Windows NSIS / MSI) notifies the user, and once the user confirms it downloads, verifies, installs and restarts automatically; the release process produces signed update packages and `latest.json`; the tray menu and notifications follow the interface language.
 
-**Architecture:** Rust 端新增 `update.rs`（状态机、纯逻辑、后台检查循环、下载安装）和 `text.rs`（托盘与通知的三语文案），用 `tauri-plugin-updater` / `tauri-plugin-notification` / `tauri-plugin-opener` 的 Rust API，前端只经本应用自己的命令和 `halokey-update` 事件拿状态。设置文件新增 `lang` 和 `updates` 两段。发布侧把 `release.yml` 改成"各平台构建 + 签名 → `publish` job 用 `tools/make_latest_json.py` 生成 `latest.json` → 草稿 Release"。
+**Architecture:** On the Rust side, add `update.rs` (state machine, pure logic, background check loop, download and install) and `text.rs` (trilingual text for the tray and notifications), using the Rust APIs of `tauri-plugin-updater` / `tauri-plugin-notification` / `tauri-plugin-opener`; the frontend gets its state only through the app's own commands and the `halokey-update` event. The settings file gains two sections, `lang` and `updates`. On the release side, change `release.yml` to "build + sign on each platform → the `publish` job generates `latest.json` with `tools/make_latest_json.py` → draft Release".
 
-**Tech Stack:** Rust（Tauri 2.12，`tauri-plugin-updater` 2.14、`tauri-plugin-notification` 2.7、`tauri-plugin-opener` 2），Svelte 5 + vitest，Python 3（标准库 + unittest），GitHub Actions。
+**Tech Stack:** Rust (Tauri 2.12, `tauri-plugin-updater` 2.14, `tauri-plugin-notification` 2.7, `tauri-plugin-opener` 2), Svelte 5 + vitest, Python 3 (standard library + unittest), GitHub Actions.
 
-**Spec:** `docs/superpowers/specs/2026-10-24-auto-update-design.md`（全文；§2 体验、§3 架构、§7 实施者判断、§8 已定事项）。
+**Spec:** `docs/superpowers/specs/2026-10-24-auto-update-design.md` (the whole document; §2 experience, §3 architecture, §7 implementer's decisions, §8 settled items).
 
 ## Global Constraints
 
-- 检查时机：启动后 30 秒一次，之后每 6 小时一次；设置页"检查更新"随时手动检查。`updates.autoCheck` 默认 `true`，关掉后不做启动和定时检查，手动按钮仍可用。
-- 每个版本只发一次系统通知；已通知版本号记在 `settings.json` 的 `updates.notifiedVersion`。
-- 检查失败（后台）只写日志，不发通知、不进入错误状态；下载 / 校验 / 安装错误只显示在设置页状态行。
-- 安装前先停设备服务（与托盘"退出"相同：停心跳、交还固件）；取消授权或安装失败后重新启动设备服务，应用继续运行。
-- 支持自动更新的运行方式：`bundle_type()` 为 `Deb` / `Msi` / `Nsis`，或 macOS 上可执行文件位于 `.app/Contents/MacOS/` 内（macOS 的 `bundle_type()` 无论如何都返回 `App`，不能单独作为判断）。其余（源码运行、AppImage、Rpm）不检查、不发任何网络请求。
-- `tauri.conf.json`：`bundle.createUpdaterArtifacts: true`；`plugins.updater.endpoints = ["https://github.com/jiangzhuo/halokey/releases/latest/download/latest.json"]`；`plugins.updater.windows.installMode = "passive"`；`plugins.updater.pubkey` = 公钥内容。
-- `latest.json` 键：`linux-x86_64-deb`、`linux-aarch64-deb`、`darwin-aarch64-app`、`darwin-x86_64-app`、`windows-x86_64-nsis`、`windows-x86_64-msi`；不写 Linux 的裸 `{os}-{arch}` 键；不写 `notes`；缺任一平台就失败；`url` 为 `https://github.com/jiangzhuo/halokey/releases/download/vX.Y.Z/<文件名>`，`signature` 为 `.sig` 文件内容。
-- 发布说明：设置页用系统浏览器打开 `https://github.com/jiangzhuo/halokey/releases/tag/vX.Y.Z`。
-- 发布：只发 deb（去掉 AppImage）；Linux 在 `ubuntu-22.04`（x86_64）和 `ubuntu-22.04-arm`（aarch64）上打包；推 `v*` 标签只建**草稿** Release；`workflow_dispatch` 只做演练，不建 Release；去掉 `--no-sign`；签名私钥来自 secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。
-- 语言：`settings.json` 的 `lang` 取 `en` / `zh` / `ja`，未知值按 `en`（与界面 `resolveLang` 一致）；托盘菜单与更新通知按它显示，切换语言后立即重建托盘菜单。
-- 私钥和密码不出现在聊天、日志、提交、测试样例里；只存在 `~/.tauri/`（权限 600）和仓库 secrets。
-- 代码注释中文，提交信息英文，末尾 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`；README / docs 改动中英两版同步并跑 `python3 tools/check_docs.py`。
-- 新界面字符串全部经 `t()`，EN / JA 表键集合一致；`.svelte` 模板里不留中文字面量（`i18n.test.ts` 强制）。
-- 每个任务结束：`cd ui && npm test && npm run check && npm run build`、`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked`、`python3 tools/check_docs.py` 全绿（Task 6 起再加 `python3 -m unittest discover -s tools/tests`）。
+- When to check: once 30 seconds after startup, then every 6 hours; "Check for updates" on the settings page checks manually at any time. `updates.autoCheck` defaults to `true`; when it is off there are no startup or scheduled checks, and the manual button still works.
+- Only one system notification per version; the version already notified is recorded in `updates.notifiedVersion` in `settings.json`.
+- A failed check (background) is only logged: no notification, no error state; download / verification / installation errors appear only in the settings page status line.
+- Stop the device service before installing (same as "Quit" in the tray: stop the heartbeat, hand control back to the firmware); after the authorization is cancelled or the installation fails, start the device service again and keep the app running.
+- Ways of running that support automatic updates: `bundle_type()` is `Deb` / `Msi` / `Nsis`, or on macOS the executable is inside `.app/Contents/MacOS/` (on macOS `bundle_type()` returns `App` no matter what, so it cannot be the only criterion). Everything else (running from source, AppImage, Rpm) does not check and makes no network requests at all.
+- `tauri.conf.json`: `bundle.createUpdaterArtifacts: true`; `plugins.updater.endpoints = ["https://github.com/jiangzhuo/halokey/releases/latest/download/latest.json"]`; `plugins.updater.windows.installMode = "passive"`; `plugins.updater.pubkey` = the content of the public key.
+- `latest.json` keys: `linux-x86_64-deb`, `linux-aarch64-deb`, `darwin-aarch64-app`, `darwin-x86_64-app`, `windows-x86_64-nsis`, `windows-x86_64-msi`; do not write a bare `{os}-{arch}` key for Linux; do not write `notes`; fail if any platform is missing; `url` is `https://github.com/jiangzhuo/halokey/releases/download/vX.Y.Z/<file name>`, and `signature` is the content of the `.sig` file.
+- Release notes: the settings page opens `https://github.com/jiangzhuo/halokey/releases/tag/vX.Y.Z` in the system browser.
+- Releases: ship deb only (drop AppImage); package Linux on `ubuntu-22.04` (x86_64) and `ubuntu-22.04-arm` (aarch64); pushing a `v*` tag only creates a **draft** Release; `workflow_dispatch` is only a rehearsal and creates no Release; remove `--no-sign`; the private signing key comes from the secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- Language: `lang` in `settings.json` is `en` / `zh` / `ja`, and unknown values count as `en` (consistent with `resolveLang` in the interface); the tray menu and update notifications are shown in that language, and the tray menu is rebuilt immediately after switching the language.
+- The private key and password never appear in chat, logs, commits or test samples; they exist only in `~/.tauri/` (mode 600) and the repository secrets.
+- Code comments in English, commit messages in English, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; README / docs changes are kept in sync in the Chinese and English versions, and `python3 tools/check_docs.py` is run.
+- All new interface strings go through `t()`, and the EN / JA tables have the same key set; no Chinese literals are left in `.svelte` templates (enforced by `i18n.test.ts`).
+- At the end of every task: `cd ui && npm test && npm run check && npm run build`, `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` and `python3 tools/check_docs.py` are all green (from Task 6 on, also `python3 -m unittest discover -s tools/tests`).
 
 ## Review Focus
 
-1. **离线或 GitHub 不可达时的后台检查**：用户不该看到任何弹窗或红字，状态回到 `idle`；手动检查才显示错误。→ Task 3 `after_check_error` 测试。
-2. **Linux 上点了安装但在授权框里取消**：设备服务要恢复、应用继续运行，设置页显示"已取消授权，可以稍后再试"，而不是一串英文错误。→ Task 3 `state_after_install_error` 测试（`AuthenticationFailed` → `Cancelled`）；Task 4 安装流程失败分支重启服务。
-3. **旧版本或手改过的 `settings.json`**（没有 `lang` / `updates`、`lang` 为 `"fr"`）：其他设置不能被重置，默认值补上。→ Task 1 测试。
-4. **连点"下载并安装"、或检查进行中点安装**：只能有一次下载。→ Task 3 `can_install` 测试；Task 5 按钮在 `downloading` / `installing` 时禁用的测试。
-5. **下载时服务器没给总大小**（`total` 为 `null`）：进度只显示已下载的 MB，不能出现 `NaN` 或除以零。→ Task 5 测试 `downloading` + `total: null` 显示 `2.0 MB` 且页面里没有 `NaN`。
+1. **Background check while offline or when GitHub is unreachable**: the user should not see any popup or red text, and the state goes back to `idle`; only a manual check shows the error. → Task 3 `after_check_error` test.
+2. **On Linux, clicking install but cancelling in the authorization dialog**: the device service must recover, the app keeps running, and the settings page shows "Authorization cancelled; you can try again later" rather than a string of raw error text. → Task 3 `state_after_install_error` test (`AuthenticationFailed` → `Cancelled`); the failure branch of the Task 4 install flow restarts the service.
+3. **An old or hand-edited `settings.json`** (without `lang` / `updates`, or with `lang` set to `"fr"`): the other settings must not be reset, and defaults are filled in. → Task 1 tests.
+4. **Clicking "Download and install" repeatedly, or clicking install while a check is in progress**: there can be only one download. → Task 3 `can_install` test; Task 5 test that the button is disabled in `downloading` / `installing`.
+5. **The server gives no total size during the download** (`total` is `null`): the progress shows only the MB downloaded, with no `NaN` and no division by zero. → Task 5 test: `downloading` + `total: null` shows `2.0 MB` and there is no `NaN` on the page.
 
 ---
 
-## 文件结构
+## File structure
 
 ```
-apps/halokey/Cargo.toml                 + tauri-plugin-updater = "2"、tauri-plugin-notification = "2"、tauri-plugin-opener = "2"
-apps/halokey/tauri.conf.json            createUpdaterArtifacts、plugins.updater
-apps/halokey/src/text.rs     （新）     Lang、resolve_lang、托盘与通知三语文案
-apps/halokey/src/update.rs   （新）     UpdateState、纯逻辑、Updates 状态、check / install / spawn_loop、命令
-apps/halokey/src/main.rs                AppSettings.lang / updates；build_tray_menu / refresh_tray_menu；spawn_service；
-                                        UiEvent::ShowUpdates；注册插件和命令；set_settings 重建托盘
-ui/src/lib/tauri.ts                     UpdateState 类型、api.updateStatus / checkUpdate / installUpdate / openReleaseNotes、
-                                        subscribeUpdate、AppSettings.lang / updates、mock
-ui/src/components/UpdateCard.svelte（新）设置页"更新"一节
-ui/src/pages/Settings.svelte            放入 UpdateCard（id="updates"）
-ui/src/App.svelte                       同步界面语言到 settings.json；showUpdates 事件切到设置页
-ui/src/lib/i18n.ts                      新字符串（EN / JA）
-tools/make_latest_json.py    （新）     生成 latest.json，校验版本与平台
-tools/tests/test_make_latest_json.py（新）
-.github/workflows/release.yml           矩阵、签名、publish job
-.github/workflows/docs.yml              跑 tools/tests
-README.md / README.zh.md                安装与更新、发版步骤
-docs/01-architecture.md (+zh)           里程碑 5：自动更新
-AGENTS.md                               本地 `cargo tauri build` 需要 `--no-sign` 或私钥
+apps/halokey/Cargo.toml                 + tauri-plugin-updater = "2", tauri-plugin-notification = "2", tauri-plugin-opener = "2"
+apps/halokey/tauri.conf.json            createUpdaterArtifacts, plugins.updater
+apps/halokey/src/text.rs     (new)      Lang, resolve_lang, trilingual text for the tray and notifications
+apps/halokey/src/update.rs   (new)      UpdateState, pure logic, Updates state, check / install / spawn_loop, commands
+apps/halokey/src/main.rs                AppSettings.lang / updates; build_tray_menu / refresh_tray_menu; spawn_service;
+                                        UiEvent::ShowUpdates; register plugins and commands; set_settings rebuilds the tray
+ui/src/lib/tauri.ts                     UpdateState type, api.updateStatus / checkUpdate / installUpdate / openReleaseNotes,
+                                        subscribeUpdate, AppSettings.lang / updates, mock
+ui/src/components/UpdateCard.svelte (new) "Updates" section of the settings page
+ui/src/pages/Settings.svelte            contains UpdateCard (id="updates")
+ui/src/App.svelte                       sync the interface language to settings.json; the showUpdates event switches to the settings page
+ui/src/lib/i18n.ts                      new strings (EN / JA)
+tools/make_latest_json.py    (new)      generate latest.json, check version and platforms
+tools/tests/test_make_latest_json.py (new)
+.github/workflows/release.yml           matrix, signing, publish job
+.github/workflows/docs.yml              run tools/tests
+README.md / README.zh.md                installation and updates, release steps
+docs/01-architecture.md (+zh)           milestone 5: automatic updates
+AGENTS.md                               local `cargo tauri build` needs `--no-sign` or the private key
 ```
 
 ---
 
-### Task 1: 设置文件的 `lang` / `updates` 段与三语托盘菜单
+### Task 1: `lang` / `updates` sections in the settings file and the trilingual tray menu
 
 **Files:**
 - Create: `apps/halokey/src/text.rs`
-- Modify: `apps/halokey/src/main.rs`（`AppSettings`、`merge_settings`、`set_settings`、`setup` 里的托盘、`on_menu_event`）
-- Test: `apps/halokey/src/text.rs` 与 `main.rs` 的 `mod tests`
+- Modify: `apps/halokey/src/main.rs` (`AppSettings`, `merge_settings`, `set_settings`, the tray in `setup`, `on_menu_event`)
+- Test: `mod tests` in `apps/halokey/src/text.rs` and `main.rs`
 
 **Interfaces:**
-- Produces（`text.rs`）：`pub enum Lang { En, Zh, Ja }`；`pub fn resolve_lang(s: &str) -> Lang`；`pub struct TrayText { pub open: &'static str, pub quit: &'static str }`；`pub fn tray_text(lang: Lang) -> TrayText`；`pub fn install_update_label(lang: Lang, version: &str) -> String`；`pub fn update_notification(lang: Lang, version: &str) -> (String, String)`（标题，正文）。
-- Produces（`main.rs`）：`struct UpdateSettings { auto_check: bool, notified_version: Option<String> }`（serde camelCase、`default`，`auto_check` 默认 `true`）；`AppSettings` 新字段 `lang: String`（默认 `"en"`）、`updates: UpdateSettings`；`fn build_tray_menu(app: &AppHandle, lang: Lang, update: Option<&str>) -> tauri::Result<Menu<tauri::Wry>>`（菜单项 id：`open`、`install-update`（仅当 `update` 为 `Some`）、`quit`）；`fn refresh_tray_menu(app: &AppHandle, update: Option<&str>)`（读设置里的 `lang`，给 id 为 `"tray"` 的托盘换菜单）。
-- `set_settings` 签名改为 `fn set_settings(app: AppHandle, state: State<'_, App>, patch: serde_json::Value) -> Result<AppSettings, String>`；patch 里有 `lang` 时调用 `refresh_tray_menu`（`update` 参数在 Task 4 之前传 `None`）。
+- Produces (`text.rs`): `pub enum Lang { En, Zh, Ja }`; `pub fn resolve_lang(s: &str) -> Lang`; `pub struct TrayText { pub open: &'static str, pub quit: &'static str }`; `pub fn tray_text(lang: Lang) -> TrayText`; `pub fn install_update_label(lang: Lang, version: &str) -> String`; `pub fn update_notification(lang: Lang, version: &str) -> (String, String)` (title, body).
+- Produces (`main.rs`): `struct UpdateSettings { auto_check: bool, notified_version: Option<String> }` (serde camelCase, `default`, `auto_check` defaults to `true`); new `AppSettings` fields `lang: String` (default `"en"`) and `updates: UpdateSettings`; `fn build_tray_menu(app: &AppHandle, lang: Lang, update: Option<&str>) -> tauri::Result<Menu<tauri::Wry>>` (menu item ids: `open`, `install-update` (only when `update` is `Some`), `quit`); `fn refresh_tray_menu(app: &AppHandle, update: Option<&str>)` (reads `lang` from the settings and replaces the menu of the tray whose id is `"tray"`).
+- The `set_settings` signature becomes `fn set_settings(app: AppHandle, state: State<'_, App>, patch: serde_json::Value) -> Result<AppSettings, String>`; when the patch contains `lang` it calls `refresh_tray_menu` (the `update` argument is `None` until Task 4).
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```rust
 // text.rs
@@ -104,21 +104,21 @@ fn old_settings_files_keep_their_values_and_gain_defaults() {
 }
 ```
 
-- [ ] **Step 2: 运行，确认失败**
+- [ ] **Step 2: Run and confirm they fail**
 
 Run: `cargo test -p halokey-app --locked`
-Expected: 编译失败（`text` 模块、`updates` 字段不存在）。
+Expected: compilation fails (the `text` module and the `updates` field do not exist).
 
-- [ ] **Step 3: 实现**
+- [ ] **Step 3: Implement**
 
-`text.rs` 三语文案（英 / 中 / 日）：托盘 `Open settings / 打开设置 / 設定を開く`、`Quit / 退出 / 終了`；安装项 `Install update v{v}… / 安装更新 v{v}… / アップデート v{v} をインストール…`；通知标题 `halokey v{v} is available / halokey v{v} 可以更新了 / halokey v{v} が利用可能です`，正文 `Open Settings to install it. / 打开设置即可安装。 / 設定を開いてインストールしてください。`。`main.rs`：`AppSettings` 加字段；`setup` 里的托盘菜单改用 `build_tray_menu(…, resolve_lang(&settings.lang), None)`；`set_settings` 在 patch 含 `lang` 时 `refresh_tray_menu(&app, None)`。
+Trilingual text in `text.rs` (English / Chinese / Japanese): tray `Open settings / 打开设置 / 設定を開く`, `Quit / 退出 / 終了`; install item `Install update v{v}… / 安装更新 v{v}… / アップデート v{v} をインストール…`; notification title `halokey v{v} is available / halokey v{v} 可以更新了 / halokey v{v} が利用可能です`, body `Open Settings to install it. / 打开设置即可安装。 / 設定を開いてインストールしてください。`. `main.rs`: add the fields to `AppSettings`; the tray menu in `setup` uses `build_tray_menu(…, resolve_lang(&settings.lang), None)` instead; `set_settings` calls `refresh_tray_menu(&app, None)` when the patch contains `lang`.
 
-- [ ] **Step 4: 运行，确认通过**
+- [ ] **Step 4: Run and confirm they pass**
 
 Run: `cargo test -p halokey-app --locked`
-Expected: 全部 PASS。
+Expected: all PASS.
 
-- [ ] **Step 5: 提交**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add apps/halokey/src/text.rs apps/halokey/src/main.rs
@@ -127,17 +127,17 @@ git commit -m "feat(app): settings gain lang and updates; tray menu follows the 
 
 ---
 
-### Task 2: 界面语言同步到 `settings.json`
+### Task 2: Sync the interface language to `settings.json`
 
 **Files:**
-- Modify: `ui/src/lib/tauri.ts`（`AppSettings` 类型、`setSettings` patch 类型、mock）、`ui/src/App.svelte`
-- Test: `ui/src/lib/__tests__/tauri.test.ts`、`ui/src/__tests__/app.test.svelte.ts`
+- Modify: `ui/src/lib/tauri.ts` (`AppSettings` type, `setSettings` patch type, mock), `ui/src/App.svelte`
+- Test: `ui/src/lib/__tests__/tauri.test.ts`, `ui/src/__tests__/app.test.svelte.ts`
 
 **Interfaces:**
-- Consumes：Task 1 的 `settings.json` 字段 `lang`、`updates`。
-- Produces：`AppSettings = { idleMinutes; halo; closeToTray; lang: "en" | "zh" | "ja"; updates: { autoCheck: boolean; notifiedVersion: string | null } }`；`setSettings(patch: { idleMinutes?; closeToTray?; halo?; lang?: Lang; updates?: { autoCheck?: boolean } })`。
+- Consumes: the `settings.json` fields `lang` and `updates` from Task 1.
+- Produces: `AppSettings = { idleMinutes; halo; closeToTray; lang: "en" | "zh" | "ja"; updates: { autoCheck: boolean; notifiedVersion: string | null } }`; `setSettings(patch: { idleMinutes?; closeToTray?; halo?; lang?: Lang; updates?: { autoCheck?: boolean } })`.
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```ts
 // app.test.svelte.ts
@@ -159,21 +159,21 @@ it("mock settings carry lang and updates defaults", async () => {
 });
 ```
 
-- [ ] **Step 2: 运行，确认失败**
+- [ ] **Step 2: Run and confirm they fail**
 
 Run: `cd ui && npx vitest run src/__tests__/app.test.svelte.ts src/lib/__tests__/tauri.test.ts`
-Expected: FAIL（没有调用 `setSettings`；mock 没有 `lang`）。
+Expected: FAIL (`setSettings` is not called; the mock has no `lang`).
 
-- [ ] **Step 3: 实现**
+- [ ] **Step 3: Implement**
 
-`App.svelte` 的 `onMount` 里调用一次 `api.setSettings({ lang: lang() })`，`halokey-lang` 事件处理里再调用一次（失败只 `console.error`）。mock 的 `defaultSettings` 补 `lang: "en"`、`updates: { autoCheck: true, notifiedVersion: null }`，`setSettings` mock 合并 `updates`。
+Call `api.setSettings({ lang: lang() })` once in `onMount` of `App.svelte`, and once more in the `halokey-lang` event handler (on failure only `console.error`). Add `lang: "en"` and `updates: { autoCheck: true, notifiedVersion: null }` to the mock's `defaultSettings`, and make the `setSettings` mock merge `updates`.
 
-- [ ] **Step 4: 运行，确认通过**
+- [ ] **Step 4: Run and confirm they pass**
 
 Run: `cd ui && npm test && npm run check`
-Expected: 全部 PASS，0 errors。
+Expected: all PASS, 0 errors.
 
-- [ ] **Step 5: 提交**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add ui/src/lib/tauri.ts ui/src/App.svelte ui/src/__tests__/app.test.svelte.ts ui/src/lib/__tests__/tauri.test.ts
@@ -182,15 +182,15 @@ git commit -m "feat(ui): store the interface language in settings so the tray ca
 
 ---
 
-### Task 3: 更新签名密钥、updater 配置与更新状态的纯逻辑
+### Task 3: Update signing key, updater configuration and the pure logic of the update state
 
 **Files:**
 - Create: `apps/halokey/src/update.rs`
-- Modify: `apps/halokey/Cargo.toml`、`apps/halokey/tauri.conf.json`、`apps/halokey/src/main.rs`（`mod update;`、注册三个插件）
-- Test: `update.rs` 的 `mod tests`；`main.rs` 的配置测试
+- Modify: `apps/halokey/Cargo.toml`, `apps/halokey/tauri.conf.json`, `apps/halokey/src/main.rs` (`mod update;`, register the three plugins)
+- Test: `mod tests` in `update.rs`; the configuration test in `main.rs`
 
 **Interfaces:**
-- Produces（`update.rs`）：
+- Produces (`update.rs`):
 
 ```rust
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -204,8 +204,8 @@ pub enum UpdateState {
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum UnsupportedReason { FromSource, Bundle }
-pub const FIRST_CHECK_DELAY: Duration;   // 30 秒
-pub const CHECK_INTERVAL: Duration;      // 6 小时
+pub const FIRST_CHECK_DELAY: Duration;   // 30 seconds
+pub const CHECK_INTERVAL: Duration;      // 6 hours
 pub fn unsupported_reason(bundle: Option<BundleType>, exe: &Path) -> Option<UnsupportedReason>;
 pub fn should_notify(available: &str, notified: Option<&str>) -> bool;
 pub fn after_check_error(manual: bool, message: String) -> UpdateState;
@@ -214,7 +214,7 @@ pub fn state_after_install_error(err: &tauri_plugin_updater::Error) -> UpdateSta
 pub fn release_notes_url(version: &str) -> String;
 ```
 
-- [ ] **Step 1: 生成更新签名密钥（只在 LittleBlack 上做）**
+- [ ] **Step 1: Generate the update signing key (only on LittleBlack)**
 
 Run:
 ```bash
@@ -223,9 +223,9 @@ openssl rand -base64 32 | tr -d '\n' > ~/.tauri/halokey-updater.key.password && 
 cargo tauri signer generate --ci -w ~/.tauri/halokey-updater.key -p "$(cat ~/.tauri/halokey-updater.key.password)"
 chmod 600 ~/.tauri/halokey-updater.key
 ```
-Expected: `~/.tauri/halokey-updater.key` 和 `.key.pub` 存在。终端输出里的私钥不复制到任何地方。完成后在 #halokey 提醒 jiangzhuo 备份 `~/.tauri/halokey-updater.key*`。
+Expected: `~/.tauri/halokey-updater.key` and `.key.pub` exist. Do not copy the private key from the terminal output anywhere. When done, remind jiangzhuo in #halokey to back up `~/.tauri/halokey-updater.key*`.
 
-- [ ] **Step 2: 写失败的测试**
+- [ ] **Step 2: Write the failing tests**
 
 ```rust
 // update.rs
@@ -239,7 +239,7 @@ fn only_installed_packages_check_for_updates() {
     assert_eq!(unsupported_reason(None, plain), Some(UnsupportedReason::FromSource));
     assert_eq!(unsupported_reason(Some(BundleType::AppImage), plain), Some(UnsupportedReason::Bundle));
     assert_eq!(unsupported_reason(Some(BundleType::Rpm), plain), Some(UnsupportedReason::Bundle));
-    // macOS 的 bundle_type() 总是 App：要看路径是否在 .app 里
+    // bundle_type() on macOS is always App: check whether the path is inside a .app
     assert_eq!(unsupported_reason(Some(BundleType::App), app), None);
     assert_eq!(unsupported_reason(Some(BundleType::App), plain), Some(UnsupportedReason::FromSource));
 }
@@ -286,21 +286,21 @@ fn updater_is_configured_for_github_releases() {
 }
 ```
 
-- [ ] **Step 3: 运行，确认失败**
+- [ ] **Step 3: Run and confirm they fail**
 
 Run: `cargo test -p halokey-app --locked`
-Expected: 编译失败（`update` 模块不存在），配置测试失败。
+Expected: compilation fails (the `update` module does not exist), and the configuration test fails.
 
-- [ ] **Step 4: 实现**
+- [ ] **Step 4: Implement**
 
-`Cargo.toml` 加三个插件（`"2"`）；`tauri.conf.json` 加 Global Constraints 里的四项，`pubkey` 取 `~/.tauri/halokey-updater.key.pub` 的内容；`main.rs` 注册 `tauri_plugin_updater::Builder::new().build()`、`tauri_plugin_notification::init()`、`tauri_plugin_opener::init()`；`update.rs` 写上述函数，`unsupported_reason` 在 `App` 时检查路径里是否有 `.app/Contents/MacOS/`；`state_after_install_error` 只把 `Error::AuthenticationFailed`（2.14.0 的变体名，已在 docs.rs 核对）映射为 `Cancelled`，其余（含 `DebInstallFailed`、`PackageInstallFailed`；枚举是 `non_exhaustive`，要有通配分支）为 `Error { message: err.to_string() }`。
+Add the three plugins (`"2"`) to `Cargo.toml`; add the four entries from Global Constraints to `tauri.conf.json`, taking `pubkey` from the content of `~/.tauri/halokey-updater.key.pub`; register `tauri_plugin_updater::Builder::new().build()`, `tauri_plugin_notification::init()` and `tauri_plugin_opener::init()` in `main.rs`; write the functions above in `update.rs`: for `App`, `unsupported_reason` checks whether the path contains `.app/Contents/MacOS/`; `state_after_install_error` maps only `Error::AuthenticationFailed` (the variant name in 2.14.0, checked on docs.rs) to `Cancelled`, and everything else (including `DebInstallFailed` and `PackageInstallFailed`; the enum is `non_exhaustive`, so a wildcard branch is needed) to `Error { message: err.to_string() }`.
 
-- [ ] **Step 5: 运行，确认通过**
+- [ ] **Step 5: Run and confirm they pass**
 
 Run: `cargo test -p halokey-app --locked && cargo clippy --workspace --all-targets --locked -- -D warnings`
-Expected: 全部 PASS，无警告。
+Expected: all PASS, no warnings.
 
-- [ ] **Step 6: 提交**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add apps/halokey/Cargo.toml Cargo.lock apps/halokey/tauri.conf.json apps/halokey/src/update.rs apps/halokey/src/main.rs
@@ -309,48 +309,48 @@ git commit -m "feat(app): updater config, signing public key and the update stat
 
 ---
 
-### Task 4: 后台检查、通知、托盘项、下载安装与命令
+### Task 4: Background check, notification, tray item, download and install, and commands
 
 **Files:**
-- Modify: `apps/halokey/src/update.rs`、`apps/halokey/src/main.rs`（`spawn_service`、`UiEvent::ShowUpdates`、托盘 `install-update` 菜单事件、`manage(Updates)`、`setup` 里 `update::spawn_loop`、注册命令）
-- Test: `cargo test`（纯逻辑已在 Task 3）；本任务以构建、clippy 和 Task 9 的端到端为准
+- Modify: `apps/halokey/src/update.rs`, `apps/halokey/src/main.rs` (`spawn_service`, `UiEvent::ShowUpdates`, the tray `install-update` menu event, `manage(Updates)`, `update::spawn_loop` in `setup`, register commands)
+- Test: `cargo test` (the pure logic was covered in Task 3); this task is judged by the build, clippy and the end-to-end run in Task 9
 
 **Interfaces:**
-- Consumes：Task 1 的 `refresh_tray_menu`、`update_notification`、`UpdateSettings`；Task 3 的全部函数。
-- Produces：
-  - `pub struct Updates { state: Mutex<UpdateState>, pending: tauri::async_runtime::Mutex<Option<tauri_plugin_updater::Update>> }`（`main` 里 `.manage(Updates::default())`；初始状态由 `unsupported_reason(bundle_type(), current_exe)` 决定）。
-  - `pub fn set_state(app: &AppHandle, state: UpdateState)`：存状态、`app.emit("halokey-update", &state)`、`Available` 时 `refresh_tray_menu(app, Some(&version))`，否则 `refresh_tray_menu(app, None)`。
-  - `pub async fn check(app: &AppHandle, manual: bool) -> UpdateState`；`pub async fn install(app: &AppHandle) -> Result<(), String>`；`pub fn spawn_loop(app: AppHandle)`。
-  - 命令：`update_status() -> UpdateState`、`check_update() -> UpdateState`、`install_update() -> Result<(), String>`、`open_release_notes(version: String) -> Result<(), String>`。
-  - `main.rs`：`fn spawn_service(app: &AppHandle) -> Service`（从 `setup` 抽出：按当前配置文件和设置构建 `Config`）；`UiEvent::ShowUpdates`（`{"kind":"showUpdates"}`）。
+- Consumes: `refresh_tray_menu`, `update_notification` and `UpdateSettings` from Task 1; all functions from Task 3.
+- Produces:
+  - `pub struct Updates { state: Mutex<UpdateState>, pending: tauri::async_runtime::Mutex<Option<tauri_plugin_updater::Update>> }` (`.manage(Updates::default())` in `main`; the initial state is decided by `unsupported_reason(bundle_type(), current_exe)`).
+  - `pub fn set_state(app: &AppHandle, state: UpdateState)`: store the state, `app.emit("halokey-update", &state)`, call `refresh_tray_menu(app, Some(&version))` for `Available`, otherwise `refresh_tray_menu(app, None)`.
+  - `pub async fn check(app: &AppHandle, manual: bool) -> UpdateState`; `pub async fn install(app: &AppHandle) -> Result<(), String>`; `pub fn spawn_loop(app: AppHandle)`.
+  - Commands: `update_status() -> UpdateState`, `check_update() -> UpdateState`, `install_update() -> Result<(), String>`, `open_release_notes(version: String) -> Result<(), String>`.
+  - `main.rs`: `fn spawn_service(app: &AppHandle) -> Service` (extracted from `setup`: builds `Config` from the current keymap file and settings); `UiEvent::ShowUpdates` (`{"kind":"showUpdates"}`).
 
-- [ ] **Step 1: 抽出 `spawn_service`，`setup` 改为调用它**
+- [ ] **Step 1: Extract `spawn_service` and make `setup` call it**
 
 Run: `cargo test -p halokey-app --locked`
-Expected: 现有测试全部 PASS（纯重构）。
+Expected: all existing tests PASS (pure refactoring).
 
-- [ ] **Step 2: 实现 `check`**
+- [ ] **Step 2: Implement `check`**
 
-不支持时直接返回当前 `Unsupported` 状态，不做网络请求。`Checking` → `app.updater()?.check()`：`Some(update)` 存进 `pending`，状态 `Available`；若 `should_notify` 为真，先设状态（托盘项、事件），再发通知（系统没有通知服务时会失败：结果忽略，只 `eprintln!`，托盘项和设置页提示不受影响），再把 `notifiedVersion` 写回设置文件；`None` → `UpToDate`；错误 → `after_check_error(manual, …)`，同时 `eprintln!`。
+When unsupported, return the current `Unsupported` state directly without any network request. `Checking` → `app.updater()?.check()`: `Some(update)` is stored in `pending` and the state becomes `Available`; if `should_notify` is true, set the state first (tray item, event), then send the notification (this fails when the system has no notification service: ignore the result and only `eprintln!`; the tray item and the settings page hint are unaffected), then write `notifiedVersion` back to the settings file; `None` → `UpToDate`; error → `after_check_error(manual, …)`, together with `eprintln!`.
 
-- [ ] **Step 3: 实现 `install`**
+- [ ] **Step 3: Implement `install`**
 
-`can_install` 为假时返回 `Err`。`download(进度回调 → Downloading{…})` → 状态 `Installing` → 取出并 `stop()` 设备服务 → `update.install(bytes)` → 成功则 `app.restart()`；失败则 `state_after_install_error`、`spawn_service` 放回 `App.service`、返回 `Err`。
+Return `Err` when `can_install` is false. `download(progress callback → Downloading{…})` → state `Installing` → take out the device service and `stop()` it → `update.install(bytes)` → on success `app.restart()`; on failure `state_after_install_error`, put a new `spawn_service` back into `App.service`, and return `Err`.
 
-- [ ] **Step 4: 实现 `spawn_loop`、命令和托盘项**
+- [ ] **Step 4: Implement `spawn_loop`, the commands and the tray item**
 
-循环：先睡 `FIRST_CHECK_DELAY`，之后每轮读设置：`autoCheck` 为真才 `check(app, false)`，然后睡 `CHECK_INTERVAL`。托盘 `install-update`：`show_main` + `app.emit("halokey", UiEvent::ShowUpdates)`。`open_release_notes` 用 opener 打开 `release_notes_url(&version)`。
+Loop: first sleep `FIRST_CHECK_DELAY`, then read the settings in each round: call `check(app, false)` only if `autoCheck` is true, then sleep `CHECK_INTERVAL`. Tray `install-update`: `show_main` + `app.emit("halokey", UiEvent::ShowUpdates)`. `open_release_notes` opens `release_notes_url(&version)` with the opener.
 
-- [ ] **Step 5: 运行检查**
+- [ ] **Step 5: Run the checks**
 
 Run: `cargo test --workspace --locked && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo fmt --all -- --check`
-Expected: 全部通过。
+Expected: everything passes.
 
-- [ ] **Step 6: 本机冒烟（需要 jiangzhuo 同意）**
+- [ ] **Step 6: Smoke test on this machine (needs jiangzhuo's consent)**
 
-正在运行的 halokey-app 占着设备，冒烟要先停它。先在 #halokey 征得同意；同意后：`cd ui && npm run build`，`cargo build --release -p halokey-app`，`systemctl --user stop halokey-app`，`HALOKEY_SHOW_MAIN=1` 运行新二进制，确认设置页"更新"一节显示 `Running from source; updates are not automatic`（源码构建）、托盘菜单按界面语言显示、切换语言后托盘菜单跟着变，然后退出并用原来的方式重新启动 app（`systemd-run --user --collect --unit=halokey-app <原二进制>`）。不同意就跳过，并在任务报告里写明没做。
+The running halokey-app holds the device, so the smoke test has to stop it first. Ask for consent in #halokey first; once given: `cd ui && npm run build`, `cargo build --release -p halokey-app`, `systemctl --user stop halokey-app`, run the new binary with `HALOKEY_SHOW_MAIN=1`, confirm that the "Updates" section of the settings page shows `Running from source; updates are not automatic` (source build), that the tray menu is in the interface language, and that the tray menu follows when the language is switched; then quit and start the app again the original way (`systemd-run --user --collect --unit=halokey-app <original binary>`). Without consent, skip this and state in the task report that it was not done.
 
-- [ ] **Step 7: 提交**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add apps/halokey/src/update.rs apps/halokey/src/main.rs
@@ -359,17 +359,17 @@ git commit -m "feat(app): check for updates on start and every 6 h, notify once,
 
 ---
 
-### Task 5: 设置页"更新"一节
+### Task 5: "Updates" section of the settings page
 
 **Files:**
-- Create: `ui/src/components/UpdateCard.svelte`、`ui/src/components/__tests__/update-card.test.svelte.ts`
-- Modify: `ui/src/lib/tauri.ts`、`ui/src/pages/Settings.svelte`、`ui/src/App.svelte`、`ui/src/lib/i18n.ts`
+- Create: `ui/src/components/UpdateCard.svelte`, `ui/src/components/__tests__/update-card.test.svelte.ts`
+- Modify: `ui/src/lib/tauri.ts`, `ui/src/pages/Settings.svelte`, `ui/src/App.svelte`, `ui/src/lib/i18n.ts`
 
 **Interfaces:**
-- Consumes：Task 4 的命令与 `halokey-update` 事件、`UiEvent` `showUpdates`。
-- Produces（`tauri.ts`）：`UpdateState` 类型（与 Task 3 的 JSON 一一对应）；`api.updateStatus(): Promise<UpdateState>`、`api.checkUpdate(): Promise<UpdateState>`、`api.installUpdate(): Promise<void>`、`api.openReleaseNotes(version: string): Promise<void>`；`subscribeUpdate(handler: (s: UpdateState) => void): Promise<() => void>`；测试用 `setMockUpdate(s: UpdateState)`（`resetMocks` 复位为 `{ state: "idle" }`）；`UiEvent` 增加 `{ kind: "showUpdates" }`。
+- Consumes: the commands and the `halokey-update` event from Task 4, `UiEvent` `showUpdates`.
+- Produces (`tauri.ts`): the `UpdateState` type (one-to-one with the JSON in Task 3); `api.updateStatus(): Promise<UpdateState>`, `api.checkUpdate(): Promise<UpdateState>`, `api.installUpdate(): Promise<void>`, `api.openReleaseNotes(version: string): Promise<void>`; `subscribeUpdate(handler: (s: UpdateState) => void): Promise<() => void>`; for tests, `setMockUpdate(s: UpdateState)` (`resetMocks` resets it to `{ state: "idle" }`); `UiEvent` gains `{ kind: "showUpdates" }`.
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```ts
 it("shows the version and installs on click", async () => {
@@ -413,23 +413,23 @@ it("progress without a total shows only the downloaded size", async () => {
 });
 ```
 
-（`cancelled` 状态显示 `"Authorization cancelled; you can try again later"`；`error` 显示 `message` 原文；`upToDate` 显示 `"You're up to date"`；`checking` 显示 `"Checking…"`；`installing` 显示 `"Installing…"`。在同一文件里各加一条渲染断言。）
+(The `cancelled` state shows `"Authorization cancelled; you can try again later"`; `error` shows `message` verbatim; `upToDate` shows `"You're up to date"`; `checking` shows `"Checking…"`; `installing` shows `"Installing…"`. Add one rendering assertion for each in the same file.)
 
-- [ ] **Step 2: 运行，确认失败**
+- [ ] **Step 2: Run and confirm they fail**
 
 Run: `cd ui && npx vitest run src/components/__tests__/update-card.test.svelte.ts`
-Expected: FAIL（组件不存在）。
+Expected: FAIL (the component does not exist).
 
-- [ ] **Step 3: 实现**
+- [ ] **Step 3: Implement**
 
-`UpdateCard.svelte`：当前版本（`api.snapshot().version`）、自动检查开关（`getSettings().updates.autoCheck`）、"检查更新"按钮（`checking` / `downloading` / `installing` 时禁用）、状态行、`available` 时的"发布说明"按钮和"下载并安装"按钮；挂载时 `updateStatus()` + `subscribeUpdate`。字节数按 MB 保留一位小数。`Settings.svelte` 在"通用"卡之后放 `<section class="card" id="updates"><UpdateCard /></section>`。`App.svelte`：收到 `showUpdates` → `page = "settings"`，`tick()` 后 `document.getElementById("updates")?.scrollIntoView()`。新字符串进 `i18n.ts` 的 EN、JA 表（中文为键：`更新`、`当前版本`、`自动检查更新`、`检查更新`、`正在检查…`、`已是最新版本`、`有新版本`、`发布说明`、`下载并安装`、`正在下载`、`正在安装…`、`已取消授权，可以稍后再试`、`从源码运行，不自动更新`、`这种安装方式不支持自动更新`）。
+`UpdateCard.svelte`: current version (`api.snapshot().version`), automatic check switch (`getSettings().updates.autoCheck`), "Check for updates" button (disabled in `checking` / `downloading` / `installing`), status line, and in `available` a "Release notes" button and a "Download and install" button; on mount, `updateStatus()` + `subscribeUpdate`. Byte counts are shown in MB with one decimal. `Settings.svelte` places `<section class="card" id="updates"><UpdateCard /></section>` after the "General" card. `App.svelte`: on `showUpdates` → `page = "settings"`, and after `tick()`, `document.getElementById("updates")?.scrollIntoView()`. New strings go into the EN and JA tables of `i18n.ts` (Chinese as the key: `更新`, `当前版本`, `自动检查更新`, `检查更新`, `正在检查…`, `已是最新版本`, `有新版本`, `发布说明`, `下载并安装`, `正在下载`, `正在安装…`, `已取消授权，可以稍后再试`, `从源码运行，不自动更新`, `这种安装方式不支持自动更新`).
 
-- [ ] **Step 4: 运行，确认通过**
+- [ ] **Step 4: Run and confirm they pass**
 
 Run: `cd ui && npm test && npm run check && npm run build`
-Expected: 全部 PASS（含 `i18n.test.ts` 的键集合与模板字面量检查），0 errors。
+Expected: all PASS (including the key set and template literal checks in `i18n.test.ts`), 0 errors.
 
-- [ ] **Step 5: 提交**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add ui/src/components/UpdateCard.svelte ui/src/components/__tests__/update-card.test.svelte.ts ui/src/lib/tauri.ts ui/src/pages/Settings.svelte ui/src/App.svelte ui/src/lib/i18n.ts
@@ -441,22 +441,22 @@ git commit -m "feat(ui): Updates section in Settings with progress, release note
 ### Task 6: `tools/make_latest_json.py`
 
 **Files:**
-- Create: `tools/make_latest_json.py`、`tools/tests/test_make_latest_json.py`
-- Modify: `.github/workflows/docs.yml`（新增一步 `python3 -m unittest discover -s tools/tests -v`）
+- Create: `tools/make_latest_json.py`, `tools/tests/test_make_latest_json.py`
+- Modify: `.github/workflows/docs.yml` (add a step `python3 -m unittest discover -s tools/tests -v`)
 
 **Interfaces:**
-- Produces：
-  - `PLATFORMS: dict[str, str]`（键 → 文件名正则）：`linux-x86_64-deb: r"_amd64\.deb$"`、`linux-aarch64-deb: r"_arm64\.deb$"`、`darwin-aarch64-app: r"_aarch64\.app\.tar\.gz$"`、`darwin-x86_64-app: r"_x64\.app\.tar\.gz$"`、`windows-x86_64-nsis: r"_x64-setup\.exe$"`、`windows-x86_64-msi: r"_x64_en-US\.msi$"`。
-  - `check_version(requested: str, conf_version: str, cargo_version: str) -> str`（去掉前导 `v`；三者不一致抛 `ValueError`）。
-  - `build_manifest(version: str, artifacts: Path) -> dict`（每个平台恰好一个匹配文件且有同名 `.sig`，否则 `ValueError` 并列出缺的键；`url` = `https://github.com/jiangzhuo/halokey/releases/download/v{version}/{name}`；`signature` = `.sig` 文本原样）。
-  - CLI：`python3 tools/make_latest_json.py --artifacts DIR --out FILE (--tag vX.Y.Z | --version-from-conf)`；读 `apps/halokey/tauri.conf.json` 和根 `Cargo.toml` 的版本；失败退出码 1 并打印原因。
+- Produces:
+  - `PLATFORMS: dict[str, str]` (key → file name regex): `linux-x86_64-deb: r"_amd64\.deb$"`, `linux-aarch64-deb: r"_arm64\.deb$"`, `darwin-aarch64-app: r"_aarch64\.app\.tar\.gz$"`, `darwin-x86_64-app: r"_x64\.app\.tar\.gz$"`, `windows-x86_64-nsis: r"_x64-setup\.exe$"`, `windows-x86_64-msi: r"_x64_en-US\.msi$"`.
+  - `check_version(requested: str, conf_version: str, cargo_version: str) -> str` (strips the leading `v`; raises `ValueError` if the three differ).
+  - `build_manifest(version: str, artifacts: Path) -> dict` (exactly one matching file per platform, with a `.sig` of the same name, otherwise `ValueError` listing the missing keys; `url` = `https://github.com/jiangzhuo/halokey/releases/download/v{version}/{name}`; `signature` = the `.sig` text as is).
+  - CLI: `python3 tools/make_latest_json.py --artifacts DIR --out FILE (--tag vX.Y.Z | --version-from-conf)`; reads the versions from `apps/halokey/tauri.conf.json` and the root `Cargo.toml`; on failure, exits with code 1 and prints the reason.
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```python
 class MakeLatestJson(unittest.TestCase):
     def test_full_manifest(self):
-        d = fake_artifacts("0.2.0")  # 六个包 + .sig，签名内容为 "SIG-<文件名>"
+        d = fake_artifacts("0.2.0")  # six packages + .sig, signature content is "SIG-<file name>"
         m = build_manifest("0.2.0", d)
         self.assertEqual(m["version"], "0.2.0")
         self.assertNotIn("notes", m)
@@ -479,19 +479,19 @@ class MakeLatestJson(unittest.TestCase):
             check_version("v0.2.1", "0.2.0", "0.2.0")
 ```
 
-- [ ] **Step 2: 运行，确认失败**
+- [ ] **Step 2: Run and confirm they fail**
 
 Run: `python3 -m unittest discover -s tools/tests -v`
-Expected: ImportError（模块不存在）。
+Expected: ImportError (the module does not exist).
 
-- [ ] **Step 3: 实现**（只用标准库：`argparse`、`json`、`re`、`tomllib`、`pathlib`）
+- [ ] **Step 3: Implement** (standard library only: `argparse`, `json`, `re`, `tomllib`, `pathlib`)
 
-- [ ] **Step 4: 运行，确认通过**
+- [ ] **Step 4: Run and confirm they pass**
 
 Run: `python3 -m unittest discover -s tools/tests -v && python3 tools/check_docs.py`
-Expected: 全部 OK。
+Expected: all OK.
 
-- [ ] **Step 5: 提交**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add tools/make_latest_json.py tools/tests/test_make_latest_json.py .github/workflows/docs.yml
@@ -500,16 +500,16 @@ git commit -m "build: generate latest.json from signed release artifacts"
 
 ---
 
-### Task 7: 发布流程
+### Task 7: Release process
 
 **Files:**
 - Modify: `.github/workflows/release.yml`
 
 **Interfaces:**
-- Consumes：Task 6 的 CLI；secrets `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。
-- Produces：每个构建 job 上传工作流产物 `halokey-<name>`（安装包、更新包、`.sig`）；`publish` job。
+- Consumes: the CLI from Task 6; the secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- Produces: each build job uploads the workflow artifact `halokey-<name>` (installers, update packages, `.sig`); the `publish` job.
 
-- [ ] **Step 1: 改 `bundle` 矩阵**
+- [ ] **Step 1: Change the `bundle` matrix**
 
 | name | os | args |
 |---|---|---|
@@ -519,18 +519,18 @@ git commit -m "build: generate latest.json from signed release artifacts"
 | `macos-x86_64` | `macos-latest` | `--target x86_64-apple-darwin --bundles app,dmg` |
 | `windows-x86_64` | `windows-latest` | `--bundles msi,nsis` |
 
-构建命令改为 `cargo tauri build ${{ matrix.args }}`（去掉 `--no-sign`），`env` 带两个 secrets。收集：`*.deb`、`*.dmg`、`*.msi`、`*-setup.exe` 及它们的 `.sig`，macOS 的 `halokey.app.tar.gz(.sig)` 改名为 `halokey_<version>_<aarch64|x64>.app.tar.gz(.sig)`（版本从 `tauri.conf.json` 读）。不再收集 AppImage。
+The build command becomes `cargo tauri build ${{ matrix.args }}` (without `--no-sign`), with the two secrets in `env`. Collect `*.deb`, `*.dmg`, `*.msi`, `*-setup.exe` and their `.sig`; the macOS `halokey.app.tar.gz(.sig)` is renamed to `halokey_<version>_<aarch64|x64>.app.tar.gz(.sig)` (version read from `tauri.conf.json`). AppImage is no longer collected.
 
-- [ ] **Step 2: 新增 `publish` job**
+- [ ] **Step 2: Add the `publish` job**
 
-`needs: bundle`，`runs-on: ubuntu-latest`，`permissions: contents: write`。`actions/download-artifact@v4`（`merge-multiple: true`）到 `dist/`；标签触发时 `python3 tools/make_latest_json.py --artifacts dist --out dist/latest.json --tag ${{ github.ref_name }}`，然后 `softprops/action-gh-release@v2`（`draft: true`、`files: dist/*`）；`workflow_dispatch` 时用 `--version-from-conf`，只把 `dist/latest.json` 作为工作流产物上传。workflow 顶层 `permissions` 降为 `contents: read`。
+`needs: bundle`, `runs-on: ubuntu-latest`, `permissions: contents: write`. `actions/download-artifact@v4` (`merge-multiple: true`) into `dist/`; when triggered by a tag, `python3 tools/make_latest_json.py --artifacts dist --out dist/latest.json --tag ${{ github.ref_name }}`, then `softprops/action-gh-release@v2` (`draft: true`, `files: dist/*`); on `workflow_dispatch`, use `--version-from-conf` and only upload `dist/latest.json` as a workflow artifact. Reduce the workflow's top-level `permissions` to `contents: read`.
 
-- [ ] **Step 3: 本地校验**
+- [ ] **Step 3: Validate locally**
 
 Run: `python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/release.yml'))" && echo OK`
-Expected: `OK`。再用 Task 6 测试里的假产物目录跑一遍 CLI：`python3 tools/make_latest_json.py --artifacts <假目录> --out /tmp/latest.json --version-from-conf`，Expected：退出码 0，六个平台键。
+Expected: `OK`. Then run the CLI once on the fake artifact directory from the Task 6 tests: `python3 tools/make_latest_json.py --artifacts <fake directory> --out /tmp/latest.json --version-from-conf`, Expected: exit code 0, six platform keys.
 
-- [ ] **Step 4: 提交**
+- [ ] **Step 4: Commit**
 
 ```bash
 git add .github/workflows/release.yml
@@ -539,27 +539,27 @@ git commit -m "ci(release): signed deb/app/nsis/msi updater bundles, arm64 deb, 
 
 ---
 
-### Task 8: 文档
+### Task 8: Documentation
 
 **Files:**
-- Modify: `README.md`、`README.zh.md`、`docs/01-architecture.md`、`docs/01-architecture.zh.md`、`AGENTS.md`
+- Modify: `README.md`, `README.zh.md`, `docs/01-architecture.md`, `docs/01-architecture.zh.md`, `AGENTS.md`
 
-- [ ] **Step 1: README 两版**
+- [ ] **Step 1: Both README versions**
 
-功能表 "auto-update planned" 改为已完成并说明方式（提醒 → 确认 → 安装）；安装段改为：Linux 用 Release 里的 deb（x86_64 / arm64），不再提 AppImage；新增"发版"小节：改 `apps/halokey/tauri.conf.json` 与根 `Cargo.toml` 的版本 → 提交 → 推 `vX.Y.Z` 标签 → 在 GitHub 上检查草稿并发布（发布后用户才收到更新）；本地 `cargo tauri build` 没有私钥时加 `--no-sign`。
+In the feature table, change "auto-update planned" to done and describe how it works (notify → confirm → install); change the installation section to: on Linux use the deb from the Release (x86_64 / arm64), and no longer mention AppImage; add a "Releasing" subsection: change the version in `apps/halokey/tauri.conf.json` and the root `Cargo.toml` → commit → push a `vX.Y.Z` tag → check the draft on GitHub and publish it (users receive the update only after it is published); add `--no-sign` to a local `cargo tauri build` without the private key.
 
-- [ ] **Step 2: 架构文档两版**
+- [ ] **Step 2: Both architecture document versions**
 
-§7 里程碑 5 写明自动更新完成的范围（deb、macOS .app、Windows NSIS / MSI；源码运行不更新）和日期。
+In §7, milestone 5, state the scope of the completed automatic updates (deb, macOS .app, Windows NSIS / MSI; no updates when running from source) and the date.
 
 - [ ] **Step 3: AGENTS.md §3**
 
-补一句：开启 `createUpdaterArtifacts` 后，本地 `cargo tauri build` 需要 `TAURI_SIGNING_PRIVATE_KEY`，否则加 `--no-sign`。
+Add a sentence: with `createUpdaterArtifacts` enabled, a local `cargo tauri build` needs `TAURI_SIGNING_PRIVATE_KEY`, otherwise add `--no-sign`.
 
-- [ ] **Step 4: 校验并提交**
+- [ ] **Step 4: Validate and commit**
 
 Run: `python3 tools/check_docs.py`
-Expected: `✅ 全部通过`。
+Expected: `✅ All checks passed`.
 
 ```bash
 git add README.md README.zh.md docs/01-architecture.md docs/01-architecture.zh.md AGENTS.md
@@ -568,9 +568,9 @@ git commit -m "docs: auto-update, deb-only Linux releases and the release steps"
 
 ---
 
-### Task 9: 密钥入库、演练与端到端（每一步对外操作前单独确认）
+### Task 9: Store the secrets, rehearse and test end to end (confirm separately before every outward-facing step)
 
-- [ ] **Step 1: 推送分支并开 PR** —— 先在 #halokey 问 jiangzhuo（目标：`jiangzhuo/halokey`，分支 `feat/auto-update` → `main`）。
-- [ ] **Step 2: 写入仓库 secrets** —— 先问 jiangzhuo；确认后 `gh secret set TAURI_SIGNING_PRIVATE_KEY -R jiangzhuo/halokey < ~/.tauri/halokey-updater.key`、`gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD -R jiangzhuo/halokey < ~/.tauri/halokey-updater.key.password`。Expected：`gh secret list -R jiangzhuo/halokey` 列出两项。
-- [ ] **Step 3: 演练** —— 在 PR 分支上 `gh workflow run release.yml -R jiangzhuo/halokey --ref feat/auto-update`。Expected：五个构建 job 和 `publish` 都成功；下载 `latest.json` 产物，六个平台键齐全、签名非空；macOS / Windows 在没有证书时也打包成功。
-- [ ] **Step 4: 端到端** —— 由 jiangzhuo 决定时间：合并后发 v0.1.0（第一个带更新功能的版本）并发布，在 LittleBlack 上安装其 deb；再发 v0.1.1 并发布；确认提醒、授权、安装、重启都正常，设备按键在重启后可用。
+- [ ] **Step 1: Push the branch and open a PR** — first ask jiangzhuo in #halokey (target: `jiangzhuo/halokey`, branch `feat/auto-update` → `main`).
+- [ ] **Step 2: Write the repository secrets** — ask jiangzhuo first; after confirmation, `gh secret set TAURI_SIGNING_PRIVATE_KEY -R jiangzhuo/halokey < ~/.tauri/halokey-updater.key` and `gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD -R jiangzhuo/halokey < ~/.tauri/halokey-updater.key.password`. Expected: `gh secret list -R jiangzhuo/halokey` lists both.
+- [ ] **Step 3: Rehearse** — on the PR branch, `gh workflow run release.yml -R jiangzhuo/halokey --ref feat/auto-update`. Expected: the five build jobs and `publish` all succeed; download the `latest.json` artifact: all six platform keys are present and the signatures are non-empty; macOS / Windows also package successfully without certificates.
+- [ ] **Step 4: End to end** — jiangzhuo decides when: after merging, release v0.1.0 (the first version with the update feature) and publish it, and install its deb on LittleBlack; then release v0.1.1 and publish it; confirm that the notification, authorization, installation and restart all work, and that the device keys work after the restart.

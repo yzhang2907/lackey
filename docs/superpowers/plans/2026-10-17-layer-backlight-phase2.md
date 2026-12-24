@@ -1,80 +1,80 @@
-# 分层背光 · 第 2 期实施计划（模型、运行时、UI）
+# Per-layer backlight · Phase 2 implementation plan (model, runtime, UI)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 每个 Layer 可以有自己的四盏灯效果（关 / 常亮 / 呼吸 + 亮度 0–20），按住 MO 切层时设备灯光跟着变；键位页的 Layer 条右侧显示并编辑当前层的背光，渲染图上的灯圈实时预览。
+**Goal:** Every Layer can have its own effects for the four lights (off / solid / breathe + brightness 0–20), and the device lights change along when MO is held to switch layers; the right side of the Layer bar on the keymap page shows and edits the current layer's backlight, and the light rings on the device render preview it live.
 
-**Architecture:** 背光记录进键位文件（`lighting` 在顶层与每个 `layers[]` 里，可缺省）。Rust `host` 负责解析、校验、"活动层集合 → 有效背光"的纯函数和到设备记录的映射；`runtime` 在活动层变化时经 100 ms 防抖把有效背光写进设备（只改四盏灯的 kind / 亮度，沿用现有最小差异写序列），并把活动层与有效背光放进快照与事件；前端只编辑草稿并预览。
+**Architecture:** Backlight records go into the keymap file (`lighting` at the top level and in each `layers[]` entry, optional). Rust `host` is responsible for parsing, validation, the pure function "set of active layers → effective backlight" and the mapping to the device record; when the active layers change, `runtime` writes the effective backlight to the device after a 100 ms debounce (changing only the kind / brightness of the four lights, reusing the existing minimal-difference write sequence), and puts the active layers and the effective backlight into the snapshot and events; the frontend only edits the draft and previews it.
 
-**Tech Stack:** Rust workspace（`halokey-proto` / `halokey-host` / `halokey-runtime` / `apps/halokey`），Svelte 5 + TypeScript + vitest（`ui/`）。
+**Tech Stack:** Rust workspace (`halokey-proto` / `halokey-host` / `halokey-runtime` / `apps/halokey`), Svelte 5 + TypeScript + vitest (`ui/`).
 
-**Spec:** `docs/superpowers/specs/2026-10-17-settings-ui-redesign-design.md` §4.1 背光条、§4.2 灯圈预览、§7 数据模型、§8 `snapshot.effectiveLighting` 与事件 `layers`、§10 测试、§12 第 2 期。
+**Spec:** `docs/superpowers/specs/2026-10-17-settings-ui-redesign-design.md` §4.1 backlight strip, §4.2 light ring preview, §7 data model, §8 `snapshot.effectiveLighting` and the `layers` event, §10 tests, §12 phase 2.
 
 ## Global Constraints
 
-- 配置版本：含 `lighting` 的文件 `required_version()` 为 6；版本由 Rust 决定，前端不改版本号。
-- `LightEffect { mode: off|solid|breathe, brightness: 0–20 }`；映射到设备记录：`kind` = 0/1/2，`brightness` 同时写入 `always_on_brightness` 与 `breathe_brightness`；`work_time`、`breathe_level` 保持设备现值。
-- 运行时规则（§7）：活动层集合变化时取编号最高且带背光的活动层，否则 Layer 0；与上次写入的有效背光比较，不同才写设备；写入经 100 ms 防抖；所有层都没有背光时不碰灯。
-- 灯光模式 / 全亮亮度不在键位文件里；运行时只改四盏灯的 `kind` 与两个亮度字段，不碰 `mode` / `brightness`。
-- 四盏灯顺序固定：键 1、键 2、键 3、旋钮（与 `proto::Lighting.lights` 一致）。
-- 界面文字中文为源，全部经 `t()`，英文表同步；`npm test`、`npm run check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`python3 tools/check_docs.py` 每个任务结束全绿；提交英文，末尾 `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`。
-- 不新增依赖。
-- 调试版加载 Vite 开发服务器（`cd ui && npm run dev`），发布版 `cargo build --release -p halokey-app` 自动重编嵌入 `ui/dist`（先 `npm run build`）。
+- Config version: `required_version()` is 6 for files with `lighting`; the version is decided by Rust, and the frontend does not change the version number.
+- `LightEffect { mode: off|solid|breathe, brightness: 0–20 }`; mapping to the device record: `kind` = 0/1/2, `brightness` is written to both `always_on_brightness` and `breathe_brightness`; `work_time` and `breathe_level` keep the device's current values.
+- Runtime rules (§7): when the set of active layers changes, take the highest-numbered active layer that has a backlight, otherwise Layer 0; compare with the last effective backlight written and write to the device only if it differs; writes go through a 100 ms debounce; when no layer has a backlight, do not touch the lights.
+- The lighting mode / all-on brightness are not in the keymap file; the runtime changes only `kind` and the two brightness fields of the four lights and does not touch `mode` / `brightness`.
+- The order of the four lights is fixed: key 1, key 2, key 3, knob (consistent with `proto::Lighting.lights`).
+- Interface text uses Chinese as the source and always goes through `t()`, with the English table kept in sync; `npm test`, `npm run check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and `python3 tools/check_docs.py` are all green at the end of every task; commits are in English, ending with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`.
+- Add no dependencies.
+- The debug build loads the Vite dev server (`cd ui && npm run dev`); the release build `cargo build --release -p halokey-app` automatically recompiles and embeds `ui/dist` (run `npm run build` first).
 
 ## Review Focus
 
-1. **旧文件没有 `lighting`**：打开、保存、运行都必须和第 1 期完全一样，设备灯光一次都不被改写。→ Task 1 往返测试（无字段 → 序列化仍无字段）、Task 3 调度器测试（无背光 → 从不写）。
-2. **按住 MO 松开后灯光回不到 Layer 0**（或快速按放两次只写一次）：松开时活动层集合为空 → 有效背光回到 Layer 0 → 100 ms 后写回。→ Task 3 调度器用假时钟测"按下 → 松开 → 一次写回"与"按下 → 快速松开 → 合并"。
-3. **设备写入失败（本体睡着、读回不一致）**：只记一条错误，不重试风暴；下一次活动层变化再试。→ Task 4 对失败分支的处理：`fail()` 一次并清掉 pending，`last_written` 置 `None`。
-4. **Layer 1 "跟随 Layer 0" 开关来回切**：关掉即创建记录（内容复制当前有效背光），打开即删除记录；来回切不留垃圾字段。→ Task 6 reducer 测试。
-5. **亮度越界 / 灯数不对的文件**：Rust 校验拒绝并给中文错误，前端保存时底栏红字。→ Task 1 校验测试 + Task 8 mock 校验。
+1. **An old file without `lighting`**: opening, saving and running must all behave exactly as in phase 1, and the device lights must not be rewritten even once. → Task 1 round-trip test (no field → still no field after serialization), Task 3 scheduler test (no backlight → never writes).
+2. **The lights do not return to Layer 0 after MO is held and released** (or a quick press and release writes only once): on release the set of active layers is empty → the effective backlight returns to Layer 0 → it is written back after 100 ms. → Task 3 scheduler tests "press → release → one write back" and "press → quick release → collapsed" with a fake clock.
+3. **A device write fails (the key unit is asleep, the read-back does not match)**: record a single error, no retry storm; try again at the next active layer change. → Task 4's handling of the failure branch: `fail()` once and clear pending, with `last_written` set to `None`.
+4. **Toggling Layer 1's "Follow Layer 0" switch back and forth**: turning it off creates the record (copying the current effective backlight), turning it on deletes the record; toggling back and forth leaves no junk fields. → Task 6 reducer test.
+5. **A file with out-of-range brightness / the wrong number of lights**: Rust validation rejects it with a readable error, and the frontend shows red text in the bottom bar when saving. → Task 1 validation tests + Task 8 mock validation.
 
 ---
 
-## 文件结构
+## File structure
 
 ```
-crates/host/src/lighting.rs        LightEffect / LayerLighting：类型、serde、校验、到 proto::Lighting 的映射
-crates/host/src/keymap.rs          HostKeymap.lighting / HostLayer.lighting、Wire、required_version、validate、effective_lighting()
-crates/host/tests/lighting.rs      纯函数测试
-crates/runtime/src/lighting.rs     LightingScheduler：防抖 + 去重（假时钟可测）
-crates/runtime/src/lib.rs          Snapshot.effective_lighting、Event::Layers、调度器接线、写设备
-apps/halokey/src/main.rs           UiSnapshot.effective_lighting、UiEvent::Layers
-ui/src/model/keymap.ts             LightEffect / LayerLighting 类型
+crates/host/src/lighting.rs        LightEffect / LayerLighting: types, serde, validation, mapping to proto::Lighting
+crates/host/src/keymap.rs          HostKeymap.lighting / HostLayer.lighting, Wire, required_version, validate, effective_lighting()
+crates/host/tests/lighting.rs      pure function tests
+crates/runtime/src/lighting.rs     LightingScheduler: debounce + deduplication (testable with a fake clock)
+crates/runtime/src/lib.rs          Snapshot.effective_lighting, Event::Layers, scheduler wiring, device writes
+apps/halokey/src/main.rs           UiSnapshot.effective_lighting, UiEvent::Layers
+ui/src/model/keymap.ts             LightEffect / LayerLighting types
 ui/src/model/draft.ts              effectiveLighting / setLightEffect / setFollowBase / clearBaseLighting
-ui/src/lib/tauri.ts                UiSnapshot.effectiveLighting、UiEvent layers
-ui/src/components/BacklightStrip.svelte   Layer 条右侧的状态条 + 展开编辑器
-ui/src/components/LayerBar.svelte  传入 right 插槽（已有）
-ui/src/pages/Keymap.svelte         接背光条、渲染图灯圈取有效背光
-ui/src/lib/i18n.ts                 新字符串
-docs/03-config-format.md (+zh)     lighting 字段
-docs/examples/layer-backlight.json 示例：Layer 0 常亮、Layer 1 呼吸、键 1 = MO(1)
+ui/src/lib/tauri.ts                UiSnapshot.effectiveLighting, UiEvent layers
+ui/src/components/BacklightStrip.svelte   status strip on the right of the Layer bar + expandable editor
+ui/src/components/LayerBar.svelte  pass in the right slot (already exists)
+ui/src/pages/Keymap.svelte         wire up the backlight strip; the light rings on the render take the effective backlight
+ui/src/lib/i18n.ts                 new strings
+docs/03-config-format.md (+zh)     lighting field
+docs/examples/layer-backlight.json example: Layer 0 solid, Layer 1 breathe, key 1 = MO(1)
 ```
 
 ---
 
-### Task 1: 模型 — `LightEffect` / `LayerLighting`、键位文件字段、校验、版本
+### Task 1: Model — `LightEffect` / `LayerLighting`, keymap file fields, validation, version
 
 **Files:**
 - Create: `crates/host/src/lighting.rs`
-- Modify: `crates/host/src/keymap.rs`（`HostKeymap`、`HostLayer`、`Wire`、`required_version`、`validate`、`new`）, `crates/host/src/lib.rs`
+- Modify: `crates/host/src/keymap.rs` (`HostKeymap`, `HostLayer`, `Wire`, `required_version`, `validate`, `new`), `crates/host/src/lib.rs`
 - Test: `crates/host/tests/lighting.rs`
 
 **Interfaces:**
-- Produces（`halokey_host` 导出）:
-  - `pub enum LightMode { Off, Solid, Breathe }`（serde `rename_all = "lowercase"`）
+- Produces (exported by `halokey_host`):
+  - `pub enum LightMode { Off, Solid, Breathe }` (serde `rename_all = "lowercase"`)
   - `pub struct LightEffect { pub mode: LightMode, pub brightness: u8 }`
-  - `pub struct LayerLighting { pub lights: [LightEffect; 4] }`；`LayerLighting::validate(&self) -> Result<(), Error>`（亮度 ≤ 20）；`LayerLighting::device_lighting(&self, current: &halokey_proto::Lighting) -> halokey_proto::Lighting`
-  - `HostKeymap.lighting: Option<LayerLighting>`、`HostLayer.lighting: Option<LayerLighting>`
+  - `pub struct LayerLighting { pub lights: [LightEffect; 4] }`; `LayerLighting::validate(&self) -> Result<(), Error>` (brightness ≤ 20); `LayerLighting::device_lighting(&self, current: &halokey_proto::Lighting) -> halokey_proto::Lighting`
+  - `HostKeymap.lighting: Option<LayerLighting>`, `HostLayer.lighting: Option<LayerLighting>`
   - `HostKeymap::effective_lighting(&self, active: &[u8]) -> Option<&LayerLighting>`
-  - `Error::InvalidLighting`（中文 Display："背光亮度必须在 0–20 之间。"）
+  - `Error::InvalidLighting` (Display: "Backlight brightness must be between 0 and 20.")
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
-`crates/host/tests/lighting.rs`：
+`crates/host/tests/lighting.rs`:
 
 ```rust
-//! 分层背光：字段往返、版本、校验、有效背光解析、到设备记录的映射。
+//! Per-layer backlight: field round trip, version, validation, effective backlight resolution, mapping to the device record.
 use halokey_host::{Error, HostAction, HostKeymap, HostLayer, LayerLighting, LightEffect, LightMode};
 use halokey_proto::{IndicatorLight, Lighting};
 
@@ -119,7 +119,7 @@ fn brightness_above_20_is_rejected() {
     map.normalize_version();
     assert!(matches!(map.validate(), Err(Error::InvalidLighting)));
     let json = br#"{"version":6,"controls":[],"lighting":{"lights":[{"mode":"solid","brightness":3}]},"doublePressWindow":0.25,"longPressThreshold":0.5}"#;
-    assert!(HostKeymap::from_json(json).is_err(), "三盏灯的记录必须被拒绝");
+    assert!(HostKeymap::from_json(json).is_err(), "a record with three lights must be rejected");
 }
 
 #[test]
@@ -129,11 +129,11 @@ fn effective_lighting_picks_highest_active_layer_with_a_record() {
     map.controls[1].press_action = Some(HostAction::MomentaryLayer(3));
     map.layers.push(HostLayer { id: 1, controls: Vec::new(), lighting: Some(effects(LightMode::Breathe, 5)) });
     map.layers.push(HostLayer { id: 3, controls: Vec::new(), lighting: None });
-    assert_eq!(map.effective_lighting(&[]), None, "Layer 0 没记录 → 不管灯");
-    assert_eq!(map.effective_lighting(&[3]), None, "Layer 3 没记录且 Layer 0 没记录");
+    assert_eq!(map.effective_lighting(&[]), None, "Layer 0 has no record → leave the lights alone");
+    assert_eq!(map.effective_lighting(&[3]), None, "Layer 3 has no record and Layer 0 has no record");
     assert_eq!(map.effective_lighting(&[1, 3]).unwrap().lights[0].brightness, 5);
     map.lighting = Some(effects(LightMode::Solid, 9));
-    assert_eq!(map.effective_lighting(&[3]).unwrap().lights[0].brightness, 9, "Layer 3 没记录 → 回到 Layer 0");
+    assert_eq!(map.effective_lighting(&[3]).unwrap().lights[0].brightness, 9, "Layer 3 has no record → back to Layer 0");
     assert_eq!(map.effective_lighting(&[1]).unwrap().lights[0].brightness, 5);
 }
 
@@ -155,22 +155,22 @@ fn device_mapping_keeps_work_time_and_breathe_level() {
 }
 ```
 
-- [ ] **Step 2: 运行确认失败**
+- [ ] **Step 2: Run and confirm they fail**
 
 Run: `cd ~/Desktop/halokey && source ~/.cargo/env && cargo test -p halokey-host --test lighting 2>&1 | grep -E "^error|cannot find" | head -3`
-Expected: 编译错误，`LayerLighting` / `LightEffect` / `LightMode` 不存在。
+Expected: compile error, `LayerLighting` / `LightEffect` / `LightMode` do not exist.
 
-- [ ] **Step 3: 实现 `crates/host/src/lighting.rs`**
+- [ ] **Step 3: Implement `crates/host/src/lighting.rs`**
 
 ```rust
-//! 分层背光：每层四盏灯的效果，与设备指示灯记录的映射。
+//! Per-layer backlight: the effects of the four lights on each layer, and the mapping to the device's indicator light records.
 
 use halokey_proto::{IndicatorLight, Lighting};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
-/// 灯效，对应设备 `kind` 0 / 1 / 2。
+/// Light effect, corresponding to the device `kind` 0 / 1 / 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LightMode {
@@ -189,14 +189,14 @@ impl LightMode {
     }
 }
 
-/// 一盏灯：效果 + 亮度 0–20。
+/// One light: effect + brightness 0–20.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LightEffect {
     pub mode: LightMode,
     pub brightness: u8,
 }
 
-/// 一层的四盏灯：键 1、键 2、键 3、旋钮。
+/// The four lights of a layer: key 1, key 2, key 3, knob.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LayerLighting {
     pub lights: [LightEffect; 4],
@@ -212,7 +212,7 @@ impl LayerLighting {
         Ok(())
     }
 
-    /// 套到设备当前记录上：只改 `kind` 与两个亮度字段，模式 / 全亮亮度 / 工作时长 / 呼吸参数保持现值。
+    /// Apply to the device's current record: change only `kind` and the two brightness fields; mode / all-on brightness / work duration / breathe parameters keep their current values.
     pub fn device_lighting(&self, current: &Lighting) -> Lighting {
         let mut out = current.clone();
         for (slot, effect) in out.lights.iter_mut().zip(self.lights.iter()) {
@@ -229,13 +229,13 @@ impl LayerLighting {
 }
 ```
 
-`crates/host/src/error.rs`：在 `InvalidPressTapCount` 后加变体 `InvalidLighting`，`Display` 里加 `Error::InvalidLighting => f.write_str("背光亮度必须在 0–20 之间。"),`。`crates/host/src/lib.rs`：`pub mod lighting;` 与 `pub use lighting::{LayerLighting, LightEffect, LightMode};`。
+`crates/host/src/error.rs`: add the variant `InvalidLighting` after `InvalidPressTapCount`, and add `Error::InvalidLighting => f.write_str("Backlight brightness must be between 0 and 20."),` to `Display`. `crates/host/src/lib.rs`: `pub mod lighting;` and `pub use lighting::{LayerLighting, LightEffect, LightMode};`.
 
-- [ ] **Step 4: 接进 `keymap.rs`**
+- [ ] **Step 4: Wire into `keymap.rs`**
 
-- `HostLayer` 加字段：`#[serde(default, skip_serializing_if = "Option::is_none")] pub lighting: Option<LayerLighting>,`（`HostLayer` 直接派生 serde，所以字段属性写在结构体上）。现有三处 `HostLayer { id, controls }` 字面量补 `lighting: None`：`crates/host/tests/gesture.rs:332`、`:350`、`crates/host/tests/keymap_json.rs:196`。
-- `HostKeymap` 加字段 `pub lighting: Option<LayerLighting>`；`new()` 里 `lighting: None`；`Wire` 加 `#[serde(default, skip_serializing_if = "Option::is_none")] lighting: Option<LayerLighting>` 并在 `From<HostKeymap> for Wire` 与 `from_value` 两处搬运。
-- `required_version()` 开头加：
+- Add a field to `HostLayer`: `#[serde(default, skip_serializing_if = "Option::is_none")] pub lighting: Option<LayerLighting>,` (`HostLayer` derives serde directly, so the field attributes go on the struct). Add `lighting: None` to the three existing `HostLayer { id, controls }` literals: `crates/host/tests/gesture.rs:332`, `:350`, `crates/host/tests/keymap_json.rs:196`.
+- Add the field `pub lighting: Option<LayerLighting>` to `HostKeymap`; `lighting: None` in `new()`; add `#[serde(default, skip_serializing_if = "Option::is_none")] lighting: Option<LayerLighting>` to `Wire` and carry it over in both `From<HostKeymap> for Wire` and `from_value`.
+- At the start of `required_version()` add:
 
 ```rust
         if self.lighting.is_some() || self.layers.iter().any(|l| l.lighting.is_some()) {
@@ -243,7 +243,7 @@ impl LayerLighting {
         }
 ```
 
-- `validate()` 在控件循环之前加：
+- In `validate()`, before the control loop, add:
 
 ```rust
         if let Some(l) = &self.lighting {
@@ -256,11 +256,11 @@ impl LayerLighting {
         }
 ```
 
-  `LayerLighting.lights` 是定长数组，三盏灯的 JSON 在 serde 反序列化时就会失败（`Error::Json`），测试里 `is_err()` 即可。
-- 新方法：
+  `LayerLighting.lights` is a fixed-length array, so JSON with three lights already fails during serde deserialization (`Error::Json`); `is_err()` is enough in the test.
+- New method:
 
 ```rust
-    /// 活动层集合（从底到顶）→ 有效背光：编号最高且带记录的活动层，否则 Layer 0 的记录。
+    /// Set of active layers (bottom to top) → effective backlight: the highest-numbered active layer with a record, otherwise Layer 0's record.
     pub fn effective_lighting(&self, active: &[u8]) -> Option<&LayerLighting> {
         active
             .iter()
@@ -270,12 +270,12 @@ impl LayerLighting {
     }
 ```
 
-- [ ] **Step 5: 运行测试**
+- [ ] **Step 5: Run the tests**
 
 Run: `cargo test -p halokey-host 2>&1 | grep -E "test result|FAILED|panicked"`
-Expected: 全部 `ok`（含新文件 6 个用例）。再跑 `cargo clippy --workspace --all-targets -- -D warnings` 与 `cargo test --workspace`，确认其它 crate 里 `HostLayer {` 的构造都补齐了。
+Expected: all `ok` (including the 6 cases in the new file). Then run `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` to confirm that every `HostLayer {` construction in the other crates has been completed.
 
-- [ ] **Step 6: 提交**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add crates/host && git commit -m "feat(host): per-layer backlight model with validation, version 6 and effective-lighting lookup
@@ -285,16 +285,16 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 ---
 
-### Task 2: 示例与文档
+### Task 2: Example and documentation
 
 **Files:**
 - Create: `docs/examples/layer-backlight.json`
 - Modify: `docs/03-config-format.md`, `docs/03-config-format.zh.md`
-- Test: `crates/host/tests/lighting.rs`（加一条读示例的用例）
+- Test: `crates/host/tests/lighting.rs` (add a case that reads the example)
 
-**Interfaces:** 无新接口；示例会被 Task 6 的前端往返测试引用。
+**Interfaces:** No new interfaces; the example is referenced by the frontend round-trip test in Task 6.
 
-- [ ] **Step 1: 写失败的测试（追加到 `crates/host/tests/lighting.rs`）**
+- [ ] **Step 1: Write the failing test (append to `crates/host/tests/lighting.rs`)**
 
 ```rust
 #[test]
@@ -307,9 +307,9 @@ fn example_layer_backlight_parses() {
 }
 ```
 
-Run: `cargo test -p halokey-host --test lighting example 2>&1 | grep -E "error|panicked|test result" | head -3` → 编译错误（文件不存在）。
+Run: `cargo test -p halokey-host --test lighting example 2>&1 | grep -E "error|panicked|test result" | head -3` → compile error (the file does not exist).
 
-- [ ] **Step 2: 写示例 `docs/examples/layer-backlight.json`**
+- [ ] **Step 2: Write the example `docs/examples/layer-backlight.json`**
 
 ```json
 {
@@ -351,28 +351,28 @@ Run: `cargo test -p halokey-host --test lighting example 2>&1 | grep -E "error|p
 }
 ```
 
-含义：按住键 1 进 Layer 1，键 2 变 Tab，三键呼吸、旋钮常亮；松开回 Layer 0 三键常亮 10、旋钮灭。
+Meaning: hold key 1 to enter Layer 1, key 2 becomes Tab, the three keys breathe and the knob is solid; on release, back to Layer 0 with the three keys solid at 10 and the knob off.
 
-- [ ] **Step 3: 文档**
+- [ ] **Step 3: Documentation**
 
-`docs/03-config-format.md` §1 表格加一行：
+Add a row to the table in `docs/03-config-format.md` §1:
 
 ```markdown
 | `lighting` | Optional per-layer backlight: `{ "lights": [ { "mode": "off|solid|breathe", "brightness": 0–20 } ×4 ] }` in the order key 1, key 2, key 3, knob. Also allowed inside each `layers[]` entry. The runtime writes the highest active layer's record (falling back to the top level) to the device's four indicator lights, keeping `work_time` / `breathe_level` and the global mode / brightness untouched. Omitted everywhere = never touch the lights. Requires version 6. |
 ```
 
-§5 Examples 加一行指向 `docs/examples/layer-backlight.json`（"hold key 1 to breathe all keys"）。中文版 `docs/03-config-format.zh.md` 同位置同结构：
+Add a line to §5 Examples pointing to `docs/examples/layer-backlight.json` ("hold key 1 to breathe all keys"). The Chinese version `docs/03-config-format.zh.md` has the same structure in the same place:
 
 ```markdown
 | `lighting` | 可选的分层背光：`{ "lights": [ { "mode": "off|solid|breathe", "brightness": 0–20 } ×4 ] }`，顺序为键 1、键 2、键 3、旋钮。`layers[]` 里的每一层也可以带。运行时把编号最高的活动层的记录（没有则用顶层的）写进设备四盏指示灯，`work_time` / `breathe_level` 与全局模式 / 亮度保持不动。全部缺省 = 从不碰灯。需要版本 6。 |
 ```
 
-- [ ] **Step 4: 验证**
+- [ ] **Step 4: Verify**
 
 Run: `cargo test -p halokey-host 2>&1 | grep "test result" && python3 tools/check_docs.py | tail -1`
-Expected: 全部 ok；`✅ 全部通过`。
+Expected: all ok; `✅ All checks passed`.
 
-- [ ] **Step 5: 提交**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add docs crates/host/tests && git commit -m "docs: document the lighting field and add a layer-backlight example
@@ -382,25 +382,25 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 ---
 
-### Task 3: 运行时调度器（防抖 + 去重，纯逻辑）
+### Task 3: Runtime scheduler (debounce + deduplication, pure logic)
 
 **Files:**
 - Create: `crates/runtime/src/lighting.rs`
-- Modify: `crates/runtime/src/lib.rs`（`mod lighting;`）
-- Test: 在 `crates/runtime/src/lighting.rs` 内 `#[cfg(test)] mod tests`
+- Modify: `crates/runtime/src/lib.rs` (`mod lighting;`)
+- Test: `#[cfg(test)] mod tests` inside `crates/runtime/src/lighting.rs`
 
 **Interfaces:**
-- Produces: `pub(crate) struct LightingScheduler`；
+- Produces: `pub(crate) struct LightingScheduler`;
   - `LightingScheduler::new() -> Self`
-  - `fn note(&mut self, desired: Option<LayerLighting>, now: Instant)`：记录"当前应该是什么"，重置防抖计时
-  - `fn due(&mut self, now: Instant) -> Option<LayerLighting>`：防抖到期且与上次成功写入不同时返回要写的值（返回即视为"正在写"，调用方随后调 `written` 或 `failed`）
-  - `fn written(&mut self, value: LayerLighting)`、`fn failed(&mut self)`
+  - `fn note(&mut self, desired: Option<LayerLighting>, now: Instant)`: record "what it should be now" and reset the debounce timer
+  - `fn due(&mut self, now: Instant) -> Option<LayerLighting>`: when the debounce has expired and the value differs from the last successful write, return the value to write (returning it counts as "being written"; the caller then calls `written` or `failed`)
+  - `fn written(&mut self, value: LayerLighting)`, `fn failed(&mut self)`
   - `pub(crate) const DEBOUNCE: Duration = Duration::from_millis(100)`
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```rust
-//! 分层背光写入调度：100 ms 防抖，只在有效背光变化时写设备。
+//! Per-layer backlight write scheduling: 100 ms debounce, write to the device only when the effective backlight changes.
 use std::time::{Duration, Instant};
 
 use halokey_host::LayerLighting;
@@ -429,11 +429,11 @@ mod tests {
         let t0 = Instant::now();
         let mut s = LightingScheduler::new();
         s.note(Some(l(5)), t0);
-        assert_eq!(s.due(t0 + Duration::from_millis(50)), None, "防抖未到");
+        assert_eq!(s.due(t0 + Duration::from_millis(50)), None, "debounce not reached yet");
         assert_eq!(s.due(t0 + DEBOUNCE), Some(l(5)));
         s.written(l(5));
         s.note(Some(l(5)), t0 + Duration::from_millis(300));
-        assert_eq!(s.due(t0 + Duration::from_millis(500)), None, "值没变不重写");
+        assert_eq!(s.due(t0 + Duration::from_millis(500)), None, "value unchanged, no rewrite");
     }
 
     #[test]
@@ -442,9 +442,9 @@ mod tests {
         let mut s = LightingScheduler::new();
         s.note(Some(l(1)), t0);
         s.written(l(1));
-        s.note(Some(l(2)), t0 + Duration::from_millis(10)); // 按下 MO
-        s.note(Some(l(1)), t0 + Duration::from_millis(40)); // 很快松开
-        assert_eq!(s.due(t0 + Duration::from_millis(200)), None, "回到原值，一次都不用写");
+        s.note(Some(l(2)), t0 + Duration::from_millis(10)); // press MO
+        s.note(Some(l(1)), t0 + Duration::from_millis(40)); // release soon after
+        assert_eq!(s.due(t0 + Duration::from_millis(200)), None, "back to the original value, no write needed at all");
     }
 
     #[test]
@@ -468,26 +468,26 @@ mod tests {
         s.note(Some(l(3)), t0);
         assert_eq!(s.due(t0 + DEBOUNCE), Some(l(3)));
         s.failed();
-        assert_eq!(s.due(t0 + Duration::from_secs(1)), None, "失败后不自动重试风暴");
+        assert_eq!(s.due(t0 + Duration::from_secs(1)), None, "no automatic retry storm after a failure");
         s.note(Some(l(3)), t0 + Duration::from_secs(2));
-        assert_eq!(s.due(t0 + Duration::from_secs(2) + DEBOUNCE), Some(l(3)), "下一次变化再试");
+        assert_eq!(s.due(t0 + Duration::from_secs(2) + DEBOUNCE), Some(l(3)), "try again at the next change");
     }
 }
 ```
 
-Run: `cargo test -p halokey-runtime lighting 2>&1 | grep -E "^error|cannot find|test result" | head -3`（先在 `lib.rs` 加 `mod lighting;`）
-Expected: 编译错误，`LightingScheduler` 不存在。
+Run: `cargo test -p halokey-runtime lighting 2>&1 | grep -E "^error|cannot find|test result" | head -3` (first add `mod lighting;` to `lib.rs`)
+Expected: compile error, `LightingScheduler` does not exist.
 
-- [ ] **Step 2: 实现（放在同文件测试模块之上）**
+- [ ] **Step 2: Implement (above the test module in the same file)**
 
 ```rust
-/// 把"活动层变化"变成"该写什么、什么时候写"。
+/// Turns "the active layers changed" into "what to write and when to write it".
 pub(crate) struct LightingScheduler {
-    /// 当前应有的有效背光；`None` = 不管灯。
+    /// The effective backlight that should apply now; `None` = leave the lights alone.
     desired: Option<LayerLighting>,
-    /// 最近一次 `note` 的时刻；防抖从这里起算。
+    /// Time of the most recent `note`; the debounce counts from here.
     changed_at: Option<Instant>,
-    /// 最近一次成功写入的值；失败后清空。
+    /// Value of the most recent successful write; cleared after a failure.
     last_written: Option<LayerLighting>,
 }
 
@@ -526,39 +526,39 @@ impl LightingScheduler {
 }
 ```
 
-注意 `press_and_quick_release` 用例：两次 `note` 后 `desired` 回到 `l(1)` 且 `changed_at` 被重置，`due` 时与 `last_written` 相同 → `None`。`LayerLighting` 需要 `Copy`（Task 1 已派生）。
+Note the `press_and_quick_release` case: after two `note` calls, `desired` is back to `l(1)` and `changed_at` has been reset, and at `due` it equals `last_written` → `None`. `LayerLighting` needs `Copy` (already derived in Task 1).
 
-- [ ] **Step 3: 运行测试** → `cargo test -p halokey-runtime lighting` 5 个用例 ok；clippy 绿。
-- [ ] **Step 4: 提交** `git add crates/runtime && git commit -m "feat(runtime): debounced, deduplicated backlight scheduler"`（带 Co-Authored-By）。
+- [ ] **Step 3: Run the tests** → `cargo test -p halokey-runtime lighting` 5 cases ok; clippy green.
+- [ ] **Step 4: Commit** `git add crates/runtime && git commit -m "feat(runtime): debounced, deduplicated backlight scheduler"` (with Co-Authored-By).
 
 ---
 
-### Task 4: 运行时接线 — 活动层 → 写设备、快照与事件
+### Task 4: Runtime wiring — active layers → device writes, snapshot and events
 
 **Files:**
 - Modify: `crates/runtime/src/lib.rs`, `apps/halokey/src/main.rs`
-- Test: `apps/halokey` 无新测试；行为由 Task 3 单测 + 真机清单覆盖（见 Ruling 说明）。
+- Test: no new tests in `apps/halokey`; the behavior is covered by the Task 3 unit tests + the hardware checklist (see the Ruling note).
 
 **Interfaces:**
-- Produces: `Snapshot.effective_lighting: Option<LayerLighting>`；`Event::Layers(Vec<u8>)`（活动层变化时发出，附当前集合）；`UiSnapshot.effectiveLighting: UiLayerLighting | null`（`{ lights: [{ mode: "off"|"solid"|"breathe", brightness }×4] }`，直接 serde `LayerLighting`）；`UiEvent::Layers { active: Vec<u8> }`（前端 `kind: "layers"`）。
+- Produces: `Snapshot.effective_lighting: Option<LayerLighting>`; `Event::Layers(Vec<u8>)` (emitted when the active layers change, with the current set); `UiSnapshot.effectiveLighting: UiLayerLighting | null` (`{ lights: [{ mode: "off"|"solid"|"breathe", brightness }×4] }`, serde `LayerLighting` directly); `UiEvent::Layers { active: Vec<u8> }` (frontend `kind: "layers"`).
 
-- [ ] **Step 1: `Snapshot` 与 `Event`**
+- [ ] **Step 1: `Snapshot` and `Event`**
 
-`Snapshot` 加 `pub effective_lighting: Option<LayerLighting>,`；`Event` 加变体 `/// 活动层集合变化（从底到顶）。\n    Layers(Vec<u8>),`。`Worker` 加字段 `lighting: LightingScheduler,`（`new()` 里 `lighting: LightingScheduler::new()`）。
+Add `pub effective_lighting: Option<LayerLighting>,` to `Snapshot`; add the variant `/// The set of active layers changed (bottom to top).\n    Layers(Vec<u8>),` to `Event`. Add the field `lighting: LightingScheduler,` to `Worker` (`lighting: LightingScheduler::new()` in `new()`).
 
-- [ ] **Step 2: 在活动层变化处喂调度器**
+- [ ] **Step 2: Feed the scheduler where the active layers change**
 
-把 `apply()` 里现有的
+Change the existing code in `apply()`
 
 ```rust
         let layers = self.router.active_layers();
         self.update(|s| s.active_layers = layers);
 ```
 
-改成一个方法并在 `apply()` 与 `set_keymap()`（配置替换后）两处调用：
+into a method, and call it in two places, `apply()` and `set_keymap()` (after the configuration is replaced):
 
 ```rust
-    /// 活动层集合刷新：快照、事件、背光调度。
+    /// Refresh the set of active layers: snapshot, event, backlight scheduling.
     fn refresh_layers(&mut self) {
         let layers = self.router.active_layers();
         let changed = self.snapshot().active_layers != layers;
@@ -578,11 +578,11 @@ impl LightingScheduler {
     }
 ```
 
-`set_keymap()` 里在 `self.update(|s| s.keymap = Some(map))` 之后调用 `self.refresh_layers()`（这样新配置的 Layer 0 背光会在 100 ms 后写入）。
+In `set_keymap()`, call `self.refresh_layers()` after `self.update(|s| s.keymap = Some(map))` (so that the Layer 0 backlight of the new configuration is written 100 ms later).
 
-- [ ] **Step 3: 在连接循环里写设备**
+- [ ] **Step 3: Write to the device in the connection loop**
 
-连接循环中 `self.pump_runner(now);` 之后加：
+After `self.pump_runner(now);` in the connection loop, add:
 
 ```rust
             if !self.paused {
@@ -591,7 +591,7 @@ impl LightingScheduler {
                         Ok(()) => self.lighting.written(desired),
                         Err(e) => {
                             self.lighting.failed();
-                            self.fail(format!("背光写入失败：{e}"));
+                            self.fail(format!("Backlight write failed: {e}"));
                         }
                     }
                     self.drain_stray();
@@ -599,10 +599,10 @@ impl LightingScheduler {
             }
 ```
 
-辅助函数（放在 `set_lighting` 旁边；读一次现值、只写有差异的灯、不做读回核对以省两次往返）：
+Helper function (placed next to `set_lighting`; reads the current values once, writes only the lights that differ, and does no read-back verification, to save two round trips):
 
 ```rust
-/// 把一层的背光套到设备现值上写入：只改四盏灯的 kind 与亮度，每条写等确认。
+/// Apply a layer's backlight on top of the device's current values and write it: change only the kind and brightness of the four lights, waiting for the acknowledgement of each write.
 fn write_layer_lighting(transport: &mut Transport, desired: &LayerLighting) -> Result<(), String> {
     let current = read_lighting(transport)?;
     let target = desired.device_lighting(&current);
@@ -610,41 +610,41 @@ fn write_layer_lighting(transport: &mut Transport, desired: &LayerLighting) -> R
     for request in &writes {
         transport
             .transact(request, REPLY_TIMEOUT, |f| settings::matches_lighting_write_reply(f, request))
-            .map_err(|e| format!("指示灯写入未确认：{e}"))?;
+            .map_err(|e| format!("Indicator light write not acknowledged: {e}"))?;
     }
     Ok(())
 }
 ```
 
-暂停（已交还控制）期间不写；恢复后下一次层变化再写。断开重连后 `last_written` 应清空：在进入连接循环的开头（`Connected` 事件发出处附近）加 `self.lighting.failed();`，并 `self.refresh_layers();` 让 Layer 0 背光在重连后重新写入一次。
+Do not write while paused (control handed back); after resuming, write at the next layer change. After a disconnect and reconnect `last_written` should be cleared: at the start of the connection loop (near where the `Connected` event is emitted) add `self.lighting.failed();`, and `self.refresh_layers();` so that the Layer 0 backlight is written once more after reconnecting.
 
-- [ ] **Step 4: 应用层转发**
+- [ ] **Step 4: Forwarding in the app layer**
 
-`apps/halokey/src/main.rs`：`UiSnapshot` 加 `effective_lighting: Option<halokey_host::LayerLighting>`（serde 派生已带 camelCase → `effectiveLighting`），`from()` 里搬运；`UiEvent` 加 `Layers { active: Vec<u8> }`，`forward()` 里 `Event::Layers(active) => UiEvent::Layers { active }`。
+`apps/halokey/src/main.rs`: add `effective_lighting: Option<halokey_host::LayerLighting>` to `UiSnapshot` (the serde derive already has camelCase → `effectiveLighting`) and carry it over in `from()`; add `Layers { active: Vec<u8> }` to `UiEvent`, and `Event::Layers(active) => UiEvent::Layers { active }` in `forward()`.
 
-- [ ] **Step 5: 验证**
+- [ ] **Step 5: Verify**
 
 Run: `cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace 2>&1 | grep -E "FAILED|panicked"; cargo build --release -p halokey-app`
-Expected: clippy 无警告、测试无失败、构建成功。
+Expected: no clippy warnings, no test failures, the build succeeds.
 
-真机快测（本机，设备在线）：把 `docs/examples/layer-backlight.json` 复制到 `~/.config/halokey/keymap.json`，重启正式版：三键应变常亮 10、旋钮灭；按住键 1 → 三键呼吸、旋钮常亮；松开 → 回到常亮。`HALOKEY_DEBUG=1` 下 stderr 不应出现"背光写入失败"。记录结果到提交信息。
+Quick hardware test (this machine, device online): copy `docs/examples/layer-backlight.json` to `~/.config/halokey/keymap.json` and restart the release build: the three keys should turn solid at 10 and the knob off; hold key 1 → the three keys breathe and the knob is solid; release → back to solid. With `HALOKEY_DEBUG=1`, "Backlight write failed" should not appear on stderr. Record the result in the commit message.
 
-- [ ] **Step 6: 提交** `git add -A && git commit -m "feat(runtime,app): write the active layer's backlight to the device; expose effective lighting and a layers event"`（带 Co-Authored-By）。
+- [ ] **Step 6: Commit** `git add -A && git commit -m "feat(runtime,app): write the active layer's backlight to the device; expose effective lighting and a layers event"` (with Co-Authored-By).
 
 ---
 
-### Task 5: 前端类型与桥
+### Task 5: Frontend types and bridge
 
 **Files:**
 - Modify: `ui/src/model/keymap.ts`, `ui/src/lib/tauri.ts`
-- Test: `ui/src/model/__tests__/keymap.test.ts`（往返加示例）, `ui/src/lib/__tests__/tauri.test.ts`
+- Test: `ui/src/model/__tests__/keymap.test.ts` (add the example to the round trip), `ui/src/lib/__tests__/tauri.test.ts`
 
 **Interfaces:**
-- Produces: `type LightMode = "off" | "solid" | "breathe"`、`type LightEffect = { mode: LightMode; brightness: number }`、`type LayerLighting = { lights: LightEffect[] }`；`HostKeymap.lighting?: LayerLighting | null`、`HostLayer.lighting?: LayerLighting | null`；`UiSnapshot.effectiveLighting: LayerLighting | null`；`UiEvent` 加 `{ kind: "layers"; active: number[] }`；`LIGHT_NAMES = ["键 1", "键 2", "键 3", "旋钮"] as const`（在 `labels.ts`，经 `t()` 显示）。
+- Produces: `type LightMode = "off" | "solid" | "breathe"`, `type LightEffect = { mode: LightMode; brightness: number }`, `type LayerLighting = { lights: LightEffect[] }`; `HostKeymap.lighting?: LayerLighting | null`, `HostLayer.lighting?: LayerLighting | null`; `UiSnapshot.effectiveLighting: LayerLighting | null`; `UiEvent` gains `{ kind: "layers"; active: number[] }`; `LIGHT_NAMES = ["键 1", "键 2", "键 3", "旋钮"] as const` (in `labels.ts`, displayed through `t()`).
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
-`keymap.test.ts` 的往返用例把文件列表加上 `"layer-backlight.json"`，并新增：
+Add `"layer-backlight.json"` to the file list of the round-trip case in `keymap.test.ts`, and add:
 
 ```ts
   it("exposes lighting records", () => {
@@ -654,7 +654,7 @@ Expected: clippy 无警告、测试无失败、构建成功。
   });
 ```
 
-`tauri.test.ts` 加：
+Add to `tauri.test.ts`:
 
 ```ts
   it("mock snapshot carries effectiveLighting", async () => {
@@ -663,18 +663,18 @@ Expected: clippy 无警告、测试无失败、构建成功。
   });
 ```
 
-Run: `cd ui && npx vitest run src/model/__tests__/keymap.test.ts src/lib/__tests__/tauri.test.ts 2>&1 | grep -E "×|Tests "` → 2 个失败（类型层面 `npm run check` 也会报）。
+Run: `cd ui && npx vitest run src/model/__tests__/keymap.test.ts src/lib/__tests__/tauri.test.ts 2>&1 | grep -E "×|Tests "` → 2 failures (at the type level `npm run check` also reports errors).
 
-- [ ] **Step 2: 实现**
+- [ ] **Step 2: Implement**
 
-`keymap.ts` 加类型并在 `HostLayer` / `HostKeymap` 上加 `lighting?: LayerLighting | null`。`labels.ts` 加 `export const LIGHT_NAMES = ["键 1", "键 2", "键 3", "旋钮"] as const;`。`tauri.ts`：`UiSnapshot` 加 `effectiveLighting: LayerLighting | null`（mock 里 `effectiveLighting: null`），`UiEvent` 加 `| { kind: "layers"; active: number[] }`。
+Add the types to `keymap.ts`, and `lighting?: LayerLighting | null` to `HostLayer` / `HostKeymap`. Add `export const LIGHT_NAMES = ["键 1", "键 2", "键 3", "旋钮"] as const;` to `labels.ts`. `tauri.ts`: add `effectiveLighting: LayerLighting | null` to `UiSnapshot` (`effectiveLighting: null` in the mock), and `| { kind: "layers"; active: number[] }` to `UiEvent`.
 
-- [ ] **Step 3: 运行** `npm test && npm run check` 全绿。
-- [ ] **Step 4: 提交** `git add ui && git commit -m "feat(ui): lighting types in the keymap model and bridge"`（带 Co-Authored-By）。
+- [ ] **Step 3: Run** `npm test && npm run check`, all green.
+- [ ] **Step 4: Commit** `git add ui && git commit -m "feat(ui): lighting types in the keymap model and bridge"` (with Co-Authored-By).
 
 ---
 
-### Task 6: 草稿 reducer — 背光编辑
+### Task 6: Draft reducer — backlight editing
 
 **Files:**
 - Modify: `ui/src/model/draft.ts`
@@ -682,18 +682,18 @@ Run: `cd ui && npx vitest run src/model/__tests__/keymap.test.ts src/lib/__tests
 
 **Interfaces:**
 - Produces:
-  - `effectiveLighting(map: HostKeymap, layer: number): LayerLighting | null`（该层记录，否则 Layer 0 记录，否则 `null`）
+  - `effectiveLighting(map: HostKeymap, layer: number): LayerLighting | null` (the layer's record, otherwise Layer 0's record, otherwise `null`)
   - `hasOwnLighting(map, layer): boolean`
-  - `setLightEffect(d: Draft, light: number, patch: Partial<LightEffect>): Draft`（写当前选中层；该层没记录时先以"当前有效背光"或全关创建记录）
-  - `setFollowBase(d: Draft, follow: boolean): Draft`（非基础层：`true` 删除本层记录，`false` 以有效背光创建记录；基础层无操作）
-  - `clearBaseLighting(d: Draft): Draft`（基础层：删除记录 = 不管灯；非基础层无操作）
-  - `DEFAULT_LIGHTING: LayerLighting`（四盏全 `off` / 0）
+  - `setLightEffect(d: Draft, light: number, patch: Partial<LightEffect>): Draft` (writes the currently selected layer; if the layer has no record, first create one from the "current effective backlight" or all off)
+  - `setFollowBase(d: Draft, follow: boolean): Draft` (non-base layers: `true` deletes the layer's record, `false` creates a record from the effective backlight; no-op on the base layer)
+  - `clearBaseLighting(d: Draft): Draft` (base layer: deleting the record = leave the lights alone; no-op on non-base layers)
+  - `DEFAULT_LIGHTING: LayerLighting` (all four `off` / 0)
 
-- [ ] **Step 1: 写失败的测试（追加到 `draft.test.ts`）**
+- [ ] **Step 1: Write the failing tests (append to `draft.test.ts`)**
 
 ```ts
 import { effectiveLighting, hasOwnLighting, setLightEffect, setFollowBase, clearBaseLighting } from "../draft";
-// …（放到文件顶部的 import 里）
+// … (goes into the imports at the top of the file)
 
 describe("draft lighting", () => {
   const loadLit = (): HostKeymap => JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/layer-backlight.json"), "utf8"));
@@ -711,7 +711,7 @@ describe("draft lighting", () => {
     expect(d.dirty).toBe(true);
     const l2 = d.map!.layers!.find((l) => l.id === 2)!;
     expect(l2.lighting!.lights[3]).toEqual({ mode: "breathe", brightness: 7 });
-    expect(l2.lighting!.lights[0]).toEqual({ mode: "solid", brightness: 10 }); // 其余灯复制自有效背光
+    expect(l2.lighting!.lights[0]).toEqual({ mode: "solid", brightness: 10 }); // the other lights are copied from the effective backlight
     expect(l2.controls).toEqual([]);
   });
   it("follow toggles create and delete the record cleanly", () => {
@@ -743,9 +743,9 @@ describe("draft lighting", () => {
 });
 ```
 
-Run: `npx vitest run src/model/__tests__/draft.test.ts` → 失败（函数不存在）。
+Run: `npx vitest run src/model/__tests__/draft.test.ts` → fails (the functions do not exist).
 
-- [ ] **Step 2: 实现（追加到 `draft.ts`）**
+- [ ] **Step 2: Implement (append to `draft.ts`)**
 
 ```ts
 import type { LayerLighting, LightEffect } from "./keymap";
@@ -759,7 +759,7 @@ export function effectiveLighting(map: HostKeymap, layer: number): LayerLighting
 export const hasOwnLighting = (map: HostKeymap, layer: number): boolean =>
   !!(layer === 0 ? map.lighting : map.layers?.find((l) => l.id === layer)?.lighting);
 
-/** 修改当前层某盏灯；层没有记录时先用有效背光（或全关）建一条。 */
+/** Change one light of the current layer; if the layer has no record, first create one from the effective backlight (or all off). */
 export function setLightEffect(d: Draft, light: number, patch: Partial<LightEffect>): Draft {
   if (!d.map || light < 0 || light > 3) return d;
   const map = clone(d.map);
@@ -771,7 +771,7 @@ export function setLightEffect(d: Draft, light: number, patch: Partial<LightEffe
   return { ...d, map, dirty: true };
 }
 
-/** 非基础层：跟随 Layer 0 = 删除本层记录；不跟随 = 以有效背光建一条。 */
+/** Non-base layers: following Layer 0 = delete the layer's record; not following = create one from the effective backlight. */
 export function setFollowBase(d: Draft, follow: boolean): Draft {
   if (!d.map || d.selection.layer === 0) return d;
   const map = clone(d.map);
@@ -789,7 +789,7 @@ export function setFollowBase(d: Draft, follow: boolean): Draft {
   return { ...d, map, dirty: true };
 }
 
-/** 基础层：删除记录 = 不管灯。 */
+/** Base layer: deleting the record = leave the lights alone. */
 export function clearBaseLighting(d: Draft): Draft {
   if (!d.map || d.selection.layer !== 0 || !d.map.lighting) return d;
   const map = clone(d.map);
@@ -806,25 +806,25 @@ function writeLighting(map: HostKeymap, layer: number, record: LayerLighting) {
 }
 ```
 
-`HostLayer.controls` 在 Rust 里 `#[serde(default)]`，空数组可省，但 `writable()` 创建的层已经带 `controls: []`，保持一致。
+`HostLayer.controls` is `#[serde(default)]` in Rust, so an empty array could be omitted, but layers created by `writable()` already carry `controls: []`; stay consistent with that.
 
-- [ ] **Step 3: 运行** `npm test && npm run check` 全绿（原有用例不受影响）。
-- [ ] **Step 4: 提交** `git add ui && git commit -m "feat(ui): lighting edits in the keymap draft reducer"`（带 Co-Authored-By）。
+- [ ] **Step 3: Run** `npm test && npm run check`, all green (the existing cases are unaffected).
+- [ ] **Step 4: Commit** `git add ui && git commit -m "feat(ui): lighting edits in the keymap draft reducer"` (with Co-Authored-By).
 
 ---
 
-### Task 7: 背光条组件 + 渲染图灯圈预览
+### Task 7: Backlight strip component + light ring preview on the device render
 
 **Files:**
 - Create: `ui/src/components/BacklightStrip.svelte`
-- Modify: `ui/src/pages/Keymap.svelte`, `ui/src/lib/i18n.ts`, `ui/src/components/DeviceView.svelte`（灯圈亮度）
+- Modify: `ui/src/pages/Keymap.svelte`, `ui/src/lib/i18n.ts`, `ui/src/components/DeviceView.svelte` (light ring brightness)
 - Test: `ui/src/pages/__tests__/backlight.test.svelte.ts`
 
 **Interfaces:**
-- `BacklightStrip` props：`{ layer: number; lighting: LayerLighting | null; own: boolean; onEffect: (light: number, patch: Partial<LightEffect>) => void; onFollow: (follow: boolean) => void; onClearBase: () => void }`；内部 `expanded` 状态。
-- `DeviceView` props 改为 `{ lights: LightEffect[] | null; selectedIndex; onPick }`：`null` 或 `mode === "off"` 不亮；`solid` 亮，透明度随亮度（0.3–1）；`breathe` 呼吸动画，幅度随亮度。
+- `BacklightStrip` props: `{ layer: number; lighting: LayerLighting | null; own: boolean; onEffect: (light: number, patch: Partial<LightEffect>) => void; onFollow: (follow: boolean) => void; onClearBase: () => void }`; internal `expanded` state.
+- `DeviceView` props become `{ lights: LightEffect[] | null; selectedIndex; onPick }`: `null` or `mode === "off"` is unlit; `solid` is lit, with opacity following the brightness (0.3–1); `breathe` is a breathing animation, with amplitude following the brightness.
 
-- [ ] **Step 1: 写失败的组件测试**
+- [ ] **Step 1: Write the failing component test**
 
 ```ts
 import { describe, it, expect, afterEach } from "vitest";
@@ -881,7 +881,7 @@ describe("backlight strip", () => {
 });
 ```
 
-Run: `npx vitest run src/pages/__tests__/backlight.test.svelte.ts` → 失败（没有背光条）。
+Run: `npx vitest run src/pages/__tests__/backlight.test.svelte.ts` → fails (there is no backlight strip).
 
 - [ ] **Step 2: `BacklightStrip.svelte`**
 
@@ -957,19 +957,19 @@ Run: `npx vitest run src/pages/__tests__/backlight.test.svelte.ts` → 失败（
 </style>
 ```
 
-`i18n.ts` 的 `EN` 补：`"未设置（不管灯）": "Not set (lights untouched)"`, `"亮度": "Brightness"`, `"收起": "Collapse"`, `"关": "Off"`, `"常亮": "Solid"`, `"呼吸": "Breathe"`, `"不管灯（删除本层背光）": "Leave lights alone (remove this layer's backlight)"`, `"键 1": "Key 1"`, `"键 2": "Key 2"`, `"键 3": "Key 3"`, `"旋钮": "Knob"`。（`"本层背光"`, `"编辑…"`, `"跟随 Layer 0"` 已在表里。）`modeName[...]` 与 `LIGHT_NAMES[i]` 不是字面量调用，所以要手动确认这些键都在 `EN` 里；Task 6 的 i18n 扫描测试只能兜住字面量。
+Add to `EN` in `i18n.ts`: `"未设置（不管灯）": "Not set (lights untouched)"`, `"亮度": "Brightness"`, `"收起": "Collapse"`, `"关": "Off"`, `"常亮": "Solid"`, `"呼吸": "Breathe"`, `"不管灯（删除本层背光）": "Leave lights alone (remove this layer's backlight)"`, `"键 1": "Key 1"`, `"键 2": "Key 2"`, `"键 3": "Key 3"`, `"旋钮": "Knob"`. (`"本层背光"`, `"编辑…"` and `"跟随 Layer 0"` are already in the table.) `modeName[...]` and `LIGHT_NAMES[i]` are not calls with literals, so confirm by hand that all of these keys are in `EN`; the i18n scan test from Task 6 can only catch literals.
 
-- [ ] **Step 3: `DeviceView` 灯圈按效果与亮度**
+- [ ] **Step 3: `DeviceView` light rings by effect and brightness**
 
-props 改为 `lights: LightEffect[] | null`；`ring(i)` 返回 `lights?.[i]?.mode ?? "off"`；灯圈样式加亮度：
+Change the props to `lights: LightEffect[] | null`; `ring(i)` returns `lights?.[i]?.mode ?? "off"`; add brightness to the light ring style:
 
 ```svelte
 <button class="spot" class:sel={selectedIndex === i} data-mode={ring(i)} style:--glow={String(0.3 + 0.7 * ((lights?.[i]?.brightness ?? 0) / 20))} … >
 ```
 
-CSS：`.spot[data-mode="solid"] { box-shadow: 0 0 0 3px var(--accent), 0 0 14px 3px rgba(242,201,181,.55); opacity: var(--glow, 1); }`，`breathe` 的动画保持，`opacity` 由动画控制时用 `animation` 覆盖即可（呼吸幅度不随亮度，简单起见）。
+CSS: `.spot[data-mode="solid"] { box-shadow: 0 0 0 3px var(--accent), 0 0 14px 3px rgba(242,201,181,.55); opacity: var(--glow, 1); }`; the `breathe` animation stays, and where `opacity` is controlled by the animation it is enough to let `animation` override it (for simplicity, the breathing amplitude does not follow the brightness).
 
-- [ ] **Step 4: 接进 `Keymap.svelte`**
+- [ ] **Step 4: Wire into `Keymap.svelte`**
 
 ```svelte
   import BacklightStrip from "../components/BacklightStrip.svelte";
@@ -978,7 +978,7 @@ CSS：`.spot[data-mode="solid"] { box-shadow: 0 0 0 3px var(--accent), 0 0 14px 
   const lights = $derived(lighting?.lights ?? null);
 ```
 
-删除旧的 `lights` 占位行；`<LayerBar …>` 改为：
+Delete the old `lights` placeholder line; change `<LayerBar …>` to:
 
 ```svelte
   <LayerBar layer={sel.layer} onSelect={(l) => { draft = select(draft, { ...sel, layer: l }); }}>
@@ -991,36 +991,36 @@ CSS：`.spot[data-mode="solid"] { box-shadow: 0 0 0 3px var(--accent), 0 0 14px 
   </LayerBar>
 ```
 
-`DeviceView` 的 `{lights}` 传法不变（类型已变）。
+The way `DeviceView` receives `{lights}` stays the same (the type has changed).
 
-- [ ] **Step 5: 运行** `npm test && npm run check && npm run build`；在浏览器（`npm run dev`，mock）里看一眼：Layer 条右侧有背光条，点"编辑…"展开四行，切 Layer 1 时渲染图三键呼吸。
-- [ ] **Step 6: 提交** `git add ui && git commit -m "feat(ui): per-layer backlight strip with inline editor and live light rings"`（带 Co-Authored-By）。
+- [ ] **Step 5: Run** `npm test && npm run check && npm run build`; take a look in the browser (`npm run dev`, mock): the backlight strip is on the right of the Layer bar, clicking "Edit…" expands four rows, and switching to Layer 1 makes the three keys on the render breathe.
+- [ ] **Step 6: Commit** `git add ui && git commit -m "feat(ui): per-layer backlight strip with inline editor and live light rings"` (with Co-Authored-By).
 
 ---
 
-### Task 8: 运行时活动层高亮、mock 校验、真机清单
+### Task 8: Runtime active layer highlight, mock validation, hardware checklist
 
 **Files:**
-- Modify: `ui/src/components/LayerBar.svelte`（活动层小圆点）, `ui/src/App.svelte`（订阅 `layers` 事件）, `ui/src/pages/Keymap.svelte`（透传 `activeLayers`）, `ui/src/lib/tauri.ts`（mock 校验加亮度与灯数）
+- Modify: `ui/src/components/LayerBar.svelte` (small dot for active layers), `ui/src/App.svelte` (subscribe to the `layers` event), `ui/src/pages/Keymap.svelte` (pass `activeLayers` through), `ui/src/lib/tauri.ts` (mock validation gains brightness and number of lights)
 - Test: `ui/src/lib/__tests__/tauri.test.ts`, `ui/src/pages/__tests__/keymap.test.svelte.ts`
 
 **Interfaces:**
-- `LayerBar` props 加 `active?: number[]`：集合里的层按钮带一个小圆点（设备当前正按着的 MO 层）。
-- `Keymap.svelte` props 加 `activeLayers: number[]`。
+- `LayerBar` props gain `active?: number[]`: the buttons of the layers in the set carry a small dot (the MO layers currently held on the device).
+- `Keymap.svelte` props gain `activeLayers: number[]`.
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
-`tauri.test.ts` 追加：
+Append to `tauri.test.ts`:
 
 ```ts
   it("mock validation rejects bad lighting like Rust does", async () => {
     const map = await api.getKeymap();
     await expect(api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 21 }, { mode: "off", brightness: 0 }, { mode: "off", brightness: 0 }, { mode: "off", brightness: 0 }] } })).rejects.toMatch(/0–20/);
-    await expect(api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 1 }] } })).rejects.toMatch(/四盏/);
+    await expect(api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 1 }] } })).rejects.toMatch(/four lights/);
   });
 ```
 
-`keymap.test.svelte.ts` 追加一个用例：
+Append a case to `keymap.test.svelte.ts`:
 
 ```ts
   it("marks active layers on the layer bar", () => {
@@ -1033,37 +1033,37 @@ CSS：`.spot[data-mode="solid"] { box-shadow: 0 0 0 3px var(--accent), 0 0 14px 
   });
 ```
 
-Run 两个文件 → 失败。
+Run both files → they fail.
 
-- [ ] **Step 2: 实现**
+- [ ] **Step 2: Implement**
 
-`tauri.ts` 的 `mockValidate` 加：
+Add to `mockValidate` in `tauri.ts`:
 
 ```ts
   for (const rec of [map.lighting, ...(map.layers ?? []).map((l) => l.lighting)]) {
     if (!rec) continue;
-    if (rec.lights.length !== 4) throw "背光记录必须有四盏灯。";
-    if (rec.lights.some((l) => l.brightness < 0 || l.brightness > 20)) throw "背光亮度必须在 0–20 之间。";
+    if (rec.lights.length !== 4) throw "A backlight record must have four lights.";
+    if (rec.lights.some((l) => l.brightness < 0 || l.brightness > 20)) throw "Backlight brightness must be between 0 and 20.";
   }
 ```
 
-`LayerBar.svelte`：props 加 `active = [] as number[]`，按钮内 `{l}{#if active.includes(l)}<i class="live"></i>{/if}`，样式 `.live { display:inline-block; width:6px; height:6px; border-radius:50%; background: var(--ok); margin-left: 6px; vertical-align: middle; }`。
+`LayerBar.svelte`: props gain `active = [] as number[]`, `{l}{#if active.includes(l)}<i class="live"></i>{/if}` inside the button, style `.live { display:inline-block; width:6px; height:6px; border-radius:50%; background: var(--ok); margin-left: 6px; vertical-align: middle; }`.
 
-`Keymap.svelte`：props 加 `activeLayers = [] as number[]`，传给 `LayerBar`。`App.svelte`：`let activeLayers = $state<number[]>([])`；`refresh()` 里 `activeLayers = snapshot?.activeLayers ?? []`；`subscribe` 回调里 `if (e.kind === "layers") activeLayers = e.active;`；`<Keymap bind:draft {snapshot} {activeLayers} />`。
+`Keymap.svelte`: props gain `activeLayers = [] as number[]`, passed to `LayerBar`. `App.svelte`: `let activeLayers = $state<number[]>([])`; `activeLayers = snapshot?.activeLayers ?? []` in `refresh()`; `if (e.kind === "layers") activeLayers = e.active;` in the `subscribe` callback; `<Keymap bind:draft {snapshot} {activeLayers} />`.
 
-- [ ] **Step 3: 运行** `npm test && npm run check && npm run build`；`cargo build --release -p halokey-app`。
+- [ ] **Step 3: Run** `npm test && npm run check && npm run build`; `cargo build --release -p halokey-app`.
 
-- [ ] **Step 4: 真机清单（本机，逐项记录到提交信息）**
+- [ ] **Step 4: Hardware checklist (this machine, record each item in the commit message)**
 
-1. 用现有 `~/.config/halokey/keymap.json`（无 `lighting`）启动：设备灯光与启动前完全一样；`HALOKEY_DEBUG=1` 的 stderr 没有任何"背光"字样。
-2. 键位页 Layer 0：背光条显示"未设置（不管灯）"；点"编辑…"→ 把键 1 设为常亮 20 → 保存 → 设备键 1 常亮（其余灯不变）。
-3. Layer 1：背光条显示"跟随 Layer 0 ▽"；编辑 → 取消跟随 → 三键呼吸 → 保存；给键 3 的单击分配 MO(1)（Layer 0）→ 保存；按住键 3：三键呼吸、Layer 条上 1 出现绿点、渲染图灯圈跟着变；松开：回到 Layer 0 的灯，绿点消失。
-4. 快速连按键 3 五次：灯光最终停在 Layer 0 状态，stderr 无"背光写入失败"。
-5. 本体睡着时按住键 3（先等它进待机）：第一下由设备直出，之后灯光正确切换，日志至多一条失败。
-6. 拔掉接收器再插回：Layer 0 背光在重连后自动写回一次。
-7. 英文界面：背光条、编辑器、灯名全部英文。
+1. Start with the existing `~/.config/halokey/keymap.json` (no `lighting`): the device lights are exactly as before the start; stderr with `HALOKEY_DEBUG=1` has no mention of "backlight" at all.
+2. Keymap page, Layer 0: the backlight strip shows "Not set (lights untouched)"; click "Edit…" → set key 1 to solid 20 → save → key 1 on the device is solid (the other lights do not change).
+3. Layer 1: the backlight strip shows "Follow Layer 0 ▽"; edit → stop following → three keys breathe → save; assign MO(1) to the single press of key 3 (Layer 0) → save; hold key 3: the three keys breathe, a green dot appears on 1 in the Layer bar, and the light rings on the render change along; release: back to the lights of Layer 0, and the green dot disappears.
+4. Press key 3 five times quickly: the lights finally settle on the Layer 0 state, and stderr has no "Backlight write failed".
+5. Hold key 3 while the key unit is asleep (wait for it to enter standby first): the first press is output directly by the device, after that the lights switch correctly, and the log has at most one failure.
+6. Unplug the receiver and plug it back in: the Layer 0 backlight is automatically written back once after reconnecting.
+7. English interface: the backlight strip, editor and light names are all in English.
 
-- [ ] **Step 5: 提交并推送**
+- [ ] **Step 5: Commit and push**
 
 ```bash
 git add -A && git commit -m "feat(ui): live active-layer marks; mock lighting validation; phase 2 complete
@@ -1073,10 +1073,10 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>" && git push origin mai
 
 ---
 
-## 自检记录
+## Self-check record
 
-- 规格覆盖：§4.1 背光条（Task 7）、§4.2 灯圈实时预览（Task 7）、§7 数据模型与运行时规则（Task 1、3、4）、§8 `effectiveLighting` 与 `layers` 事件（Task 4、5、8）、§10 Rust 测试三项（Task 1 解析、Task 1 往返、Task 3 假时钟防抖）与 TS reducer 测试（Task 6）、§11 示例升级（Task 2）、§12 第 2 期范围。设置页的"灯光模式 / 全亮亮度"写入属第 5 期，本期不碰。
-- 类型一致性：`LayerLighting { lights: [LightEffect; 4] }` ↔ TS `{ lights: LightEffect[] }`；`LightMode` 的 serde `lowercase` ↔ TS `"off"|"solid"|"breathe"`；`Snapshot.effective_lighting` ↔ `UiSnapshot.effectiveLighting`；`Event::Layers(Vec<u8>)` ↔ `{ kind: "layers", active }`；Task 6 的函数名在 Task 7 / 8 中同名。
-- Review Focus 五项：1 → Task 1 往返 + Task 3 `nothing_is_written_without_a_record`；2 → Task 3 `release_writes_layer0_back` / `press_and_quick_release_collapse_into_one_write`；3 → Task 3 `failure_forgets_last_written…` + Task 4 失败分支；4 → Task 6 `follow toggles…`；5 → Task 1 `brightness_above_20_is_rejected` + Task 8 mock 校验。
-- 执行后回填（2026-10-18）：本计划两处假设被真机推翻——(1) §7 "保持 `work_time`、不碰全局模式"做不出可见背光：工作模式下灯效只显示 `work_time` 秒，模式 0 / 1 忽略单灯设置；实现改为亮灯写 `work_time=255`、有记录就写模式 2；(2) MO 按下 / 松开不产生手势过渡，`refresh_layers()` 必须在每个按键事件后调用，不能只挂在 `apply()` 里。另外 AU05 的键 1 灯不可见；亮度 2 / 20 肉眼有差。审查修正：失败重试加 10 s 退避；灯数错误走原始 JSON 预检给中文错误；设置页直接写灯后运行时作废缓存。
-- 已知无自动化测试的部分：Task 4 的运行时接线（需要假设备后端），由真机清单 1–6 覆盖；执行时按 Ruling 记录。
+- Spec coverage: §4.1 backlight strip (Task 7), §4.2 live light ring preview (Task 7), §7 data model and runtime rules (Tasks 1, 3, 4), §8 `effectiveLighting` and the `layers` event (Tasks 4, 5, 8), §10 the three Rust test items (Task 1 resolution, Task 1 round trip, Task 3 debounce with a fake clock) and the TS reducer tests (Task 6), §11 example upgrade (Task 2), §12 phase 2 scope. Writing the settings page's "lighting mode / all-on brightness" belongs to phase 5 and is not touched here.
+- Type consistency: `LayerLighting { lights: [LightEffect; 4] }` ↔ TS `{ lights: LightEffect[] }`; serde `lowercase` of `LightMode` ↔ TS `"off"|"solid"|"breathe"`; `Snapshot.effective_lighting` ↔ `UiSnapshot.effectiveLighting`; `Event::Layers(Vec<u8>)` ↔ `{ kind: "layers", active }`; the function names from Task 6 are the same in Tasks 7 / 8.
+- The five Review Focus items: 1 → Task 1 round trip + Task 3 `nothing_is_written_without_a_record`; 2 → Task 3 `release_writes_layer0_back` / `press_and_quick_release_collapse_into_one_write`; 3 → Task 3 `failure_forgets_last_written…` + the Task 4 failure branch; 4 → Task 6 `follow toggles…`; 5 → Task 1 `brightness_above_20_is_rejected` + Task 8 mock validation.
+- Filled in after execution (2026-10-18): two assumptions of this plan were disproved on hardware — (1) §7 "keep `work_time`, do not touch the global mode" cannot produce a visible backlight: in work mode a light effect shows for only `work_time` seconds, and modes 0 / 1 ignore the per-light settings; the implementation now writes `work_time=255` for lit lights and writes mode 2 whenever there is a record; (2) pressing / releasing MO produces no gesture transition, so `refresh_layers()` must be called after every key event and cannot hang only on `apply()`. In addition, the key 1 light of the AU05 is not visible; brightness 2 / 20 differ to the naked eye. Review fixes: failed retries gain a 10 s backoff; a wrong number of lights goes through a raw JSON pre-check that gives a readable error; after the settings page writes the lights directly, the runtime invalidates its cache.
+- Known parts without automated tests: the runtime wiring of Task 4 (needs a fake device backend), covered by items 1–6 of the hardware checklist; record per the Ruling during execution.

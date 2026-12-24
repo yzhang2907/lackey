@@ -1,11 +1,12 @@
-//! 分层背光：每层四盏灯的效果，与设备指示灯记录的映射。
+//! Per-layer backlight: the effects of the four lights on each layer, and the mapping to the
+//! device's light record.
 
 use halokey_proto::{IndicatorLight, Lighting};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
-/// 灯效，对应设备 `kind` 0 / 1 / 2。
+/// Light effect, corresponding to the device's `kind` 0 / 1 / 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LightMode {
@@ -24,16 +25,17 @@ impl LightMode {
     }
 }
 
-/// 一盏灯：效果 + 亮度 0–20。
+/// One light: effect + brightness 0–20.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LightEffect {
     pub mode: LightMode,
     pub brightness: u8,
 }
 
-/// 一层的四盏灯：键 1、键 2、键 3、旋钮。
+/// The four lights of a layer: key 1, key 2, key 3, knob.
 ///
-/// 反序列化时先收任意长度的数组，长度在 [`LayerLighting::validate`] 里检查，这样错误是中文而不是 serde 的英文。
+/// Deserialization first accepts an array of any length, and the length is checked in
+/// [`LayerLighting::validate`], so the error is our translated one rather than serde's English one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "LayerLightingWire", into = "LayerLightingWire")]
 pub struct LayerLighting {
@@ -78,11 +80,14 @@ impl LayerLighting {
         Ok(())
     }
 
-    /// 工作模式下灯效显示的时长；255 约等于常显（2026-10-18 实测，vibed 同样取值）。
+    /// How long the effect shows in working mode; 255 is roughly always on (measured 2026-10-18;
+    /// vibed uses the same value).
     pub const PERSISTENT_WORK_TIME: u8 = 255;
 
-    /// 套到设备当前记录上：改 `kind`、两个亮度字段和工作时长（亮的灯写 255 使其常显），
-    /// 全亮亮度与呼吸参数保持现值；全局模式切到 2（工作），否则单灯设置不显示。
+    /// Apply to the device's current record: change `kind`, both brightness fields and the work
+    /// time (lights that are on get 255 so they stay on), while all-on brightness and breathe
+    /// parameters keep their current values; the global mode switches to 2 (working), otherwise
+    /// per-light settings do not show.
     pub fn device_lighting(&self, current: &Lighting) -> Lighting {
         let mut out = current.clone();
         for (slot, effect) in out.lights.iter_mut().zip(self.lights.iter()) {
@@ -99,7 +104,8 @@ impl LayerLighting {
                 always_on_brightness: effect.brightness,
             };
         }
-        // 全局模式不动：它是设置页的总开关，只有"工作"时运行时才会写分层背光。
+        // Leave the global mode alone: it is the master switch on the settings page, and the
+        // runtime writes the per-layer backlight only when it is "working".
         out
     }
 }

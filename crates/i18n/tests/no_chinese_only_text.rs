@@ -1,29 +1,18 @@
-//! 防漏：会显示到界面上的后端文案必须三语（写在 `tr!` 里），不能只有中文。
+//! Guard: Chinese (and Japanese) belongs only in localized text, that is, in string literals inside `tr!(…)`.
 //!
-//! 扫描应用和各库 crate 的源码，找出含中文的字符串字面量，要求它们位于 `tr!(…)` 之内。
-//! 例外：注释、`#[cfg(test)]` 修饰的测试代码、只进终端的日志（`eprintln!` / `println!`）、
-//! 程序不变量（`expect` / `panic!` 等）；命令行工具 `halokey-cli` 的输出只有中文，不扫；
-//! `apps/halokey/src/text.rs` 按调用方给的语言分别写出三语，也不扫。
+//! Scans the source of the app, the CLI and the library crates; anywhere else it is an offender,
+//! including comments, terminal logs (`eprintln!` / `println!`) and `expect` / `panic!` messages.
+//! Exceptions: test code marked `#[cfg(test)]`, and `apps/halokey/src/text.rs`, which writes out
+//! all three languages for the language given by its caller.
 
 use std::path::{Path, PathBuf};
 
-/// 允许出现中文字面量的调用：`tr!` 本身，以及不显示到界面上的日志与不变量。
-const ALLOWED_CALLS: &[&str] = &[
-    "tr!",
-    "eprintln!",
-    "println!",
-    "expect",
-    "panic!",
-    "unreachable!",
-    "assert!",
-    "assert_eq!",
-    "debug_assert!",
-];
-
 const SCANNED: &[&str] = &[
     "apps/halokey/src",
+    "crates/cli/src",
     "crates/hid/src",
     "crates/host/src",
+    "crates/i18n/src",
     "crates/input/src",
     "crates/proto/src",
     "crates/runtime/src",
@@ -32,8 +21,9 @@ const SCANNED: &[&str] = &[
 
 const SKIPPED_FILES: &[&str] = &["apps/halokey/src/text.rs"];
 
+/// Han characters, kana, and CJK or full-width punctuation.
 fn is_cjk(c: char) -> bool {
-    matches!(c, '\u{3040}'..='\u{30ff}' | '\u{4e00}'..='\u{9fff}')
+    matches!(c, '\u{3000}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{ff00}'..='\u{ffef}')
 }
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -47,7 +37,8 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// 字符串字面量（起止下标，按字符计）；同时把注释和字面量内部标成"不是代码"。
+/// String literals (start and end, counted in characters); comments and the insides of literals are
+/// also marked as "not code".
 struct Lexed {
     chars: Vec<char>,
     is_code: Vec<bool>,
@@ -76,7 +67,7 @@ fn lex(src: &str) -> Lexed {
             i += 2;
         } else if c == 'r' && (next == Some('"') || next == Some('#')) && !prev_is_ident(&chars, i)
         {
-            // 原始字符串 r"…" / r#"…"#
+            // Raw strings r"…" / r#"…"#
             let start = i;
             let mut j = i + 1;
             let mut hashes = 0;
@@ -116,7 +107,7 @@ fn lex(src: &str) -> Lexed {
             strings.push((start, j.min(chars.len())));
             i = j;
         } else if c == '\'' {
-            // 字符字面量 'x' / '\n'；生命周期 'a 不处理
+            // Character literals 'x' / '\n'; lifetimes 'a are not handled
             if next == Some('\\') && chars.get(i + 3) == Some(&'\'') {
                 mark(&mut is_code, i, i + 4);
                 i += 4;
@@ -148,7 +139,8 @@ fn mark(is_code: &mut [bool], from: usize, to: usize) {
     }
 }
 
-/// 包住下标 `at` 的最内层未闭合括号前面的调用名，如 `tr!`、`expect`。
+/// Name of the call before the innermost unclosed parenthesis around index `at`, such as `tr!` or
+/// `expect`.
 fn enclosing_call(lexed: &Lexed, at: usize) -> Option<String> {
     let mut depth = 0i32;
     let mut i = at;
@@ -181,8 +173,9 @@ fn enclosing_call(lexed: &Lexed, at: usize) -> Option<String> {
     None
 }
 
-/// `#[cfg(test)]` 修饰的条目（测试模块、测试函数）所占的范围：从属性到条目末尾的 `}`，
-/// 没有花括号的条目（如 `use`）到 `;`。测试模块后面还可能有正式代码，那些照常扫描。
+/// Ranges of the items marked `#[cfg(test)]` (test modules, test functions): from the attribute to
+/// the closing `}` of the item, or to the `;` for items without braces (such as `use`). There may be
+/// production code after a test module, which is scanned as usual.
 fn test_items(lexed: &Lexed) -> Vec<(usize, usize)> {
     let attr: Vec<char> = "#[cfg(test)]".chars().collect();
     let chars = &lexed.chars;
@@ -196,7 +189,7 @@ fn test_items(lexed: &Lexed) -> Vec<(usize, usize)> {
         }
         let start = i;
         let mut j = i + attr.len();
-        // 找条目体的开头：圆括号、方括号外的第一个 `{` 或 `;`
+        // Find the start of the item body: the first `{` or `;` outside parentheses and brackets
         let mut nesting = 0i32;
         while j < chars.len() {
             if code(j) {
@@ -234,27 +227,35 @@ fn test_items(lexed: &Lexed) -> Vec<(usize, usize)> {
     ranges
 }
 
+/// Lines with Chinese outside `tr!` literals and test code, as `line number: text`.
 fn offenders(src: &str) -> Vec<String> {
     let lexed = lex(src);
-    let tests = test_items(&lexed);
-    lexed
-        .strings
-        .iter()
-        .filter(|&&(s, _)| !tests.iter().any(|&(a, b)| (a..b).contains(&s)))
-        .filter(|&&(s, e)| lexed.chars[s..e].iter().any(|&c| is_cjk(c)))
-        .filter(|&&(s, _)| {
-            enclosing_call(&lexed, s).is_none_or(|call| !ALLOWED_CALLS.contains(&call.as_str()))
-        })
-        .map(|&(s, e)| {
-            let line = lexed.chars[..s].iter().filter(|&&c| c == '\n').count() + 1;
-            let text: String = lexed.chars[s..e].iter().take(60).collect();
-            format!("{line}: {text}")
-        })
-        .collect()
+    let mut allowed = test_items(&lexed);
+    allowed.extend(
+        lexed
+            .strings
+            .iter()
+            .filter(|&&(s, _)| enclosing_call(&lexed, s).as_deref() == Some("tr!")),
+    );
+    let mut found = Vec::new();
+    let mut at = 0;
+    for (n, line) in src.split('\n').enumerate() {
+        let len = line.chars().count();
+        let offends = line
+            .chars()
+            .enumerate()
+            .any(|(i, c)| is_cjk(c) && !allowed.iter().any(|&(a, b)| (a..b).contains(&(at + i))));
+        if offends {
+            let text: String = line.trim().chars().take(60).collect();
+            found.push(format!("{}: {text}", n + 1));
+        }
+        at += len + 1;
+    }
+    found
 }
 
 #[test]
-fn every_user_facing_backend_message_is_translated() {
+fn chinese_appears_only_in_localized_text() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
     for dir in SCANNED {
@@ -262,7 +263,7 @@ fn every_user_facing_backend_message_is_translated() {
     }
     assert!(
         files.len() > 10,
-        "扫描目录不对：只找到 {} 个文件",
+        "wrong directories scanned: only {} files found",
         files.len()
     );
     let mut problems = Vec::new();
@@ -280,36 +281,44 @@ fn every_user_facing_backend_message_is_translated() {
     }
     assert!(
         problems.is_empty(),
-        "这些中文文案会显示到界面上，请改成 tr!(中文, English, 日本語)：\n{}",
+        "Chinese outside tr!: write text the UI can show as tr!(zh, en, ja), and everything else \
+         (comments, logs, expect/panic messages) in English:\n{}",
         problems.join("\n")
     );
 }
 
 #[test]
-fn the_scanner_flags_only_chinese_outside_allowed_calls() {
+fn the_scanner_flags_chinese_everywhere_except_tr_and_tests() {
     let src = r#"
 fn f(e: &str) -> String {
-    // 注释里的"中文"不算
-    eprintln!("[halokey] 日志可以是中文");
-    let _ = Some(1).expect("不变量可以是中文");
+    // comment 中文
+    eprintln!("log 中文");
+    let _ = Some(1).expect("expect 中文");
     let _ok = tr!("中文", "English", "日本語");
     let _nested = tr!("中文 {}", "English {}", "日本語 {}", format!("{e}"));
     let _ascii = "plain";
-    format!("只有中文：{e}")
+    let _in_tr = tr!(
+        "中文", // comment inside tr 中文
+        "English",
+        "日本語"
+    );
+    format!("format 中文: {e}")
 }
 #[cfg(test)]
 mod tests {
-    const X: &str = "测试里随便写";
-    fn g() { let _ = ["{", "}"]; }
+    const X: &str = "中文";
+    fn g() { let _ = ["{", "}"]; } // 中文
 }
 #[cfg(test)]
-fn helper(_: [u8; 2]) -> &'static str { "测试函数也不算" }
+fn helper(_: [u8; 2]) -> &'static str { "中文" }
+/// doc 中文
 fn after_tests() -> String {
-    "测试模块后面的正式代码照样要查".into()
+    "after tests 中文".into()
 }
 "#;
-    let found = offenders(src);
-    assert_eq!(found.len(), 2, "{found:?}");
-    assert!(found[0].starts_with("9: \"只有中文"), "{found:?}");
-    assert!(found[1].starts_with("19: \"测试模块后面"), "{found:?}");
+    let lines: Vec<String> = offenders(src)
+        .iter()
+        .map(|p| p.split(':').next().unwrap().to_string())
+        .collect();
+    assert_eq!(lines, ["3", "4", "5", "10", "14", "23", "25"]);
 }

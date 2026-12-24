@@ -1,30 +1,31 @@
-//! AU05 的六个物理控件及其在按键表中的编号。
+//! The AU05's six physical controls and their numbers in the key table.
 //!
-//! [CONFIRMED] index 0–5 与控件的对应关系及出厂键码；index 6、7 存在但未使用。
+//! [CONFIRMED] How index 0–5 correspond to the controls, and the factory keycodes; index 6 and 7
+//! exist but are unused.
 
 use crate::Error;
 use halokey_i18n::tr;
 
-/// 物理控件。`as u8` 即按键表 index。
+/// A physical control. `as u8` gives the key table index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[repr(u8)]
 pub enum Control {
-    /// 键 1（上）。
+    /// Key 1 (top).
     Key1 = 0,
-    /// 键 2（中）。
+    /// Key 2 (middle).
     Key2 = 1,
-    /// 键 3（下）。
+    /// Key 3 (bottom).
     Key3 = 2,
-    /// 旋钮按下。
+    /// Knob press.
     KnobPress = 3,
-    /// 旋钮 → 右拧（顺时针）。
+    /// Knob → turned right (clockwise).
     KnobRight = 4,
-    /// 旋钮 ← 左拧（逆时针）。
+    /// Knob ← turned left (counterclockwise).
     KnobLeft = 5,
 }
 
 impl Control {
-    /// 全部六个控件，按 index 顺序。
+    /// All six controls, in index order.
     pub const ALL: [Control; 6] = [
         Control::Key1,
         Control::Key2,
@@ -34,15 +35,15 @@ impl Control {
         Control::KnobLeft,
     ];
 
-    /// 出厂键码（类型 0x02）。键 1 的 `0x01` 是 ErrorRollOver，等于无效码。
+    /// Factory keycode (type 0x02). Key 1's `0x01` is ErrorRollOver, equivalent to an invalid code.
     pub const FACTORY_CODES: [u8; 6] = [0x01, 0x28, 0x29, 0x46, 0x4F, 0x2A];
 
-    /// 按键表 index。
+    /// Key table index.
     pub const fn index(self) -> u8 {
         self as u8
     }
 
-    /// 由 index 得到控件；6、7 不是可用控件。
+    /// Get the control from an index; 6 and 7 are not usable controls.
     pub const fn from_index(index: u8) -> Result<Control, Error> {
         Ok(match index {
             0 => Control::Key1,
@@ -55,17 +56,18 @@ impl Control {
         })
     }
 
-    /// 出厂键码。
+    /// Factory keycode.
     pub const fn factory_code(self) -> u8 {
         Self::FACTORY_CODES[self as usize]
     }
 
-    /// 是否为旋钮转动：转动只产生 0–10 ms 的脉冲，没有"按住"的概念。
+    /// Whether this is a knob turn: turning only produces 0–10 ms pulses and has no notion of
+    /// "holding".
     pub const fn is_rotation(self) -> bool {
         matches!(self, Control::KnobRight | Control::KnobLeft)
     }
 
-    /// 显示名称，跟随当前语言。
+    /// Display name, in the current language.
     pub fn name(self) -> String {
         match self {
             Control::Key1 => tr!("键 1", "Key 1", "キー 1"),

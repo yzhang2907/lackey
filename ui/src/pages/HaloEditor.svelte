@@ -8,7 +8,7 @@
   import type { HostAction } from "../model/keymap";
 
   let { draft = $bindable(), haloId, onClose }: { draft: Draft; haloId: string | null; onClose: (savedId: string | null) => void } = $props();
-  // 进入编辑器时定下 id 与初值（App 每次打开都重新挂载本组件）；之后只改本地状态，保存时一次写回草稿。
+  // The id and initial values are fixed when the editor opens (App remounts this component each time); after that only local state changes, written back to the draft in one go on save.
   // svelte-ignore state_referenced_locally
   const existing = haloId ? (draft.map?.halos ?? []).find((h) => h.id === haloId) ?? null : null;
   // svelte-ignore state_referenced_locally
@@ -21,7 +21,7 @@
   const halos = $derived(draft.map?.halos ?? []);
 
   function pickAction(a: HostAction) {
-    if (!haloActionAllowed(a, id)) { problems = [t("光环选项不能引用功能库、切层或自己")]; return; }
+    if (!haloActionAllowed(a, id)) { problems = [t("A halo option cannot use the library, a layer switch or this halo itself")]; return; }
     const s = slots.map((x) => ({ ...x }));
     s[selected] = { label: s[selected]!.label, action: a };
     slots = s; problems = [];
@@ -46,9 +46,9 @@
 
 <div class="page">
   <header>
-    <button class="back" onclick={() => onClose(null)} title={t("返回")}>←</button>
-    <h2>{existing ? t("编辑光环") : t("新建光环")}</h2>
-    <input data-role="halo-name" placeholder={t("光环名称")} bind:value={name} />
+    <button class="back" onclick={() => onClose(null)} title={t("Back")}>←</button>
+    <h2>{existing ? t("Edit halo") : t("New halo")}</h2>
+    <input data-role="halo-name" placeholder={t("Halo name")} bind:value={name} />
     <span class="id mono">{id}</span>
   </header>
   <section class="body">
@@ -57,8 +57,8 @@
       {#each slots as s, i}
         <div class="slot" class:on={i === selected} role="button" tabindex="0" onclick={() => (selected = i)} onkeydown={(e) => e.key === "Enter" && (selected = i)}>
           <span class="n mono">{i + 1}</span>
-          <input data-role="slot-label" placeholder={t("名称")} value={s.label} oninput={(e) => setLabel(i, (e.target as HTMLInputElement).value)} />
-          <span class="act">{s.action ? actionLabel(s.action, null, halos) : t("（空）")}</span>
+          <input data-role="slot-label" placeholder={t("Name")} value={s.label} oninput={(e) => setLabel(i, (e.target as HTMLInputElement).value)} />
+          <span class="act">{s.action ? actionLabel(s.action, null, halos) : t("(empty)")}</span>
           <span class="ops">
             <button data-role="slot-up" disabled={i === 0} onclick={(e) => { e.stopPropagation(); slots = moveSlot(slots, i, -1); selected = Math.max(0, i - 1); }}>↑</button>
             <button data-role="slot-down" disabled={i === slots.length - 1} onclick={(e) => { e.stopPropagation(); slots = moveSlot(slots, i, 1); selected = Math.min(slots.length - 1, i + 1); }}>↓</button>
@@ -68,18 +68,18 @@
       {/each}
     </div>
   </section>
-  <Palette bind:draft {halos} apps={(draft.map?.actionLibrary ?? []).filter((a) => "application" in a.action)} macros={(draft.map?.actionLibrary ?? []).filter((a) => "macro" in a.action)} mode="action" onAction={pickAction} excludeHalo={id} crumb={`${t("槽位")} ${selected + 1}`} />
+  <Palette bind:draft {halos} apps={(draft.map?.actionLibrary ?? []).filter((a) => "application" in a.action)} macros={(draft.map?.actionLibrary ?? []).filter((a) => "macro" in a.action)} mode="action" onAction={pickAction} excludeHalo={id} crumb={`${t("Slot")} ${selected + 1}`} />
   <footer>
     {#if problems.length}<span class="bad">{problems.join(sentenceSep())}</span>{/if}
-    {#if blocked.length}<span class="bad">{t("被以下位置引用，无法删除")}{colon()}{blocked.join(listSep())}</span>{/if}
-    {#if existing}<button class="danger" onclick={remove}>{t("删除光环")}</button>{/if}
-    <button class="ghost" onclick={() => onClose(null)}>{t("取消")}</button>
-    <button class="primary" onclick={save}>{t("完成")}</button>
+    {#if blocked.length}<span class="bad">{t("Cannot delete, referenced by")}{colon()}{blocked.join(listSep())}</span>{/if}
+    {#if existing}<button class="danger" onclick={remove}>{t("Delete halo")}</button>{/if}
+    <button class="ghost" onclick={() => onClose(null)}>{t("Cancel")}</button>
+    <button class="primary" onclick={save}>{t("Done")}</button>
   </footer>
 </div>
 
 <style>
-  /* 上半部分固定高度，键码面板占满剩余并自己滚动（与键位页同构）。 */
+  /* The upper part has a fixed height; the keycode palette fills the rest and scrolls by itself (same structure as the Keymap page). */
   .page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   .page > :global(.panel) { flex: 1; min-height: 240px; }
   header { display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-bottom: 1px solid var(--line); }

@@ -10,7 +10,7 @@ const key = (el: Element, code: string, extra: KeyboardEventInit = {}) => { cons
 
 describe("combo recorder", () => {
   it("records modifiers + one main key, ignores unknown keys, assigns sorted entries", () => {
-    setLang("zh");
+    setLang("en");
     const got: KeyEntry[][] = [];
     app = mount(ComboRecorder, { target: document.body, props: { onAssign: (e: KeyEntry[]) => got.push(e) } });
     flushSync();
@@ -24,7 +24,7 @@ describe("combo recorder", () => {
     expect(document.body.textContent).toContain("⇧⌘A");
     key(rec, "MediaPlayPause");
     flushSync();
-    expect(document.body.textContent).toContain("不支持这个键");
+    expect(document.body.textContent).toContain("That key is not supported");
     expect(document.body.textContent).toContain("⇧⌘A");
     key(rec, "KeyB");
     flushSync();
@@ -35,7 +35,7 @@ describe("combo recorder", () => {
     expect(assign.disabled).toBe(true);
   });
   it("supports manual modifiers and main key, and Escape clears", () => {
-    setLang("zh");
+    setLang("en");
     const got: KeyEntry[][] = [];
     app = mount(ComboRecorder, { target: document.body, props: { onAssign: (e: KeyEntry[]) => got.push(e) } });
     flushSync();

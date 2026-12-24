@@ -1,4 +1,5 @@
-//! 分层背光：字段往返、版本、校验、有效背光解析、到设备记录的映射。
+//! Per-layer backlight: field round trips, version, validation, effective backlight resolution,
+//! mapping to the device record.
 use halokey_host::{
     Error, HostAction, HostKeymap, HostLayer, LayerLighting, LightEffect, LightMode,
 };
@@ -50,9 +51,9 @@ fn brightness_above_20_is_rejected() {
             HostKeymap::from_json(json),
             Err(Error::InvalidLightingCount)
         ),
-        "三盏灯的记录必须被拒绝"
+        "a record with three lights must be rejected"
     );
-    // 文案跟随界面语言，未设置时为英文
+    // The text follows the UI language, and is English when none is set
     assert_eq!(
         Error::InvalidLightingCount.to_string(),
         "A backlight entry must cover four lights."
@@ -74,11 +75,15 @@ fn effective_lighting_picks_highest_active_layer_with_a_record() {
         controls: Vec::new(),
         lighting: None,
     });
-    assert_eq!(map.effective_lighting(&[]), None, "Layer 0 没记录 → 不管灯");
+    assert_eq!(
+        map.effective_lighting(&[]),
+        None,
+        "no record on Layer 0 → leave the lights alone"
+    );
     assert_eq!(
         map.effective_lighting(&[3]),
         None,
-        "Layer 3 没记录且 Layer 0 没记录"
+        "no record on Layer 3 and none on Layer 0"
     );
     assert_eq!(
         map.effective_lighting(&[1, 3]).unwrap().lights[0].brightness,
@@ -88,7 +93,7 @@ fn effective_lighting_picks_highest_active_layer_with_a_record() {
     assert_eq!(
         map.effective_lighting(&[3]).unwrap().lights[0].brightness,
         9,
-        "Layer 3 没记录 → 回到 Layer 0"
+        "no record on Layer 3 → back to Layer 0"
     );
     assert_eq!(
         map.effective_lighting(&[1]).unwrap().lights[0].brightness,
@@ -128,9 +133,13 @@ fn device_mapping_sets_work_time_255_for_lit_lights_and_keeps_breathe_level() {
         }
     );
     assert_eq!(out.lights[3].kind, 0);
-    assert_eq!(out.lights[3].work_time, 7, "关着的灯不改工作时长");
+    assert_eq!(
+        out.lights[3].work_time, 7,
+        "a light that is off keeps its work time"
+    );
     assert_eq!(out.lights[3].always_on_brightness, 0);
-    // 全局模式是设置页的总开关：映射不碰它（运行时只在"工作"模式下才写分层背光）。
+    // The global mode is the master switch on the settings page: the mapping does not touch it (the
+    // runtime writes the per-layer backlight only in "working" mode).
     let dark = Lighting {
         mode: 1,
         ..current.clone()
@@ -143,8 +152,14 @@ fn device_mapping_sets_work_time_255_for_lit_lights_and_keeps_breathe_level() {
         }; 4],
     };
     let mapped = all_off.device_lighting(&dark);
-    assert_eq!(mapped.mode, 1, "全关的记录也不碰全局模式");
-    assert!(mapped.lights.iter().all(|l| l.kind == 0), "四盏 kind=0");
+    assert_eq!(
+        mapped.mode, 1,
+        "an all-off record does not touch the global mode either"
+    );
+    assert!(
+        mapped.lights.iter().all(|l| l.kind == 0),
+        "all four lights have kind=0"
+    );
 }
 
 #[test]

@@ -17,13 +17,22 @@ describe("macro model", () => {
     expect(stepLabel(dl)).toBe("Wait 0.3 s");
     setLang("ja");
     expect(stepLabel(dl)).toBe("0.3 秒待つ");
-    setLang("zh");
+    setLang("en");
   });
-  it("reports problems", () => {
-    expect(macroProblems("", [])).toEqual(["名称不能为空", "至少要有一步"]);
-    expect(macroProblems("m", [{ delay: { _0: 0.01 } }])).toEqual(["第 1 步等待时间应为 0.05–10 秒"]);
-    expect(macroProblems("m", [{ keyboard: { _0: [] } }])).toEqual(["第 1 步没有按键"]);
-    expect(macroProblems("m", Array.from({ length: 33 }, () => dl))).toEqual(["最多 32 步"]);
+  it("reports problems in the current language", () => {
+    const all = () => [
+      ...macroProblems("", []),
+      ...macroProblems("x".repeat(81), [{ delay: { _0: 0.01 } }]),
+      ...macroProblems("m", [kb, { keyboard: { _0: [] } }]),
+      ...macroProblems("m", Array.from({ length: 33 }, () => dl)),
+    ];
+    expect(all()).toEqual(["Name is required", "At least one step is required", "Name must be 80 characters or fewer", "Step 1: the wait must be 0.05–10 s", "Step 2 has no keys", "At most 32 steps"]);
+    try {
+      setLang("zh");
+      expect(all()).toEqual(["名称不能为空", "至少要有一步", "名称不能超过 80 字", "第 1 步等待时间应为 0.05–10 秒", "第 2 步没有按键", "最多 32 步"]);
+      setLang("ja");
+      expect(all()).toEqual(["名前は必須です", "ステップが 1 つ以上必要です", "名前は 80 文字以内にしてください", "ステップ 1：待機時間は 0.05–10 秒にしてください", "ステップ 2 にキーがありません", "ステップは最大 32 個です"]);
+    } finally { setLang("en"); }
     expect(macroProblems("m", [kb, dl, ap])).toEqual([]);
   });
   it("moves, removes and inserts without mutating", () => {

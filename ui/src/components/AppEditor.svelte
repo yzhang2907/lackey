@@ -5,7 +5,7 @@
   import { newUuid, nextSlot, upsertLibraryItem, deleteLibraryItem, type Draft } from "../model/draft";
   import type { ApplicationTarget } from "../model/keymap";
 
-  /** 添加 / 编辑功能库里的应用：名称、WM_CLASS、可执行路径，可从当前窗口列表挑。 */
+  /** Add / edit an app in the library: name, WM_CLASS, executable path; can be picked from the list of open windows. */
   let { draft = $bindable(), itemId, onClose }: { draft: Draft; itemId: string | null; onClose: (savedId: string | null) => void } = $props();
   // svelte-ignore state_referenced_locally
   const existing = itemId ? (draft.map?.actionLibrary ?? []).find((i) => i.id === itemId) ?? null : null;
@@ -25,19 +25,19 @@
   function pick(w: WindowInfo) {
     cls = w.class;
     if (!path) path = w.exe;
-    // 窗口标题常常很长；功能库项的名称 Rust 限 80 字。
+    // Window titles are often long; Rust limits library item names to 80 characters.
     if (!name.trim()) name = [...(w.title || w.class)].slice(0, 80).join("");
   }
   function save() {
     const p: string[] = [];
-    if (!name.trim()) p.push(t("名称不能为空"));
-    else if ([...name.trim()].length > 80) p.push(t("名称不能超过 80 字"));
-    if (!cls.trim() && !path.trim()) p.push(t("WM_CLASS 和路径至少填一个"));
+    if (!name.trim()) p.push(t("Name is required"));
+    else if ([...name.trim()].length > 80) p.push(t("Name must be 80 characters or fewer"));
+    if (!cls.trim() && !path.trim()) p.push(t("Fill in WM_CLASS or the path"));
     problems = p;
     if (p.length) return;
     const id = existing?.id ?? newUuid();
     const slot = existing?.slot ?? nextSlot(draft.map!, "application");
-    if (slot === null) { problems = [t("应用最多 16 个")]; return; }
+    if (slot === null) { problems = [t("At most 16 apps")]; return; }
     draft = upsertLibraryItem(draft, { id, name: name.trim(), slot, action: { application: { _0: { bundleIdentifier: cls.trim(), path: path.trim(), name: name.trim() } } } });
     onClose(id);
   }
@@ -52,23 +52,23 @@
 
 <div class="backdrop" role="presentation" onmousedown={(e) => { if (e.target === e.currentTarget) onClose(null); }}>
   <div class="dialog" role="dialog" aria-modal="true">
-    <h3>{existing ? t("编辑 APP") : t("添加 APP")}</h3>
-    <label><span>{t("名称")}</span><input data-role="app-name" bind:value={name} placeholder={t("显示名称")} /></label>
+    <h3>{existing ? t("Edit app") : t("Add app")}</h3>
+    <label><span>{t("Name")}</span><input data-role="app-name" bind:value={name} placeholder={t("Display name")} /></label>
     <label><span>WM_CLASS</span><input data-role="app-class" bind:value={cls} placeholder="google-chrome" /></label>
-    <label><span>{t("可执行文件路径")}</span><input data-role="app-path" bind:value={path} placeholder="/usr/bin/google-chrome" /></label>
+    <label><span>{t("Executable path")}</span><input data-role="app-path" bind:value={path} placeholder="/usr/bin/google-chrome" /></label>
     <div class="windows">
-      <div class="muted">{t("从当前打开的窗口选")}{#if listError}{colon()}{listError}{/if}</div>
+      <div class="muted">{t("Pick from open windows")}{#if listError}{colon()}{listError}{/if}</div>
       <div class="list">
         {#each windows as w (w.class)}<button data-window={w.class} onclick={() => pick(w)}><b>{w.class}</b><small>{w.title}</small></button>{/each}
-        {#if !windows.length && !listError}<span class="muted">{t("没有找到窗口")}</span>{/if}
+        {#if !windows.length && !listError}<span class="muted">{t("No windows found")}</span>{/if}
       </div>
     </div>
     {#if problems.length}<p class="bad">{problems.join(sentenceSep())}</p>{/if}
-    {#if blocked.length}<p class="bad">{t("被以下位置引用，无法删除")}{colon()}{blocked.join(listSep())}</p>{/if}
+    {#if blocked.length}<p class="bad">{t("Cannot delete, referenced by")}{colon()}{blocked.join(listSep())}</p>{/if}
     <footer>
-      {#if existing}<button class="danger" onclick={remove}>{t("删除")}</button>{/if}
-      <button class="ghost" onclick={() => onClose(null)}>{t("取消")}</button>
-      <button class="primary" onclick={save}>{t("完成")}</button>
+      {#if existing}<button class="danger" onclick={remove}>{t("Delete")}</button>{/if}
+      <button class="ghost" onclick={() => onClose(null)}>{t("Cancel")}</button>
+      <button class="primary" onclick={save}>{t("Done")}</button>
     </footer>
   </div>
 </div>

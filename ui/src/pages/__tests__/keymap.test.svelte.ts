@@ -13,16 +13,16 @@ afterEach(() => { if (app) unmount(app); app = undefined; document.body.innerHTM
 
 describe("Keymap page stage", () => {
   it("renders every control's effective action and selects on click", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
     const text = document.body.textContent ?? "";
     expect(text).toContain("Enter");
-    expect(text).toContain("光环「主菜单」");
-    expect(text).toContain("滚轮↓");
-    expect(text).toContain("滚轮↑");
-    const longOfKey3 = [...document.querySelectorAll("button.g")].find((b) => b.textContent?.includes("长按") && b.closest(".side.right"));
+    expect(text).toContain(`Halo “${load().halos![0]!.name}”`);
+    expect(text).toContain("Wheel ↓");
+    expect(text).toContain("Wheel ↑");
+    const longOfKey3 = [...document.querySelectorAll("button.g")].find((b) => b.textContent?.includes("Long press") && b.closest(".side.right"));
     expect(longOfKey3).toBeTruthy();
     (longOfKey3 as HTMLButtonElement).click();
     flushSync();
@@ -35,7 +35,7 @@ describe("Keymap page stage", () => {
     expect(document.body.textContent).toContain("▽");
   });
   it("marks active layers on the layer bar", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null, activeLayers: [2] } });
     flushSync();

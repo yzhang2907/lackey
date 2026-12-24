@@ -8,7 +8,7 @@
   import { newUuid, nextSlot, upsertLibraryItem, deleteLibraryItem, libraryItems, type Draft } from "../model/draft";
   import type { MacroStep, NamedHostAction, ApplicationTarget, KeyEntry } from "../model/keymap";
 
-  /** 新建 / 编辑功能库里的宏：步骤列表在左，右侧添加组合键 / APP / 等待。保存时一次写回草稿。 */
+  /** Create / edit a macro in the library: step list on the left, add combos / apps / waits on the right. Written back to the draft in one go on save. */
   let { draft = $bindable(), itemId, onClose }: { draft: Draft; itemId: string | null; onClose: (savedId: string | null) => void } = $props();
   // svelte-ignore state_referenced_locally
   const existing = itemId ? (draft.map?.actionLibrary ?? []).find((i) => i.id === itemId) ?? null : null;
@@ -29,14 +29,14 @@
     catch (e) { listError = String(e); }
   });
 
-  /** 新步骤插在选中步骤之后（没有选中就放末尾），并选中它。 */
+  /** Insert a new step after the selected one (at the end if none is selected), and select it. */
   function add(step: MacroStep) {
     const at = selected === null ? steps.length : selected + 1;
     steps = insertStep(steps, at, step);
     selected = at;
     problems = [];
   }
-  // 宏步骤不能引用功能库，所以把应用内容复制进来。
+  // Macro steps cannot reference the library, so copy the app's contents in.
   const addApp = (a: NamedHostAction) => add({ application: { _0: JSON.parse(JSON.stringify((a.action as { application: { _0: ApplicationTarget } }).application._0)) } });
   const addWindow = (w: WindowInfo) => add({ application: { _0: { bundleIdentifier: w.class, path: w.exe, name: [...(w.title || w.class)].slice(0, 200).join("") } } });
   const addKeys = (entries: KeyEntry[]) => add({ keyboard: { _0: entries } });
@@ -50,7 +50,7 @@
     if (problems.length) return;
     const id = existing?.id ?? newUuid();
     const slot = existing?.slot ?? nextSlot(draft.map!, "macro");
-    if (slot === null) { problems = [t("宏最多 16 个")]; return; }
+    if (slot === null) { problems = [t("At most 16 macros")]; return; }
     draft = upsertLibraryItem(draft, { id, name: name.trim(), slot, action: { macro: { _0: steps } } });
     onClose(id);
   }
@@ -65,13 +65,13 @@
 
 <div class="page">
   <header>
-    <button class="back" onclick={() => onClose(null)} title={t("返回")}>←</button>
-    <h2>{existing ? t("编辑宏") : t("新建宏")}</h2>
-    <input data-role="macro-name" placeholder={t("宏名称")} bind:value={name} />
+    <button class="back" onclick={() => onClose(null)} title={t("Back")}>←</button>
+    <h2>{existing ? t("Edit macro") : t("New macro")}</h2>
+    <input data-role="macro-name" placeholder={t("Macro name")} bind:value={name} />
   </header>
   <section class="body">
     <div class="steps">
-      <div class="muted head">{t("步骤")}（{steps.length}/32）<button class="small" data-role="pop-step" disabled={!steps.length} onclick={pop}>{t("清空最后一步")}</button></div>
+      <div class="muted head">{t("Steps")}（{steps.length}/32）<button class="small" data-role="pop-step" disabled={!steps.length} onclick={pop}>{t("Remove last step")}</button></div>
       <ol>
         {#each steps as s, i}
           <li data-step={i} class:on={i === selected}>
@@ -84,28 +84,28 @@
           </li>
         {/each}
       </ol>
-      {#if !steps.length}<p class="muted">{t("右边添加步骤；新步骤插在选中步骤之后")}</p>{/if}
+      {#if !steps.length}<p class="muted">{t("Add steps on the right; new steps go after the selected one")}</p>{/if}
     </div>
     <div class="adders">
-      <h4><Icon name="keyboard" size={14} /> {t("组合键")}</h4>
-      <p class="muted warn">{t("录制时 HaloKey 窗口有焦点，设备注入的按键也会被录进来")}</p>
-      <ComboRecorder assignLabel={t("添加为步骤")} onAssign={addKeys} />
+      <h4><Icon name="keyboard" size={14} /> {t("Combo")}</h4>
+      <p class="muted warn">{t("While recording, keys the device injects into this focused window are captured too")}</p>
+      <ComboRecorder assignLabel={t("Add as step")} onAssign={addKeys} />
       <h4><Icon name="app" size={14} /> APP</h4>
       <div class="cards">
         {#each apps as a (a.id)}<button data-add-app={a.id} onclick={() => addApp(a)}><em>A{a.slot}</em><b>{a.name}</b><small>{appClass(a)}</small></button>{/each}
-        {#each windows as w (w.class)}<button data-add-window={w.class} onclick={() => addWindow(w)}><em>{t("窗口")}</em><b>{w.title || w.class}</b><small>{w.class}</small></button>{/each}
+        {#each windows as w (w.class)}<button data-add-window={w.class} onclick={() => addWindow(w)}><em>{t("Window")}</em><b>{w.title || w.class}</b><small>{w.class}</small></button>{/each}
         {#if listError}<span class="muted">{listError}</span>{/if}
       </div>
-      <h4><Icon name="clock" size={14} /> {t("等待")}</h4>
-      <div class="delay"><input type="number" data-role="delay-seconds" min="0.05" max="10" step="0.05" bind:value={delay} /> {t("秒")} <button data-role="add-delay" onclick={() => add({ delay: { _0: Number(delay) } })}>{t("添加等待")}</button></div>
+      <h4><Icon name="clock" size={14} /> {t("Wait")}</h4>
+      <div class="delay"><input type="number" data-role="delay-seconds" min="0.05" max="10" step="0.05" bind:value={delay} /> {t("s")} <button data-role="add-delay" onclick={() => add({ delay: { _0: Number(delay) } })}>{t("Add wait")}</button></div>
     </div>
   </section>
   <footer>
     {#if problems.length}<span class="bad">{problems.join(sentenceSep())}</span>{/if}
-    {#if blocked.length}<span class="bad">{t("被以下位置引用，无法删除")}{colon()}{blocked.join(listSep())}</span>{/if}
-    {#if existing}<button class="danger" onclick={remove}>{t("删除宏")}</button>{/if}
-    <button class="ghost" onclick={() => onClose(null)}>{t("取消")}</button>
-    <button class="primary" onclick={save}>{t("完成")}</button>
+    {#if blocked.length}<span class="bad">{t("Cannot delete, referenced by")}{colon()}{blocked.join(listSep())}</span>{/if}
+    {#if existing}<button class="danger" onclick={remove}>{t("Delete macro")}</button>{/if}
+    <button class="ghost" onclick={() => onClose(null)}>{t("Cancel")}</button>
+    <button class="primary" onclick={save}>{t("Done")}</button>
   </footer>
 </div>
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { slotsFrom, haloFrom, haloProblems, moveSlot, clearSlot } from "../halo";
 import type { Halo } from "../keymap";
+import { setLang } from "../../lib/i18n";
 
 const kb = (c: number) => ({ keyboard: { _0: [{ type: 2, code: c }] } });
 
@@ -18,12 +19,17 @@ describe("halo editor model", () => {
     expect(clearSlot(moved, 0)[0]).toEqual({ label: "", action: null });
     expect(slotsFrom(null).every((s) => s.action === null)).toBe(true);
   });
-  it("reports problems in Chinese", () => {
+  it("reports problems in the current language", () => {
     const empty = slotsFrom(null);
-    expect(haloProblems("", empty)).toEqual(["名称不能为空", "至少要有一个选项"]);
-    const s = slotsFrom(null); s[2] = { label: " ", action: kb(4) };
-    expect(haloProblems("主菜单", s)).toEqual(["槽位 3 有动作但没有名字"]);
-    expect(haloProblems("x".repeat(81), [{ label: "a", action: kb(4) }, ...empty.slice(1)])).toEqual(["名称不能超过 80 字"]);
+    const s = slotsFrom(null); s[2] = { label: " ", action: kb(4) }; s[3] = { label: "x".repeat(81), action: kb(5) };
+    const all = () => [...haloProblems("", empty), ...haloProblems("x".repeat(81), s)];
+    expect(all()).toEqual(["Name is required", "At least one option is required", "Name must be 80 characters or fewer", "Slot 3 has an action but no name", "The name of slot 4 must be 80 characters or fewer"]);
+    try {
+      setLang("zh");
+      expect(all()).toEqual(["名称不能为空", "至少要有一个选项", "名称不能超过 80 字", "槽位 3 有动作但没有名字", "槽位 4 的名字不能超过 80 字"]);
+      setLang("ja");
+      expect(all()).toEqual(["名前は必須です", "選択肢が 1 つ以上必要です", "名前は 80 文字以内にしてください", "スロット 3 にアクションがありますが、名前がありません", "スロット 4 の名前は 80 文字以内にしてください"]);
+    } finally { setLang("en"); }
     expect(haloProblems("ok", [{ label: "a", action: kb(4) }, ...empty.slice(1)])).toEqual([]);
   });
 });

@@ -23,13 +23,13 @@
       {/each}
     </svg>
     <div class="center" style:top={`${c}px`} style:width={`${inner * 1.45}px`} style:height={`${inner * 1.45}px`}>{halo.options[selected]?.label ?? halo.name}</div>
-    <div class="hint"><span>{t("拧旋钮选择 · 按下确认 · 按任意键取消")}</span></div>
+    <div class="hint"><span>{t("Turn to choose · press to confirm · any key cancels")}</span></div>
   </div>
 {/if}
 
 <style>
   :global(html, body) { margin: 0; background: transparent; overflow: hidden; }
-  /* 悬浮层画在任意壁纸上，不跟主题，但色相与主界面同一套暖灰。 */
+  /* The overlay is drawn over any wallpaper, so it does not follow the theme, but uses the same warm grey hues as the main UI. */
   .wheel { position: relative; font: 13px/1.3 -apple-system, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif; color: #ececee; }
   .wedge { fill: rgba(28, 28, 30, .92); stroke: rgba(236, 236, 238, .16); stroke-width: 1.5; transition: fill 90ms; }
   .wedge.sel { fill: #f2c9b5; }

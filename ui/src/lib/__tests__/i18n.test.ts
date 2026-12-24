@@ -1,38 +1,58 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { EN, JA, t, pick, setLang, resolveLang } from "../i18n";
+import { join, relative } from "node:path";
+import { EN, ZH, JA, t, colon, setLang, resolveLang } from "../i18n";
 
+const SRC = join(__dirname, "../..");
+const HAN = /\p{Script=Han}/u;
 function walk(dir: string, out: string[] = []): string[] {
-  for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p, out); else if (/\.(ts|svelte)$/.test(f) && !p.includes("__tests__")) out.push(p); }
+  for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p, out); else out.push(p); }
   return out;
 }
+const files = walk(SRC).filter((f) => /\.(ts|svelte|css|html)$/.test(f)).map((f) => ({ name: relative(SRC, f).replaceAll("\\", "/"), text: readFileSync(f, "utf8") }));
+const sources = files.filter((f) => !f.name.includes("__tests__"));
+
+/** Tests that check the Chinese and Japanese localization itself. */
+const LOCALIZATION_TESTS = ["lib/__tests__/i18n.test.ts", "model/__tests__/draft.test.ts", "model/__tests__/halo.test.ts", "model/__tests__/labels.test.ts", "model/__tests__/macro.test.ts"];
 
 describe("i18n", () => {
-  it("has an English entry for every t(\"…\") literal in the sources", () => {
-    const missing = new Set<string>();
-    for (const file of walk(join(__dirname, "../.."))) {
-      const src = readFileSync(file, "utf8");
-      for (const m of src.matchAll(/\bt\("([^"\\]+)"\)/g)) if (!(m[1]! in EN)) missing.add(m[1]!);
+  // Keys passed through a variable are typed as Key, so svelte-check covers those.
+  it("has Chinese and Japanese entries for every t(\"…\") literal in the sources", () => {
+    const keys = new Set<string>();
+    for (const { text } of sources) for (const m of text.matchAll(/\bt\(("(?:[^"\\]|\\.)*")\s*[,)]/g)) keys.add(JSON.parse(m[1]!));
+    expect(keys.size).toBeGreaterThan(100);
+    expect([...keys].filter((k) => !(k in ZH) || !(k in JA))).toEqual([]);
+  });
+  it("has the same keys in both tables, no empty text, and the same placeholders everywhere", () => {
+    expect(Object.keys(JA).sort()).toEqual(Object.keys(ZH).sort());
+    expect(Object.keys(EN).filter((k) => !(k in ZH))).toEqual([]);
+    const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
+    for (const table of [ZH, JA, EN]) for (const [k, v] of Object.entries(table)) {
+      expect(v, k).not.toBe("");
+      expect(placeholders(v), k).toEqual(placeholders(k));
     }
-    expect([...missing]).toEqual([]);
   });
-  it("falls back to Chinese", () => {
-    setLang("en"); expect(t("键位")).toBe("Keymap"); expect(t("没有这条")).toBe("没有这条");
-    setLang("zh"); expect(t("键位")).toBe("键位");
-  });
-  it("has a Japanese entry for every English one, and speaks Japanese when selected", () => {
-    expect(Object.keys(JA).sort()).toEqual(Object.keys(EN).sort());
-    for (const k of Object.keys(JA)) expect(JA[k], k).not.toBe("");
-    setLang("ja");
+  it("translates, and falls back to the English key", () => {
     try {
-      expect(t("键位")).toBe("キーマップ");
-      expect(t("设置")).toBe("設定");
-      expect(t("没有这条")).toBe("没有这条");
-      expect(pick({ zh: "宏", en: "Macro", ja: "マクロ" })).toBe("マクロ");
-    } finally { setLang("zh"); }
-    setLang("en"); try { expect(pick({ zh: "宏", en: "Macro", ja: "マクロ" })).toBe("Macro"); } finally { setLang("zh"); }
-    expect(pick({ zh: "宏", en: "Macro", ja: "マクロ" })).toBe("宏");
+      setLang("en"); expect(t("Keymap")).toBe("Keymap"); expect(t("No such entry")).toBe("No such entry");
+      setLang("zh"); expect(t("Keymap")).toBe("键位"); expect(t("No such entry")).toBe("No such entry");
+      setLang("ja"); expect(t("Keymap")).toBe("キーマップ"); expect(t("Settings")).toBe("設定"); expect(t("No such entry")).toBe("No such entry");
+    } finally { setLang("en"); }
+  });
+  it("keeps strings apart that differ only outside English", () => {
+    const keys = ["Off (all lights)", "Off (one light)", "Off (switch)"];
+    try {
+      setLang("en"); expect(keys.map((k) => t(k))).toEqual(["Off", "Off", "Off"]);
+      setLang("zh"); expect(keys.map((k) => t(k))).toEqual(["全灭", "关", "已关闭"]);
+      setLang("ja"); expect(keys.map((k) => t(k))).toEqual(["全消灯", "消灯", "オフ"]);
+    } finally { setLang("en"); }
+  });
+  it("fills placeholders, leaving braces and dollar signs in values alone", () => {
+    try {
+      setLang("en"); expect(t("Halo “{name}” slot {n}", { name: "{n} $&", n: 2 })).toBe("Halo “{n} $&” slot 2"); expect(colon()).toBe(": ");
+      setLang("zh"); expect(t("Macro ({n} steps)", { n: 2 })).toBe("宏（2 步）"); expect(colon()).toBe("：");
+      setLang("ja"); expect(t("Switch to {name}", { name: "Chrome" })).toBe("Chrome に切替");
+    } finally { setLang("en"); }
   });
   it("defaults to English unless a valid preference was saved", () => {
     expect(resolveLang(null)).toBe("en");
@@ -41,13 +61,9 @@ describe("i18n", () => {
     expect(resolveLang("zh")).toBe("zh");
     expect(resolveLang("ja")).toBe("ja");
   });
-  it("has no Chinese literal left in .svelte markup outside t()", () => {
-    const offenders: string[] = [];
-    for (const file of walk(join(__dirname, "../.."))) {
-      if (!file.endsWith(".svelte")) continue;
-      const markup = readFileSync(file, "utf8").split("\n").filter((l) => !l.includes("i18n-ignore")).join("\n").replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/\bt\("[^"]+"\)/g, "").replace(/<!--[\s\S]*?-->/g, "");
-      for (const line of markup.split("\n")) if (/[\u4e00-\u9fff]/.test(line)) offenders.push(`${file.split("/src/")[1]}: ${line.trim()}`);
-    }
+  it("has no Han characters outside the i18n tables and the localization tests", () => {
+    const allowed = new Set(["lib/i18n.ts", ...LOCALIZATION_TESTS]);
+    const offenders = files.filter((f) => !allowed.has(f.name)).flatMap((f) => f.text.split("\n").filter((l) => HAN.test(l)).map((l) => `${f.name}: ${l.trim()}`));
     expect(offenders).toEqual([]);
   });
 });

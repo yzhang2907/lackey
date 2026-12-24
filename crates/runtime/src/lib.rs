@@ -1,10 +1,13 @@
-//! 设备服务：一个专门的线程拥有厂商通道、心跳、手势状态机、注入器和动作执行器。
+//! Device service: one dedicated thread owns the vendor channel, heartbeat, gesture state machine,
+//! injector and action runner.
 //!
-//! 命令行的 `halokey run` 和桌面应用共用这一层。外部通过 [`Service`] 发命令、读快照、
-//! 收事件；设备线程从不阻塞在界面上，界面也从不直接碰设备。
+//! The command line's `halokey run` and the desktop app share this layer. The outside sends
+//! commands, reads snapshots and receives events through [`Service`]; the device thread never
+//! blocks on the UI, and the UI never touches the device directly.
 //!
-//! 生命周期：枚举接收器 → 打开 → 主机接管 `01 01 10 00 03` → 心跳 0.8 s 一次 →
-//! 事件循环 → 停止时松开所有键、交还控制 `01 01 10 00 00`。接收器不见了就回到枚举，每秒重试。
+//! Life cycle: enumerate the receiver → open → host takes control `01 01 10 00 03` → heartbeat
+//! every 0.8 s → event loop → on stop, release all keys and hand control back `01 01 10 00 00`. If
+//! the receiver disappears, go back to enumerating, retrying every second.
 
 #![forbid(unsafe_code)]
 
@@ -27,140 +30,147 @@ use halokey_proto::settings::NoiseReductionSetting;
 use halokey_proto::{settings, status, Battery, Control, KeyConfigReply, Lighting, VendorKeyEvent};
 use lighting::{layer_backlight_allowed, LightingScheduler};
 
-/// 心跳间隔。
+/// Heartbeat interval.
 pub const HEARTBEAT_INTERVAL: Duration = Duration::from_millis(800);
-/// 连续多久没有心跳回显就视为接收器断开。
+/// How long without a heartbeat echo before the receiver counts as disconnected.
 pub const ECHO_TIMEOUT: Duration = Duration::from_secs(5);
-/// 没有接收器时的重试间隔。
+/// Retry interval when there is no receiver.
 pub const RETRY_INTERVAL: Duration = Duration::from_secs(1);
-/// 本体在线状态的复查间隔；按键事件和电量广播也会即时把状态置为在线。
+/// Interval for rechecking the key unit's online state; key events and battery broadcasts also set
+/// it to online immediately.
 pub const ONLINE_RECHECK: Duration = Duration::from_secs(10);
-/// 有键按住时的复查间隔：本体掉线后收不到松开，要尽快发现。
+/// Recheck interval while a key is held: if the key unit drops off, the release never arrives, so
+/// this must be noticed quickly.
 pub const ONLINE_RECHECK_HOLDING: Duration = Duration::from_secs(2);
-/// 光环菜单无操作多久后自动关闭。
+/// How long a halo menu stays open without input before it closes automatically.
 pub const HALO_TIMEOUT: Duration = Duration::from_secs(4);
-/// 光环菜单选项执行时使用的按键所有者编号。
+/// Key owner number used when running a halo menu option.
 pub const HALO_OWNER: u8 = 0xFE;
 const PUMP_TIMEOUT: Duration = Duration::from_millis(20);
 const REPLY_TIMEOUT: Duration = Duration::from_millis(1500);
 
-/// 服务配置。
+/// Service configuration.
 pub struct Config {
-    /// 主机键位；`None` 表示启动时从设备六格表生成。
+    /// Host keymap; `None` means generate it from the device's six-slot table at startup.
     pub keymap: Option<HostKeymap>,
-    /// 只记录、不注入。
+    /// Only record, do not inject.
     pub dry_run: bool,
-    /// 用序列号选择接收器。
+    /// Select the receiver by serial number.
     pub serial: Option<String>,
-    /// 设备无操作多久后交还控制、停止心跳，让固件自己待机；`None` 永不。
+    /// How long the device may be idle before handing control back and stopping the heartbeat, so
+    /// the firmware can enter standby on its own; `None` means never.
     pub idle_timeout: Option<Duration>,
-    /// 光环转盘无操作多久自动关闭。
+    /// How long the halo wheel may go without input before it closes automatically.
     pub halo_timeout: Duration,
-    /// 启动前就出现的错误（如键位文件读不了），服务一起来就放进 `last_error`，界面能看到。
+    /// An error from before startup (such as an unreadable keymap file); it goes into `last_error`
+    /// as soon as the service starts, so the UI can see it.
     pub startup_error: Option<String>,
 }
 
-/// 外部可读的状态快照。
+/// Status snapshot readable from outside.
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
-    /// 厂商通道已打开。
+    /// The vendor channel is open.
     pub connected: bool,
-    /// 本体在线（接收器应答里的 status 字节）；未知为 `None`。
+    /// The key unit is online (the status byte in the receiver's answer); `None` when unknown.
     pub online: Option<bool>,
-    /// 最近一次电量（查询或广播）。
+    /// Most recent battery reading (query or broadcast).
     pub battery: Option<Battery>,
-    /// 当前主机键位。
+    /// Current host keymap.
     pub keymap: Option<HostKeymap>,
-    /// 已发送心跳数。
+    /// Number of heartbeats sent.
     pub heartbeats: u64,
-    /// 已收到的心跳回显数。
+    /// Number of heartbeat echoes received.
     pub echoes: u64,
-    /// 已注入的按键边沿数。
+    /// Number of key edges injected.
     pub injected: u64,
-    /// 最近的错误文本。
+    /// Most recent error text.
     pub last_error: Option<String>,
-    /// 空闲暂停中：已交还控制，等待设备活动。
+    /// Paused for idling: control has been handed back, waiting for device activity.
     pub paused: bool,
-    /// 设备报告的待机状态（通知 0x0D）。
+    /// Standby state reported by the device (notice 0x0D).
     pub standby: Option<bool>,
-    /// 本体链路（通知 0x0B）。
+    /// Key unit link (notice 0x0B).
     pub link: Option<bool>,
-    /// 当前按住的 MO 层，从底到顶；空表示只有基础层。
+    /// MO layers currently held, bottom to top; empty means only the base layer.
     pub active_layers: Vec<u8>,
-    /// 当前活动层集合对应的有效背光；`None` = 不管灯。
+    /// Effective backlight for the current set of active layers; `None` = leave the lights alone.
     pub effective_lighting: Option<LayerLighting>,
 }
 
-/// 推送给外部的事件。
+/// Events pushed to the outside.
 #[derive(Debug, Clone)]
 pub enum Event {
-    /// 接收器已打开。
+    /// The receiver has been opened.
     Connected,
-    /// 接收器丢失，正在重试。
+    /// The receiver is gone; retrying.
     Disconnected,
-    /// 物理控件事件，附服务启动以来的秒数。
+    /// Physical control event, with the seconds since the service started.
     Key(VendorKeyEvent, f64),
-    /// 手势状态机输出。
+    /// Output of the gesture state machine.
     Transitions(Vec<Transition>),
-    /// 电量更新。
+    /// Battery update.
     Battery(Battery),
-    /// 打开光环菜单，附初始选中项。
+    /// Open a halo menu, with the initially selected item.
     HaloShow(Halo, usize),
-    /// 光环菜单选中项变化。
+    /// The selected item of the halo menu changed.
     HaloSelect(usize),
-    /// 光环菜单关闭（确认、取消或超时）。
+    /// The halo menu closed (confirmed, cancelled or timed out).
     HaloHide,
-    /// 空闲超时，已交还控制。
+    /// Idle timeout; control has been handed back.
     Paused,
-    /// 检测到活动，重新接管。
+    /// Activity detected; control taken again.
     Resumed,
-    /// 错误（注入、动作、设备）。
+    /// Error (injection, action, device).
     Error(String),
-    /// 服务已停止。
+    /// The service has stopped.
     Stopped,
-    /// 活动层集合变化（从底到顶）。
+    /// The set of active layers changed (bottom to top).
     Layers(Vec<u8>),
-    /// 换上了新的主机键位（用户保存，或本体醒来后补读到设备表）；内容在快照里。
+    /// A new host keymap is in place (saved by the user, or the device table read late once the key
+    /// unit woke up); its content is in the snapshot.
     KeymapChanged,
 }
 
-/// 发给设备线程的命令。
+/// Commands sent to the device thread.
 pub enum Command {
-    /// 替换主机键位；会先松开所有按住的键。
+    /// Replace the host keymap; releases all held keys first.
     SetKeymap(HostKeymap),
-    /// 读六格表。
+    /// Read the six-slot table.
     ReadKeys(Sender<Result<Vec<KeyConfigReply>, String>>),
-    /// 写一格并读回。
+    /// Write one slot and read it back.
     WriteKey(
         u8,
         Vec<halokey_proto::KeyEntry>,
         Sender<Result<KeyConfigReply, String>>,
     ),
-    /// 查电量。
+    /// Query the battery.
     QueryBattery(Sender<Result<Battery, String>>),
-    /// 读设备信息（版本、降噪、指示灯），只读安全。
+    /// Read device information (versions, noise reduction, lights); read-only and safe.
     QueryInfo(Sender<DeviceInfo>),
-    /// 写指示灯参数：传入期望值，服务按当前读回算出最小写序列并逐条确认。
+    /// Write light parameters: pass the desired values; the service works out the minimal write
+    /// sequence from the current read-back and confirms each write.
     SetLighting(Lighting, Sender<Result<Lighting, String>>),
-    /// 改空闲超时；`None` 永不暂停。
+    /// Change the idle timeout; `None` means never pause.
     SetIdleTimeout(Option<Duration>),
-    /// 改光环转盘的自动关闭时间。
+    /// Change the halo wheel's auto-close time.
     SetHaloTimeout(Duration),
-    /// 读电源与麦克风设置。
+    /// Read the power and microphone settings.
     QueryPower(Sender<PowerInfo>),
-    /// 写休眠延时（秒，0 永不），读回核对。
+    /// Write the sleep delay (seconds, 0 means never), verified by reading back.
     SetSleepDelay(u32, Sender<Result<u32, String>>),
-    /// 写待机延时（秒），读回核对。
+    /// Write the standby delay (seconds), verified by reading back.
     SetStandbyDelay(u32, Sender<Result<u32, String>>),
-    /// 麦克风开关，读回核对。
+    /// Microphone switch, verified by reading back.
     SetMicEnabled(bool, Sender<Result<bool, String>>),
-    /// 降噪等级 0 / 1（低高参数用 Studio 固定值），读回核对。
+    /// Noise reduction level 0 / 1 (low and high use Studio's fixed values), verified by reading
+    /// back.
     SetNoiseReduction(u8, Sender<Result<NoiseReductionSetting, String>>),
-    /// 停止。
+    /// Stop.
     Stop,
 }
 
-/// 电源与麦克风设置；读不到的项为 `None`。
+/// Power and microphone settings; items that could not be read are `None`.
 #[derive(Debug, Clone, Default)]
 pub struct PowerInfo {
     pub standby: Option<bool>,
@@ -171,7 +181,7 @@ pub struct PowerInfo {
     pub errors: Vec<String>,
 }
 
-/// 只读设备信息；查不到的项为 `None`。
+/// Read-only device information; items that could not be queried are `None`.
 #[derive(Debug, Clone, Default)]
 pub struct DeviceInfo {
     pub firmware: Option<String>,
@@ -181,18 +191,19 @@ pub struct DeviceInfo {
     pub errors: Vec<String>,
 }
 
-/// 注入器工厂。可以多次调用：第一次失败（例如 macOS 还没有辅助功能权限）后会定期重试。
+/// Injector factory. May be called more than once: after a first failure (for example, macOS has
+/// not granted the Accessibility permission yet) it is retried from time to time.
 pub type InjectorFactory =
     Box<dyn FnMut() -> Result<Box<dyn Injector>, halokey_input::Error> + Send>;
 
-/// 构造注入器与启动器的工厂；在设备线程内调用。
+/// Factories that build the injector and launcher; called on the device thread.
 pub struct Backends {
     pub injector: InjectorFactory,
     pub launcher: Box<dyn FnOnce() -> Box<dyn Launcher> + Send>,
 }
 
 impl Backends {
-    /// 当前平台的默认后端。
+    /// Default backends for the current platform.
     pub fn platform() -> Backends {
         Backends {
             injector: Box::new(halokey_input::open_default),
@@ -201,18 +212,21 @@ impl Backends {
     }
 }
 
-/// 注入器打开失败后的重试：有按键时才试，两次之间至少隔 [`InjectorRetry::INTERVAL`]。
+/// Retry after the injector failed to open: only tried when there are key events, with at least
+/// [`InjectorRetry::INTERVAL`] between attempts.
 struct InjectorRetry {
     factory: InjectorFactory,
     last_attempt: Instant,
-    /// 打开失败时写进 `last_error` 的文本；恢复后只清掉这一条，不覆盖之后的其他错误。
+    /// The text written to `last_error` when opening failed; after recovery only this one is
+    /// cleared, without overwriting other errors that came later.
     error: String,
 }
 
 impl InjectorRetry {
     const INTERVAL: Duration = Duration::from_secs(2);
 
-    /// 距上次尝试不到间隔时返回 `None`，否则再调一次工厂。
+    /// Returns `None` if the interval since the last attempt has not passed; otherwise calls the
+    /// factory again.
     fn attempt(&mut self, now: Instant) -> Option<Result<Box<dyn Injector>, halokey_input::Error>> {
         if now.duration_since(self.last_attempt) < Self::INTERVAL {
             return None;
@@ -222,7 +236,7 @@ impl InjectorRetry {
     }
 }
 
-/// 服务启动时的快照：配置里的键位，以及启动前就出现的错误。
+/// Snapshot at service startup: the keymap from the config, and any error from before startup.
 fn initial_snapshot(config: &Config) -> Snapshot {
     Snapshot {
         keymap: config.keymap.clone(),
@@ -231,7 +245,8 @@ fn initial_snapshot(config: &Config) -> Snapshot {
     }
 }
 
-/// 距下次在线复查多久。上次查询出错就仍用长间隔：超时会把设备线程堵 [`REPLY_TIMEOUT`]，不能每 2 秒来一次。
+/// Time until the next online recheck. If the last query failed, keep the long interval: a timeout
+/// blocks the device thread for [`REPLY_TIMEOUT`], which must not happen every 2 seconds.
 fn online_recheck_interval(holding: bool, last_failed: bool) -> Duration {
     if holding && !last_failed {
         ONLINE_RECHECK_HOLDING
@@ -240,11 +255,13 @@ fn online_recheck_interval(holding: bool, last_failed: bool) -> Duration {
     }
 }
 
-/// 启动时没读到设备键位、暂用出厂映射：等本体在线后补读，失败就退避。
+/// The device keymap could not be read at startup and the factory mapping is used for now: read it
+/// once the key unit is online, backing off on failure.
 struct PendingKeymap {
     next_attempt: Instant,
     backoff: Duration,
-    /// 最近报过的错误；同样的错误不重复报，读到或用户换了键位后据此清掉。
+    /// The error reported most recently; the same error is not reported again, and it is cleared by
+    /// this text once the read succeeds or the user changes the keymap.
     error: String,
 }
 
@@ -260,13 +277,14 @@ impl PendingKeymap {
         }
     }
 
-    /// 重新连上了：马上可以再读。
+    /// Reconnected: may read again right away.
     fn reset(&mut self, now: Instant) {
         self.next_attempt = now;
         self.backoff = Self::MIN_BACKOFF;
     }
 
-    /// 又没读到：排下一次；返回这条错误是否要报出来（和上次不同才报）。
+    /// Still could not read it: schedule the next attempt; returns whether to report this error
+    /// (only when it differs from the last one).
     fn failed(&mut self, error: &str, now: Instant) -> bool {
         self.next_attempt = now + self.backoff;
         self.backoff = (self.backoff * 2).min(Self::MAX_BACKOFF);
@@ -276,7 +294,8 @@ impl PendingKeymap {
     }
 }
 
-/// 新键位已装上：写进快照；启动时的键位文件错误已不成立，还在显示就清掉。
+/// A new keymap is installed: write it to the snapshot; a keymap file error from startup no longer
+/// holds, so clear it if it is still showing.
 fn keymap_installed(snapshot: &mut Snapshot, map: HostKeymap, startup_error: Option<&str>) {
     snapshot.keymap = Some(map);
     if let Some(text) = startup_error {
@@ -284,14 +303,14 @@ fn keymap_installed(snapshot: &mut Snapshot, map: HostKeymap, startup_error: Opt
     }
 }
 
-/// `last_error` 仍是 `text` 时才清掉；之后又出了别的错就保留那条。
+/// Clear `last_error` only if it is still `text`; if another error came later, keep that one.
 fn clear_error_if(snapshot: &mut Snapshot, text: &str) {
     if snapshot.last_error.as_deref() == Some(text) {
         snapshot.last_error = None;
     }
 }
 
-/// 运行中的服务句柄。
+/// Handle to a running service.
 pub struct Service {
     commands: Sender<Command>,
     snapshot: Arc<Mutex<Snapshot>>,
@@ -299,7 +318,7 @@ pub struct Service {
 }
 
 impl Service {
-    /// 启动设备线程。`on_event` 在设备线程上被调用，必须快速返回。
+    /// Start the device thread. `on_event` is called on the device thread and must return quickly.
     pub fn spawn(
         config: Config,
         backends: Backends,
@@ -314,7 +333,7 @@ impl Service {
                 let mut worker = Worker::new(config, backends, rx, shared, on_event);
                 worker.run();
             })
-            .expect("无法创建设备线程");
+            .expect("could not create the device thread");
         Service {
             commands: tx,
             snapshot,
@@ -322,17 +341,17 @@ impl Service {
         }
     }
 
-    /// 当前快照的副本。
+    /// A copy of the current snapshot.
     pub fn snapshot(&self) -> Snapshot {
         self.snapshot.lock().map(|s| s.clone()).unwrap_or_default()
     }
 
-    /// 发送命令；线程已退出时返回 `false`。
+    /// Send a command; returns `false` if the thread has exited.
     pub fn send(&self, command: Command) -> bool {
         self.commands.send(command).is_ok()
     }
 
-    /// 停止并等待线程结束。
+    /// Stop and wait for the thread to finish.
     pub fn stop(mut self) {
         let _ = self.commands.send(Command::Stop);
         if let Some(thread) = self.thread.take() {
@@ -385,7 +404,8 @@ struct Worker {
     last_activity: Instant,
     paused: bool,
     lighting: LightingScheduler,
-    /// 还欠一次设备键位读取；跨重连保留，用户自己设了键位就作废。
+    /// A device keymap read is still owed; kept across reconnects, and void once the user sets a
+    /// keymap.
     keymap_pending: Option<PendingKeymap>,
 }
 
@@ -444,14 +464,17 @@ impl Worker {
         }
     }
 
-    /// 注入器之前打开失败时再试一次（例如用户刚授予了辅助功能权限）；成功就换掉记录器。
+    /// If the injector failed to open earlier, try again (for example, the user has just granted
+    /// the Accessibility permission); on success it replaces the recorder.
     fn retry_injector(&mut self) {
         let Some(retry) = self.injector_retry.as_mut() else {
             return;
         };
-        // 还没到间隔或依旧失败：继续用记录器，下次按键再试。
+        // Interval not reached or still failing: keep using the recorder and try again at the next
+        // key event.
         if let Some(Ok(injector)) = retry.attempt(Instant::now()) {
-            // 记录器上"按住"的键没有真的按下：连同手势状态一起清掉，还按着的控件要先松开再用。
+            // Keys "held" on the recorder were never really pressed: clear them together with the
+            // gesture state; controls still held must be released before they can be used again.
             if self.bridge.is_holding() {
                 self.release_all_input(true);
             }
@@ -468,7 +491,9 @@ impl Worker {
     }
 
     fn run(&mut self) {
-        // 后端在这里创建；注入器失败就先用记录器并报错，不让服务起不来，之后有按键时再重试。
+        // The backends are created here; if the injector fails, use the recorder for now and report
+        // the error rather than keeping the service from starting, and retry later when there are
+        // key events.
         if let Some(mut backends) = self.backends.take() {
             self.injector = Some(if self.config.dry_run {
                 Box::new(RecordingInjector::default())
@@ -557,7 +582,7 @@ impl Worker {
         (self.on_event)(Event::Stopped);
     }
 
-    /// 等待期间仍处理命令；返回 `true` 表示收到了停止命令。
+    /// Commands are still handled while waiting; returns `true` if a stop command was received.
     fn wait_or_stop(&mut self, duration: Duration) -> bool {
         let deadline = Instant::now() + duration;
         loop {
@@ -610,7 +635,8 @@ impl Worker {
     }
 
     fn set_keymap(&mut self, map: HostKeymap) {
-        // 键位相同时 configure 什么都不做，所以先单独取消，不能靠它松开。
+        // configure does nothing when the keymap is identical, so cancel separately first; it
+        // cannot be relied on to release the keys.
         self.release_all_input(true);
         let transitions = self.router.configure(Some(map.clone()));
         self.apply(transitions);
@@ -620,20 +646,23 @@ impl Worker {
         (self.on_event)(Event::KeymapChanged);
     }
 
-    /// 用户给的键位：优先于设备表，不再补读。
+    /// A keymap given by the user: takes priority over the device table, which is no longer read
+    /// late.
     fn set_user_keymap(&mut self, map: HostKeymap) {
         self.settle_pending_keymap();
         self.set_keymap(map);
     }
 
-    /// 不再需要补读设备键位；相关的错误还在显示就清掉。
+    /// The late read of the device keymap is no longer needed; clear its error if it is still
+    /// showing.
     fn settle_pending_keymap(&mut self) {
         if let Some(pending) = self.keymap_pending.take() {
             self.update(|s| clear_error_if(s, &pending.error));
         }
     }
 
-    /// 是否该补读设备键位：还欠着、到了时间、本体在线。
+    /// Whether to do the late read of the device keymap: still owed, due, and the key unit is
+    /// online.
     fn keymap_read_due(&self, now: Instant) -> bool {
         self.keymap_pending
             .as_ref()
@@ -641,7 +670,7 @@ impl Worker {
             && self.snapshot().online == Some(true)
     }
 
-    /// 处理一次补读的结果。
+    /// Handle the result of one late read.
     fn late_keymap(&mut self, result: Result<HostKeymap, String>, now: Instant) {
         match result {
             Ok(map) => {
@@ -665,7 +694,7 @@ impl Worker {
         }
     }
 
-    /// 活动层集合刷新：快照、事件、背光调度。
+    /// Refresh the set of active layers: snapshot, event, backlight scheduling.
     fn refresh_layers(&mut self) {
         let layers = self.router.active_layers();
         let snapshot = self.snapshot();
@@ -685,7 +714,8 @@ impl Worker {
     }
 
     fn session(&mut self, transport: &mut Transport, mut watch: Option<InputWatch>) -> Flow {
-        // 本体可能在待机，读不到键位不算失败：先用默认表接管，等它醒来再读。
+        // The key unit may be in standby, so failing to read the keymap is not a failure: take
+        // control with the default table first and read it once the unit wakes up.
         if self.config.keymap.is_none() && self.snapshot().keymap.is_none() {
             match read_keymap(transport) {
                 Ok(map) => self.set_keymap(map),
@@ -724,7 +754,8 @@ impl Worker {
             s.heartbeats += 1;
         });
         (self.on_event)(Event::Connected);
-        // 重连后设备灯光状态未知：忘掉上次写入，让 Layer 0 背光重新写一次。
+        // The state of the device's lights is unknown after a reconnect: forget the last write so
+        // the Layer 0 backlight is written again.
         self.lighting.failed();
         self.refresh_layers();
         let mut online_check_failed = !self.check_online(transport);
@@ -764,8 +795,10 @@ impl Worker {
                 }
                 Ok(Command::SetLighting(desired, reply)) => {
                     let _ = reply.send(set_lighting(transport, &desired));
-                    // 设置页直接改了设备记录（含总开关）：缓存作废并立刻按当前层重算，
-                    // 切回"工作"时分层背光马上恢复，不用等下一次按键。
+                    // The settings page changed the device record directly (including the master
+                    // switch): invalidate the cache and recompute for the current layer at once, so
+                    // that switching back to "working" restores the per-layer backlight immediately
+                    // instead of at the next key press.
                     self.lighting.failed();
                     self.refresh_layers();
                     self.drain_stray();
@@ -849,7 +882,9 @@ impl Worker {
             let now = self.now();
             let layers_before = self.router.active_layers();
             let transitions = self.router.advance(now);
-            // 长按 MO 到阈值、OSL 的旋钮转动停下都只改活动层、不产生过渡，apply 不会替它刷新。
+            // A long-press MO reaching its threshold and knob turning on an OSL coming to a stop
+            // only change the active layers and produce no transitions, so apply does not refresh
+            // them.
             let layers_changed = self.router.active_layers() != layers_before;
             self.apply(transitions);
             if layers_changed {
@@ -879,21 +914,24 @@ impl Worker {
             {
                 self.close_halo();
             }
-            // 接收器刚插上时无线链路可能还没恢复，首次查询会答"离线"；定期复查。
+            // The wireless link may not be back yet when the receiver has just been plugged in, and
+            // the first query answers "offline"; recheck periodically.
             if last_online_check.elapsed()
                 >= online_recheck_interval(self.bridge.is_holding(), online_check_failed)
             {
                 online_check_failed = !self.check_online(transport);
                 last_online_check = Instant::now();
             }
-            // 本体醒来后补读设备键位（只在启动时没读到、且用户没给配置的情况下）。
+            // Read the device keymap late, once the key unit wakes up (only if it could not be read
+            // at startup and the user gave no config).
             if self.keymap_read_due(Instant::now()) {
                 let result = read_keymap(transport).map_err(|e| e.to_string());
                 self.drain_stray();
                 self.late_keymap(result, Instant::now());
             }
             if self.paused {
-                // 暂停期间只被动监听标准 HID 接口；设备活动就重新接管。
+                // While paused, only listen passively on the standard HID interface; take control
+                // again on device activity.
                 let activity = watch
                     .as_mut()
                     .map_or(Ok(false), |w| w.saw_activity(Duration::ZERO));
@@ -966,10 +1004,13 @@ impl Worker {
         self.snapshot.lock().map(|s| s.clone()).unwrap_or_default()
     }
 
-    /// 查一次本体是否在线；返回查询是否成功。出错、超时只报错，不当作离线。
+    /// Query once whether the key unit is online; returns whether the query succeeded. Errors and
+    /// timeouts are only reported, not treated as offline.
     fn check_online(&mut self, transport: &mut Transport) -> bool {
         let result = transport.query_online(REPLY_TIMEOUT);
-        // 等回复期间收到的帧都早于回复，先处理：否则刚按下的键会排在"离线"之后，漏掉松开。
+        // Frames received while waiting for the reply all precede it, so handle them first:
+        // otherwise a key pressed just now would be ordered after "offline" and its release would
+        // be missed.
         self.drain_stray();
         match result {
             Ok(online) => {
@@ -987,18 +1028,21 @@ impl Worker {
         }
     }
 
-    /// 记下在线查询的答复。一次"离线"就算数：那是接收器明确答的 status 字节，不是超时；
-    /// 误判只是松开按住的键，漏判则键一直按着。
+    /// Record the answer to an online query. One "offline" is enough: it is a status byte the
+    /// receiver answered explicitly, not a timeout. A false alarm merely releases held keys, while
+    /// a miss leaves a key held down.
     fn set_online(&mut self, online: bool) {
         let before = self.snapshot().online;
         self.update(|s| s.online = Some(online));
         if online {
             if before != Some(true) {
-                // 本体刚上线：之前失败的背光写入在这里补一次。
+                // The key unit has just come online: redo a backlight write that failed earlier.
                 self.refresh_layers();
             }
         } else if before != Some(false) || self.bridge.is_holding() {
-            // 只在真的掉线时做一次；已经记为离线却还有键按着（例如上次松开失败）也要补松。
+            // Do this only once, when the unit really drops off; if it is already recorded as
+            // offline but keys are still held (for example, the last release failed), release them
+            // too.
             self.release_all_input(false);
         }
     }
@@ -1009,14 +1053,14 @@ impl Worker {
         }
     }
 
-    /// 处理一帧；返回是否为心跳回显。
+    /// Handle one frame; returns whether it is a heartbeat echo.
     fn handle_frame(&mut self, frame: &Plaintext) -> bool {
         if frame[..5] == status::HEARTBEAT {
             self.update(|s| s.echoes += 1);
             return true;
         }
         if let Some(event) = VendorKeyEvent::decode(frame) {
-            // 本体发来按键，必然在线，也不算空闲。
+            // A key event from the key unit means it is certainly online and not idle.
             self.last_activity = Instant::now();
             self.update(|s| s.online = Some(true));
             self.retry_injector();
@@ -1027,7 +1071,8 @@ impl Worker {
             }
             let transitions = self.router.receive(event, now);
             self.apply(transitions);
-            // 切层（MO 按下 / 松开、TG / TO / OSL）本身不产生过渡，活动层集合却变了：这里再刷一次。
+            // Layer switches (MO press / release, TG / TO / OSL) produce no transitions themselves,
+            // but the set of active layers has changed: refresh once more here.
             self.refresh_layers();
             return false;
         }
@@ -1037,7 +1082,8 @@ impl Worker {
                 _ => {
                     self.update(|s| s.link = Some(value == 1));
                     if value == 0 {
-                        // 本体断开、接收器还在：松开事件不会来了。
+                        // The key unit is disconnected while the receiver is still there: the
+                        // release events will not come.
                         self.release_all_input(false);
                     }
                 }
@@ -1058,11 +1104,13 @@ impl Worker {
         false
     }
 
-    /// 光环菜单打开时接管旋钮与按键；返回 `true` 表示事件已被消费，不再交给手势路由。
+    /// An open halo menu takes over the knob and keys; returns `true` when the event was consumed
+    /// and must not go on to the gesture router.
     fn intercept_for_halo(&mut self, event: VendorKeyEvent) -> bool {
         let index = event.control.index();
         if !event.pressed {
-            // 被吞掉的按下，其松开也吞掉；其余松开照常路由，保持物理状态一致。
+            // When a press was swallowed, swallow its release too; route other releases as usual to
+            // keep the physical state consistent.
             return self.halo_swallowed.remove(&index);
         }
         let Some(state) = self.halo.as_mut() else {
@@ -1155,7 +1203,8 @@ impl Worker {
             }
             HostAction::Scroll(delta) => {
                 if let Some(injector) = self.injector.as_mut() {
-                    // 注入接口的垂直正值向上，配置里 dy 正值向下。
+                    // Positive vertical is up in the injection interface, while positive dy is down
+                    // in the config.
                     if let Err(e) = injector.wheel(-delta.dy, delta.dx) {
                         self.fail(tr!(
                             "光环选项滚动失败：{e}",
@@ -1207,7 +1256,8 @@ impl Worker {
                     }
                 }
                 HostAction::Scroll(delta) => {
-                    // 一格旋钮一次注入 N 格，不走连按队列，转得快也不积压。
+                    // One knob notch injects N wheel notches at once instead of going through the
+                    // burst queue, so fast turning does not build up a backlog.
                     if let Err(e) = injector.wheel(-delta.dy, delta.dx) {
                         errors.push(tr!(
                             "控件 {index} 滚动失败：{e}",
@@ -1265,12 +1315,14 @@ impl Worker {
         }
     }
 
-    /// 松开并忘掉一切输入状态：关光环、取消动作与手势、松开所有按住的键。
-    /// `quarantine` 见 [`GestureRouter::cancel`]：链路还在时用 `true`，仍按着的控件要先松开；
-    /// 断线、离线时用 `false`，松开事件可能已经丢了，等它会吞掉下一次按下。
+    /// Release and forget all input state: close the halo, cancel actions and gestures, release all
+    /// held keys. For `quarantine` see [`GestureRouter::cancel`]: use `true` while the link is up,
+    /// so controls still held must be released first; use `false` on disconnect or offline, when
+    /// the release event may already be lost and waiting for it would swallow the next press.
     fn release_all_input(&mut self, quarantine: bool) {
         self.close_halo();
-        // 被吞掉的按下可能永远等不到松开；留着会把下一次真正的松开也吞掉，键就一直按住。
+        // The release of a swallowed press may never arrive; keeping it would swallow the next real
+        // release too, leaving the key held down.
         self.halo_swallowed.clear();
         if let Some(runner) = self.runner.as_mut() {
             runner.cancel();
@@ -1286,7 +1338,7 @@ impl Worker {
                 ));
             }
         }
-        // 松开 MO 不产生过渡，apply 不会替它刷新活动层。
+        // Releasing an MO produces no transitions, so apply does not refresh the active layers.
         self.refresh_layers();
     }
 
@@ -1308,7 +1360,7 @@ fn read_keys(transport: &mut Transport) -> Result<Vec<KeyConfigReply>, halokey_h
         .collect()
 }
 
-/// 读设备六格表，生成基础主机映射。
+/// Read the device's six-slot table and generate a base host mapping.
 pub fn read_keymap(transport: &mut Transport) -> Result<HostKeymap, Box<dyn std::error::Error>> {
     let replies = read_keys(transport)?;
     let bindings: Vec<(u8, Vec<KeyEntry>)> = replies
@@ -1392,17 +1444,21 @@ fn read_lighting(transport: &mut Transport) -> Result<Lighting, String> {
     settings::parse_lighting(&frame).map_err(|e| e.to_string())
 }
 
-/// 把一层的背光套到设备现值上写入：只改四盏灯的 kind 与亮度，每条写等确认（不读回核对，省两次往返）。
+/// Write a layer's backlight on top of the device's current values: change only the kind and
+/// brightness of the four lights, waiting for an acknowledgement of each write (no read-back
+/// verification, saving two round trips).
 fn write_layer_lighting(transport: &mut Transport, desired: &LayerLighting) -> Result<(), String> {
     let current = read_lighting(transport)?;
-    // 全局模式不是"工作"：用户在设置页选了全灭 / 全亮，分层背光让位，什么都不写。
+    // The global mode is not "working": the user chose all off / all on in the settings page, so
+    // the per-layer backlight gives way and writes nothing.
     if !layer_backlight_allowed(current.mode) {
         return Ok(());
     }
     let target = desired.device_lighting(&current);
     let mut writes = settings::lighting_writes(&target, &current).map_err(|e| e.to_string())?;
-    // 固件只让这次被写到的灯（重新）开始显示，没写到的灯会被打断：亮着的灯不管有没有变化都补写
-    // 灯效与工作时长，让它们一起重新开始。
+    // The firmware only (re)starts the lights written this time, and lights not written are
+    // interrupted: for lights that are on, write the effect and work time again whether or not they
+    // changed, so they all restart together.
     for (i, light) in target.lights.iter().enumerate() {
         if light.kind != 0 {
             writes.push(settings::lighting_write_frame(&target, 0x04, i as u8));
@@ -1410,7 +1466,7 @@ fn write_layer_lighting(transport: &mut Transport, desired: &LayerLighting) -> R
         }
     }
     if std::env::var_os("HALOKEY_DEBUG").is_some() {
-        eprintln!("[halokey] 背光：现值 {current:?}\n[halokey] 背光：目标 {target:?}\n[halokey] 背光：{} 条写入", writes.len());
+        eprintln!("[halokey] backlight: current {current:?}\n[halokey] backlight: target {target:?}\n[halokey] backlight: {} writes", writes.len());
     }
     for request in &writes {
         transport
@@ -1428,7 +1484,8 @@ fn write_layer_lighting(transport: &mut Transport, desired: &LayerLighting) -> R
     Ok(())
 }
 
-/// 先读回当前值，只写有差异的字段，每条等确认，最后再读回核对。
+/// Read back the current values first, write only the fields that differ, wait for each
+/// acknowledgement, and finally verify by reading back.
 fn set_lighting(transport: &mut Transport, desired: &Lighting) -> Result<Lighting, String> {
     let current = read_lighting(transport)?;
     let writes = settings::lighting_writes(desired, &current).map_err(|e| e.to_string())?;
@@ -1478,7 +1535,7 @@ fn read_bool(
     settings::parse_bool_reply(&frame).map_err(|e| e.to_string())
 }
 
-/// 读电源与麦克风设置；每项独立失败。
+/// Read the power and microphone settings; each item fails independently.
 fn query_power(transport: &mut Transport) -> PowerInfo {
     let mut info = PowerInfo::default();
     match read_bool(
@@ -1541,7 +1598,8 @@ fn query_power(transport: &mut Transport) -> PowerInfo {
     info
 }
 
-/// 写入后不等确认帧（格式未知），直接读回核对。
+/// After writing, do not wait for an acknowledgement frame (format unknown); verify directly by
+/// reading back.
 fn write_u32_setting(
     transport: &mut Transport,
     request: [u8; 8],
@@ -1615,7 +1673,7 @@ fn set_noise_reduction(
     Ok(actual)
 }
 
-/// 没连接收器时命令的统一回复。
+/// Common reply to commands when no receiver is connected.
 fn not_connected() -> String {
     tr!(
         "接收器未连接",
@@ -1624,7 +1682,7 @@ fn not_connected() -> String {
     )
 }
 
-/// 读降噪设置失败时写进设备信息的报错。
+/// Error written to the device information when the noise reduction setting cannot be read.
 fn noise_reduction_error(e: impl std::fmt::Display) -> String {
     tr!("降噪：{e}", "Noise reduction: {e}", "ノイズ低減：{e}")
 }
@@ -1642,43 +1700,52 @@ mod tests {
             serial: None,
             idle_timeout: None,
             halo_timeout: HALO_TIMEOUT,
-            startup_error: Some("键位文件读不了".into()),
+            startup_error: Some("keymap file unreadable".into()),
         };
         assert_eq!(
             initial_snapshot(&config).last_error.as_deref(),
-            Some("键位文件读不了")
+            Some("keymap file unreadable")
         );
     }
 
     #[test]
     fn installing_a_keymap_clears_only_the_startup_error() {
-        // 保存成功后，"启动时读不了键位文件"已经不成立，要清掉；之后出的别的错保留。
+        // After a successful save, "the keymap file could not be read at startup" no longer holds
+        // and must be cleared; other errors that came later are kept.
         let mut s = Snapshot {
-            last_error: Some("键位文件读不了".into()),
+            last_error: Some("keymap file unreadable".into()),
             ..Snapshot::default()
         };
-        keymap_installed(&mut s, HostKeymap::default_keymap(), Some("键位文件读不了"));
+        keymap_installed(
+            &mut s,
+            HostKeymap::default_keymap(),
+            Some("keymap file unreadable"),
+        );
         assert_eq!(s.last_error, None);
         assert_eq!(s.keymap, Some(HostKeymap::default_keymap()));
         let mut s = Snapshot {
-            last_error: Some("接收器断开".into()),
+            last_error: Some("receiver disconnected".into()),
             ..Snapshot::default()
         };
-        keymap_installed(&mut s, HostKeymap::default_keymap(), Some("键位文件读不了"));
-        assert_eq!(s.last_error.as_deref(), Some("接收器断开"));
+        keymap_installed(
+            &mut s,
+            HostKeymap::default_keymap(),
+            Some("keymap file unreadable"),
+        );
+        assert_eq!(s.last_error.as_deref(), Some("receiver disconnected"));
     }
 
     #[test]
     fn injector_recovery_keeps_a_newer_error() {
         let mut s = Snapshot {
-            last_error: Some("注入器".into()),
+            last_error: Some("injector".into()),
             ..Snapshot::default()
         };
-        clear_error_if(&mut s, "注入器");
+        clear_error_if(&mut s, "injector");
         assert_eq!(s.last_error, None);
-        s.last_error = Some("键位读取失败".into());
-        clear_error_if(&mut s, "注入器");
-        assert_eq!(s.last_error.as_deref(), Some("键位读取失败"));
+        s.last_error = Some("keymap read failed".into());
+        clear_error_if(&mut s, "injector");
+        assert_eq!(s.last_error.as_deref(), Some("keymap read failed"));
     }
 
     #[test]
@@ -1688,9 +1755,9 @@ mod tests {
         let start = Instant::now();
         let mut retry = InjectorRetry {
             factory: Box::new(move || {
-                // 第一次重试还失败，第二次成功。
+                // The first retry still fails, the second succeeds.
                 if counter.fetch_add(1, Ordering::SeqCst) == 0 {
-                    Err(halokey_input::Error::Unsupported("测试"))
+                    Err(halokey_input::Error::Unsupported("test"))
                 } else {
                     Ok(Box::new(RecordingInjector::default()) as Box<dyn Injector>)
                 }
@@ -1699,7 +1766,11 @@ mod tests {
             error: String::new(),
         };
         assert!(retry.attempt(start + Duration::from_millis(500)).is_none());
-        assert_eq!(calls.load(Ordering::SeqCst), 0, "间隔内不调用工厂");
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            0,
+            "the factory is not called within the interval"
+        );
         assert!(matches!(
             retry.attempt(start + InjectorRetry::INTERVAL),
             Some(Err(_))
@@ -1714,7 +1785,7 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 2);
     }
 
-    /// 只记录按键边沿的注入器，测试在外面读记录。
+    /// An injector that only records key edges; tests read the record from outside.
     struct SharedInjector(Arc<Mutex<Vec<(u8, bool)>>>);
 
     impl SharedInjector {
@@ -1748,7 +1819,8 @@ mod tests {
         }
     }
 
-    /// 不碰设备、不真注入的 Worker：注入与事件都记下来，帧直接喂给 `handle_frame`。
+    /// A Worker that touches no device and injects nothing real: injections and events are all
+    /// recorded, and frames are fed directly to `handle_frame`.
     struct Rig {
         worker: Worker,
         keys: Arc<Mutex<Vec<(u8, bool)>>>,
@@ -1767,8 +1839,8 @@ mod tests {
                 startup_error: None,
             };
             let backends = Backends {
-                injector: Box::new(|| Err(halokey_input::Error::Unsupported("测试"))),
-                launcher: Box::new(|| unreachable!("测试不启动应用")),
+                injector: Box::new(|| Err(halokey_input::Error::Unsupported("test"))),
+                launcher: Box::new(|| unreachable!("tests do not launch apps")),
             };
             let (commands, rx) = mpsc::channel();
             let snapshot = Arc::new(Mutex::new(initial_snapshot(&config)));
@@ -1797,13 +1869,13 @@ mod tests {
             self.frame(&[0x8B, 0x10, 0, u8::from(pressed), control.index()]);
         }
 
-        /// 取走到目前为止的按键边沿。
+        /// Take the key edges recorded so far.
         fn take_keys(&self) -> Vec<(u8, bool)> {
             std::mem::take(&mut *self.keys.lock().unwrap())
         }
     }
 
-    /// 键 2 按住 Enter（0x28），键 3 打开光环。
+    /// Key 2 holds Enter (0x28), key 3 opens a halo.
     fn test_keymap() -> HostKeymap {
         HostKeymap::from_json(
             r#"{
@@ -1836,7 +1908,7 @@ mod tests {
             "{:?}",
             rig.events.lock().unwrap()
         );
-        // 键 2 的按下被光环吞掉，松开之前连接断了。
+        // The halo swallows key 2's press, and the connection drops before the release.
         rig.key(Control::Key2, true);
         assert!(rig.worker.halo_swallowed.contains(&Control::Key2.index()));
         rig.worker.release_all_input(false);
@@ -1853,7 +1925,7 @@ mod tests {
         rig.worker.set_online(true);
         rig.key(Control::Key2, true);
         assert_eq!(rig.take_keys(), vec![(0x28, true)]);
-        // 仍在线：不动按住的键。
+        // Still online: leave held keys alone.
         rig.worker.set_online(true);
         assert!(rig.take_keys().is_empty());
         rig.worker.set_online(false);
@@ -1861,8 +1933,8 @@ mod tests {
         rig.events.lock().unwrap().clear();
         rig.worker.set_online(false);
         assert!(rig.take_keys().is_empty());
-        assert!(rig.events.lock().unwrap().is_empty(), "不重复处理");
-        // 松开事件丢了，重新上线后的第一下就要有效。
+        assert!(rig.events.lock().unwrap().is_empty(), "not handled again");
+        // The release event was lost; the first press after coming back online must work.
         rig.key(Control::Key2, true);
         assert_eq!(rig.take_keys(), vec![(0x28, true)]);
     }
@@ -1885,7 +1957,7 @@ mod tests {
         rig.key(Control::Key3, true);
         assert!(rig.worker.halo.is_some());
         rig.take_keys();
-        // 链路恢复、待机通知都不松开。
+        // A restored link and a standby notice do not release anything.
         rig.frame(&[0x0B, settings::NOTICE_LINK, 1]);
         rig.frame(&[0x0B, settings::NOTICE_STANDBY, 1]);
         assert!(rig.take_keys().is_empty());
@@ -1902,7 +1974,8 @@ mod tests {
         rig.key(Control::Key2, true);
         rig.worker.set_keymap(test_keymap());
         assert_eq!(rig.take_keys(), vec![(0x28, true), (0x28, false)]);
-        // 手势状态也清了：迟到的松开没有作用，下一次按下正常。
+        // The gesture state is cleared too: the late release has no effect, and the next press
+        // works normally.
         rig.key(Control::Key2, false);
         assert!(rig.take_keys().is_empty());
         rig.key(Control::Key2, true);
@@ -1921,7 +1994,8 @@ mod tests {
             last_attempt: Instant::now() - InjectorRetry::INTERVAL,
             error: String::new(),
         });
-        // 恢复发生在松开事件里：旧注入器松开，新注入器上什么都没有。
+        // Recovery happens during a release event: the old injector releases, and nothing is on the
+        // new one.
         rig.key(Control::Key2, false);
         assert_eq!(rig.take_keys(), vec![(0x28, false)]);
         assert!(fresh.lock().unwrap().is_empty());
@@ -1936,13 +2010,13 @@ mod tests {
         assert_eq!(online_recheck_interval(true, true), ONLINE_RECHECK);
     }
 
-    /// 首次启动时本体在睡：出厂映射加待补读。
+    /// First start with the key unit asleep: factory mapping plus a pending late read.
     fn asleep_at_startup() -> (Rig, Instant) {
         let mut rig = Rig::new();
         let now = Instant::now();
-        rig.worker.fail("待机".into());
+        rig.worker.fail("standby".into());
         rig.worker.set_keymap(HostKeymap::default_keymap());
-        rig.worker.keymap_pending = Some(PendingKeymap::new("待机".into(), now));
+        rig.worker.keymap_pending = Some(PendingKeymap::new("standby".into(), now));
         rig.events.lock().unwrap().clear();
         (rig, now)
     }
@@ -1957,14 +2031,17 @@ mod tests {
     #[test]
     fn the_device_keymap_is_read_once_the_unit_is_online() {
         let (mut rig, now) = asleep_at_startup();
-        assert!(!rig.worker.keymap_read_due(now), "还不在线");
+        assert!(!rig.worker.keymap_read_due(now), "not online yet");
         rig.worker.set_online(true);
         assert!(rig.worker.keymap_read_due(now));
         rig.worker.late_keymap(Ok(test_keymap()), now);
         assert_eq!(rig.worker.snapshot().keymap, Some(test_keymap()));
         assert_eq!(rig.worker.snapshot().last_error, None);
         assert_eq!(rig.count(|e| matches!(e, Event::KeymapChanged)), 1);
-        assert!(!rig.worker.keymap_read_due(now), "读到了就不再读");
+        assert!(
+            !rig.worker.keymap_read_due(now),
+            "no more reads once it has been read"
+        );
     }
 
     #[test]
@@ -1986,7 +2063,7 @@ mod tests {
         rig.worker.set_online(true);
         for seconds in [2, 4, 8, 16, 30, 30] {
             assert!(rig.worker.keymap_read_due(now));
-            rig.worker.late_keymap(Err("超时".into()), now);
+            rig.worker.late_keymap(Err("timeout".into()), now);
             let wait = Duration::from_secs(seconds);
             assert!(!rig
                 .worker
@@ -1994,12 +2071,21 @@ mod tests {
             now += wait;
         }
         let is_error = |e: &Event| matches!(e, Event::Error(_));
-        assert_eq!(rig.count(is_error), 1, "同样的错误只报一次");
-        assert!(rig.worker.snapshot().last_error.unwrap().contains("超时"));
-        rig.worker.late_keymap(Err("帧不对".into()), now);
+        assert_eq!(
+            rig.count(is_error),
+            1,
+            "the same error is reported only once"
+        );
+        assert!(rig
+            .worker
+            .snapshot()
+            .last_error
+            .unwrap()
+            .contains("timeout"));
+        rig.worker.late_keymap(Err("bad frame".into()), now);
         assert_eq!(rig.count(is_error), 2);
         assert_eq!(rig.count(|e| matches!(e, Event::KeymapChanged)), 0);
-        // 读到后错误消失。
+        // The error disappears once the read succeeds.
         rig.worker.late_keymap(Ok(test_keymap()), now);
         assert_eq!(rig.worker.snapshot().last_error, None);
     }
@@ -2010,8 +2096,8 @@ mod tests {
         map.controls[1].press_behavior = halokey_host::LongPressBehavior::Toggle;
         let endings: [fn(&mut Worker, HostKeymap); 3] = [
             |w, _| w.set_online(false),
-            |w, _| w.release_all_input(false), // 拔接收器：teardown 走这里
-            |w, map| w.set_user_keymap(map),   // 保存一模一样的键位也算
+            |w, _| w.release_all_input(false), // unplugging the receiver: teardown goes through here
+            |w, map| w.set_user_keymap(map),   // saving an identical keymap counts too
         ];
         for end in endings {
             let mut rig = Rig::new();
@@ -2021,7 +2107,7 @@ mod tests {
             assert_eq!(rig.take_keys(), vec![(0x28, true)]);
             end(&mut rig.worker, map.clone());
             assert_eq!(rig.take_keys(), vec![(0x28, false)]);
-            // 锁也清掉了：下一次按下是重新按住，不是解除。
+            // The lock is cleared too: the next press starts a new hold instead of ending one.
             rig.key(Control::Key2, true);
             assert_eq!(rig.take_keys(), vec![(0x28, true)]);
         }

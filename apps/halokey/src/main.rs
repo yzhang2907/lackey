@@ -1,4 +1,5 @@
-//! halokey 桌面应用：托盘、设置窗口、光环悬浮层。设备逻辑全部在 `halokey-runtime` 的线程里。
+//! HaloKey desktop app: tray, settings window, halo overlay. All device logic runs in the
+//! `halokey-runtime` thread.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
@@ -19,15 +20,16 @@ use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_notification::NotificationExt;
 
-/// 托盘图标（源文件在 `icons/tray*.svg`）。macOS 菜单栏用模板图，由系统按明暗主题着色；
-/// 其他平台用自带陶土色圆底的小图，深色、浅色任务栏上都看得清。
+/// Tray icon (sources in `icons/tray*.svg`). The macOS menu bar uses a template image that the
+/// system tints for light and dark themes; other platforms use a small image with its own
+/// terracotta disc, readable on both dark and light taskbars.
 const TRAY_ICON: tauri::image::Image<'static> = if cfg!(target_os = "macos") {
     tauri::include_image!("icons/tray-template.png")
 } else {
     tauri::include_image!("icons/tray.png")
 };
 
-/// 应用状态：设备服务与配置路径。
+/// App state: the device service and the config path.
 struct App {
     service: Mutex<Option<Service>>,
     config_path: PathBuf,
@@ -52,7 +54,7 @@ enum UiEvent {
     HaloShow {
         halo: halokey_host::Halo,
         selected: usize,
-        /// 转盘外径像素。
+        /// Outer diameter of the wheel in pixels.
         size: u32,
     },
     HaloSelect {
@@ -68,9 +70,10 @@ enum UiEvent {
     Layers {
         active: Vec<u8>,
     },
-    /// 运行时换了键位，界面重新读一次。
+    /// The runtime switched keymaps; the UI reads it again.
     KeymapChanged,
-    /// 托盘"安装更新"：设置窗口切到设置页的"更新"一节。
+    /// Tray "Install update": the settings window jumps to the "Updates" section of the settings
+    /// page.
     ShowUpdates,
 }
 
@@ -89,10 +92,10 @@ struct UiSnapshot {
     standby: Option<bool>,
     link: Option<bool>,
     idle_minutes: u64,
-    /// 当前按住的 MO 层，从底到顶。
+    /// MO layers currently held, bottom to top.
     active_layers: Vec<u8>,
     effective_lighting: Option<halokey_host::LayerLighting>,
-    /// 应用版本（Cargo.toml），设置页"关于"行显示。
+    /// App version (Cargo.toml), shown in the "About" row of the settings page.
     version: String,
 }
 
@@ -140,7 +143,8 @@ fn load_keymap(path: &std::path::Path) -> Result<Option<HostKeymap>, String> {
     }
 }
 
-/// `HALOKEY_DEBUG=1` 时把每个按键事件与手势过渡打到 stderr（排障用）。
+/// With `HALOKEY_DEBUG=1`, print every key event and gesture transition to stderr (for
+/// troubleshooting).
 fn debug_log() -> bool {
     std::env::var_os("HALOKEY_DEBUG").is_some()
 }
@@ -152,7 +156,7 @@ fn forward(app: &AppHandle, event: Event) {
         Event::Key(e, at) => {
             if debug_log() {
                 eprintln!(
-                    "[halokey] 按键事件：{} pressed={} at={at:.3}",
+                    "[halokey] key event: {} pressed={} at={at:.3}",
                     e.control.name(),
                     e.pressed
                 );
@@ -166,7 +170,7 @@ fn forward(app: &AppHandle, event: Event) {
         }
         Event::Transitions(ts) => {
             if debug_log() {
-                eprintln!("[halokey] 手势过渡：{ts:?}");
+                eprintln!("[halokey] gesture transitions: {ts:?}");
             }
             return;
         }
@@ -179,13 +183,15 @@ fn forward(app: &AppHandle, event: Event) {
             let settings = load_settings(&app.state::<App>().config_path);
             let size = settings.halo.size_px();
             if let Some(w) = app.get_webview_window("halo") {
-                // 尺寸是网页里的 CSS 像素 = 逻辑像素；指针位置是物理像素，按缩放换算。
+                // The size is in CSS pixels of the web page = logical pixels; the pointer position
+                // is in physical pixels, so convert by the scale factor.
                 let _ = w.set_size(tauri::LogicalSize::new(
                     f64::from(size),
                     f64::from(size + HALO_HINT_HEIGHT),
                 ));
                 let scale = w.scale_factor().unwrap_or(1.0);
-                // 按设置围着鼠标指针出现；拿不到指针位置或设置为居中时放屏幕中央。
+                // Appear around the mouse pointer if so configured; use the center of the screen
+                // when the pointer position is unavailable or the setting is centered.
                 let placed = settings.halo.position == HaloPosition::Pointer
                     && match app.cursor_position() {
                         Ok(pos) => {
@@ -213,21 +219,21 @@ fn forward(app: &AppHandle, event: Event) {
             UiEvent::HaloHide
         }
         Event::Error(text) => {
-            eprintln!("[halokey] 运行时错误：{text}");
+            eprintln!("[halokey] runtime error: {text}");
             UiEvent::Error { text }
         }
         Event::Paused => {
-            eprintln!("[halokey] 空闲，已交还控制");
+            eprintln!("[halokey] idle, control handed back");
             UiEvent::Paused
         }
         Event::Resumed => {
-            eprintln!("[halokey] 设备活动，重新接管");
+            eprintln!("[halokey] device activity, taking control again");
             UiEvent::Resumed
         }
         Event::Stopped => UiEvent::Stopped,
         Event::Layers(active) => {
             if debug_log() {
-                eprintln!("[halokey] 活动层：{active:?}");
+                eprintln!("[halokey] active layers: {active:?}");
             }
             UiEvent::Layers { active }
         }
@@ -258,8 +264,9 @@ fn get_keymap(state: State<'_, App>) -> Result<serde_json::Value, String> {
     serde_json::from_slice(&bytes).map_err(|e| e.to_string())
 }
 
-/// 当前顶层窗口列表，供 APP 编辑器挑选；拿不到或不全时 `error` 给原因而不是失败。
-/// X11 往返是同步的，放到阻塞线程池里，不占 async 运行时的工作线程。
+/// Current list of top-level windows for the APP editor to pick from; when it is unavailable or
+/// incomplete, `error` gives the reason instead of failing. The X11 round trips are synchronous, so
+/// they run on the blocking thread pool rather than tying up an async runtime worker.
 #[tauri::command]
 async fn list_windows() -> halokey_wm::WindowList {
     tauri::async_runtime::spawn_blocking(halokey_wm::list_windows)
@@ -270,7 +277,7 @@ async fn list_windows() -> halokey_wm::WindowList {
         })
 }
 
-/// 只校验不保存，供界面在保存前显示错误。
+/// Validate only, without saving, so the UI can show errors before saving.
 #[tauri::command]
 fn validate_keymap(keymap: serde_json::Value) -> Result<(), String> {
     let bytes = serde_json::to_vec(&keymap).map_err(|e| e.to_string())?;
@@ -285,7 +292,7 @@ fn save_keymap(state: State<'_, App>, keymap: serde_json::Value) -> Result<(), S
     let map = HostKeymap::from_json(&bytes).map_err(|e| e.to_string())?;
     for c in &map.controls {
         eprintln!(
-            "[halokey] 保存键位：控件 {} 单击 = {:?}",
+            "[halokey] saving keymap: control {} press = {:?}",
             c.index,
             c.effective_press()
         );
@@ -293,7 +300,8 @@ fn save_keymap(state: State<'_, App>, keymap: serde_json::Value) -> Result<(), S
     install_keymap(&state, map).map(|_| ())
 }
 
-/// 按当前配置文件和设置启动设备服务；启动时与安装更新失败后都走这里。
+/// Start the device service from the current config file and settings; used at startup and after a
+/// failed update install.
 fn spawn_service(app: &AppHandle) -> Service {
     let config_path = &app.state::<App>().config_path;
     let settings = load_settings(config_path);
@@ -314,12 +322,13 @@ fn spawn_service(app: &AppHandle) -> Service {
     )
 }
 
-/// 启动时读键位文件。读不了就用设备表，并返回给界面看的错误。
+/// Read the keymap file at startup. If it cannot be read, use the device table and return the error
+/// for the UI to show.
 fn startup_keymap(path: &Path) -> (Option<HostKeymap>, Option<String>) {
     match load_keymap(path) {
         Ok(map) => (map, None),
         Err(e) => {
-            eprintln!("配置读取失败，将使用设备表：{e}");
+            eprintln!("could not read the config, using the device table: {e}");
             let path = path.display();
             (
                 None,
@@ -333,7 +342,8 @@ fn startup_keymap(path: &Path) -> (Option<HostKeymap>, Option<String>) {
     }
 }
 
-/// 取出并停掉设备线程（松开按住的键、把控制交还设备）。会等线程结束。
+/// Take out and stop the device thread (releases held keys and hands control back to the device).
+/// Waits for the thread to finish.
 fn stop_service(app: &AppHandle) {
     if let Some(service) = app
         .state::<App>()
@@ -346,16 +356,19 @@ fn stop_service(app: &AppHandle) {
     }
 }
 
-/// 退出：先停设备线程，再退出进程。托盘"退出"与关窗退出都走这里。
+/// Quit: stop the device thread first, then exit the process. Both the tray's "Quit" and quitting
+/// by closing the window go through here.
 fn quit_app(app: &AppHandle) {
     stop_service(app);
     app.exit(0);
 }
 
-/// 把一份已校验的键位写到配置文件（归一化 JSON，版本号由内容决定）并下发运行时；
-/// 保存、导入、载入默认、从设备生成都走这里。
+/// Write a validated keymap to the config file (normalized JSON; the version number is determined
+/// by the content) and send it to the runtime; save, import, load defaults and generate from device
+/// all go through here.
 fn install_keymap(state: &App, map: HostKeymap) -> Result<serde_json::Value, String> {
-    // 先确认服务还在，再落盘，尽量不出现"文件换了、运行时没换"的半失败。
+    // Make sure the service is still there before writing to disk, to avoid the half-failure "file
+    // replaced, runtime not" as far as possible.
     let guard = state.service.lock().map_err(|e| e.to_string())?;
     let service = guard.as_ref().ok_or_else(|| {
         tr!(
@@ -371,8 +384,10 @@ fn install_keymap(state: &App, map: HostKeymap) -> Result<serde_json::Value, Str
     Ok(normalized)
 }
 
-/// 把键位写成配置文件（归一化后带缩进的 JSON），返回归一化的内容。
-/// 写之前先把要写的字节按读文件的规则解析一遍，读不回来就不写；原文件读不了时先备份再覆盖。
+/// Write the keymap as the config file (normalized, indented JSON) and return the normalized
+/// content. Before writing, parse the bytes to be written by the same rules used to read the file,
+/// and do not write if they cannot be read back; if the existing file is unreadable, back it up
+/// before overwriting.
 fn write_keymap_file(path: &Path, map: &HostKeymap) -> Result<serde_json::Value, String> {
     let normalized: serde_json::Value =
         serde_json::from_slice(&map.to_json().map_err(|e| e.to_string())?)
@@ -396,8 +411,9 @@ fn write_keymap_file(path: &Path, map: &HostKeymap) -> Result<serde_json::Value,
     Ok(normalized)
 }
 
-/// 把读不了的键位文件复制成 `keymap.json.unreadable-<秒>`（重名时加序号），返回备份路径。
-/// 复制失败就报错，调用方不再覆盖原文件。
+/// Copy the unreadable keymap file to `keymap.json.unreadable-<seconds>` (with a sequence number on
+/// a name clash) and return the backup path. A failed copy is an error, and the caller then does
+/// not overwrite the original file.
 fn backup_unreadable_keymap(path: &Path) -> Result<PathBuf, String> {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -421,24 +437,29 @@ fn backup_unreadable_keymap(path: &Path) -> Result<PathBuf, String> {
         });
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
-        // 备份只给自己读：原文件可能设过只有自己能读，别让备份比它更开放。
+        // Make the backup readable only by the owner: the original may have been restricted to its
+        // owner, and the backup must not be more open than it.
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         match options.open(&backup) {
             Ok(mut file) => {
                 use std::io::Write;
                 file.write_all(&bytes).map_err(fail)?;
-                eprintln!("[halokey] 读不了的键位文件已备份到 {}", backup.display());
+                eprintln!(
+                    "[halokey] unreadable keymap file backed up to {}",
+                    backup.display()
+                );
                 return Ok(backup);
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(fail(e)),
         }
     }
-    unreachable!("备份文件名用尽")
+    unreachable!("ran out of backup file names")
 }
 
-/// 导入键位文件：对话框选 JSON → Rust 校验 → 替换配置文件并下发。取消返回 `None`。
+/// Import a keymap file: pick JSON in a dialog → validate in Rust → replace the config file and
+/// send it to the runtime. Returns `None` when cancelled.
 #[tauri::command]
 async fn import_keymap(
     app: AppHandle,
@@ -478,7 +499,8 @@ async fn import_keymap(
     install_keymap(&state, map).map(Some)
 }
 
-/// 导出键位文件：保存对话框 → 原样拷贝当前配置文件。取消返回 `None`。
+/// Export the keymap file: save dialog → copy the current config file as is. Returns `None` when
+/// cancelled.
 #[tauri::command]
 async fn export_keymap(app: AppHandle, state: State<'_, App>) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
@@ -513,13 +535,14 @@ async fn export_keymap(app: AppHandle, state: State<'_, App>) -> Result<Option<S
     Ok(Some(target.display().to_string()))
 }
 
-/// 出厂六键的主机映射替换当前文件。
+/// Replace the current file with the host mapping of the six factory keys.
 #[tauri::command]
 fn load_default_keymap(state: State<'_, App>) -> Result<serde_json::Value, String> {
     install_keymap(&state, HostKeymap::default_keymap())
 }
 
-/// 读设备六格表，生成基础映射替换当前文件。
+/// Read the device's six-slot table and replace the current file with a base mapping generated from
+/// it.
 #[tauri::command]
 async fn keymap_from_device(state: State<'_, App>) -> Result<serde_json::Value, String> {
     let replies = ask(&state, Command::ReadKeys, 12)??;
@@ -542,7 +565,8 @@ async fn keymap_from_device(state: State<'_, App>) -> Result<serde_json::Value, 
     install_keymap(&state, map)
 }
 
-/// 从 `pactl list sources short` 的输出里挑 Vibe Key 的输入源（名字含 AU05，排除 .monitor）。
+/// Pick the Vibe Key input source from the output of `pactl list sources short` (name contains
+/// AU05, excluding .monitor).
 fn pick_vibe_source(list: &str) -> Option<String> {
     list.lines()
         .filter_map(|l| l.split('\t').nth(1))
@@ -550,7 +574,8 @@ fn pick_vibe_source(list: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// `pactl list sources short` 的结果判定：连不上声音服务要说清楚，别冒充"没找到麦克风"。
+/// Interpret the result of `pactl list sources short`: say clearly when the sound service cannot be
+/// reached, instead of passing it off as "microphone not found".
 fn vibe_source_from_pactl(ok: bool, stdout: &str, stderr: &str) -> Result<String, String> {
     if !ok {
         let stderr = stderr.trim();
@@ -569,7 +594,7 @@ fn vibe_source_from_pactl(ok: bool, stdout: &str, stderr: &str) -> Result<String
     })
 }
 
-/// Linux：把 Vibe Key 设为系统默认输入（PipeWire / PulseAudio 都认 pactl）。
+/// Linux: make the Vibe Key the system default input (both PipeWire and PulseAudio accept pactl).
 #[tauri::command]
 async fn set_default_audio_input() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -607,7 +632,7 @@ async fn set_default_audio_input() -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
-/// 设备六格表：`(index, [(type, code)])`。
+/// The device's six-slot table: `(index, [(type, code)])`.
 type DeviceKeys = Vec<(u8, Vec<(u8, u8)>)>;
 
 #[tauri::command]
@@ -760,7 +785,7 @@ impl Default for HaloSettings {
 }
 
 impl HaloSettings {
-    /// 转盘外径像素：小 / 中 / 大。
+    /// Outer diameter of the wheel in pixels: small / medium / large.
     fn size_px(&self) -> u32 {
         match self.size {
             HaloSize::Small => 280,
@@ -770,10 +795,11 @@ impl HaloSettings {
     }
 }
 
-/// 转盘窗口在环下面还有一行提示。
+/// The wheel window has a hint line below the ring.
 const HALO_HINT_HEIGHT: u32 = 28;
 
-/// 转盘窗口的物理坐标左上角：指针（物理像素）减去窗口逻辑尺寸 × 缩放的一半，不出屏幕左上角。
+/// Top-left corner of the wheel window in physical coordinates: the pointer (physical pixels) minus
+/// half of the window's logical size × scale, never past the top-left corner of the screen.
 fn halo_window_origin(cursor_x: f64, cursor_y: f64, size: u32, scale: f64) -> (f64, f64) {
     let half = f64::from(size) * scale / 2.0;
     ((cursor_x - half).max(0.0), (cursor_y - half).max(0.0))
@@ -784,20 +810,21 @@ fn halo_window_origin(cursor_x: f64, cursor_y: f64, size: u32, scale: f64) -> (f
 struct AppSettings {
     idle_minutes: u64,
     halo: HaloSettings,
-    /// 关闭设置窗口时留在托盘（true）还是退出（false）。
+    /// When the settings window closes, stay in the tray (true) or quit (false).
     close_to_tray: bool,
-    /// 界面语言：`en` / `zh` / `ja`。存成字符串，未知取值按英文处理，不会让其他设置失效。
+    /// UI language: `en` / `zh` / `ja`. Stored as a string; unknown values are treated as English
+    /// and do not invalidate the other settings.
     lang: String,
     updates: UpdateSettings,
 }
 
-/// 自动更新相关设置。
+/// Settings for automatic updates.
 #[derive(Serialize, serde::Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 struct UpdateSettings {
-    /// 是否自动检查更新。
+    /// Whether to check for updates automatically.
     auto_check: bool,
-    /// 已经弹过通知的版本，避免重复打扰。
+    /// The version already notified about, to avoid repeated interruptions.
     notified_version: Option<String>,
 }
 
@@ -822,7 +849,8 @@ impl Default for AppSettings {
     }
 }
 
-/// 深合并：patch 里出现的键覆盖，其余保留（包括本版本不认识的键）。
+/// Deep merge: keys present in the patch overwrite, the rest are kept (including keys this version
+/// does not know).
 fn deep_merge(base: &mut serde_json::Value, patch: &serde_json::Value) {
     match (base, patch) {
         (serde_json::Value::Object(b), serde_json::Value::Object(p)) => {
@@ -870,7 +898,7 @@ fn settings_path(config_path: &std::path::Path) -> PathBuf {
     config_path.with_file_name("settings.json")
 }
 
-/// 原始 JSON（保留本版本不认识的键）；读不到就是空对象。
+/// The raw JSON (keeps keys this version does not know); an empty object when it cannot be read.
 fn load_settings_value(config_path: &std::path::Path) -> serde_json::Value {
     std::fs::read(settings_path(config_path))
         .ok()
@@ -882,25 +910,29 @@ fn load_settings(config_path: &std::path::Path) -> AppSettings {
     merge_settings(load_settings_value(config_path), &serde_json::json!({})).unwrap_or_default()
 }
 
-/// settings.json 的读改写（设置页的 `set_settings`、记录已通知的版本）都要先拿这把锁，
-/// 否则两边同时读到旧文件、各写各的，先写的那次改动（例如语言、自动检查开关）会丢。
-/// 只包住文件读写本身：不要持锁跨 await，也不要持锁重建托盘。
+/// Every read-modify-write of settings.json (`set_settings` from the settings page, recording the
+/// notified version) must take this lock first; otherwise both sides could read the old file and
+/// write their own copy, losing the change written first (such as the language or the automatic
+/// check switch). Hold it only around the file reads and writes themselves: never across an await,
+/// and never while rebuilding the tray.
 static SETTINGS_IO: Mutex<()> = Mutex::new(());
 
-/// 把一段设置合并进 settings.json 并写回，整个读改写都在 `SETTINGS_IO` 里；返回合并后的设置。
-/// 校验不过时不写文件，返回错误。
+/// Merge a piece of settings into settings.json and write it back, with the whole read-modify-write
+/// inside `SETTINGS_IO`; returns the merged settings. If validation fails, the file is not written
+/// and an error is returned.
 fn patch_settings(
     config_path: &std::path::Path,
     patch: &serde_json::Value,
 ) -> Result<AppSettings, String> {
-    // 锁里只有一个 ()，中毒了也照常用
+    // The lock only holds a (), so keep using it even when poisoned
     let _io = SETTINGS_IO.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = merge_settings(load_settings_value(config_path), patch)?;
     save_settings(config_path, &settings)?;
     Ok(settings)
 }
 
-/// 把设置写回文件：先合并进原始 JSON，未知键不丢。调用方要持有 `SETTINGS_IO`（见 `patch_settings`）。
+/// Write the settings back to the file, merging them into the raw JSON first so unknown keys are
+/// not lost. The caller must hold `SETTINGS_IO` (see `patch_settings`).
 fn save_settings(config_path: &std::path::Path, settings: &AppSettings) -> Result<(), String> {
     let path = settings_path(config_path);
     if let Some(dir) = path.parent() {
@@ -911,8 +943,9 @@ fn save_settings(config_path: &std::path::Path, settings: &AppSettings) -> Resul
         &mut raw,
         &serde_json::to_value(settings).map_err(|e| e.to_string())?,
     );
-    // 先写同目录的临时文件再改名换掉：不加锁的读者只会读到旧文件或新文件，不会读到写了一半的。
-    // 写入已由 `SETTINGS_IO` 串行化，所以临时文件名固定即可。
+    // Write a temporary file in the same directory, then rename it into place: readers that take no
+    // lock only ever see the old file or the new one, never a half-written one. Writes are already
+    // serialized by `SETTINGS_IO`, so a fixed temporary file name is enough.
     let tmp = path.with_extension("json.tmp");
     let bytes = serde_json::to_vec_pretty(&raw).map_err(|e| e.to_string())?;
     std::fs::write(&tmp, bytes)
@@ -923,7 +956,8 @@ fn save_settings(config_path: &std::path::Path, settings: &AppSettings) -> Resul
         })
 }
 
-/// 按界面语言构建托盘菜单；`update` 为新版本号时多一项"安装更新"。
+/// Build the tray menu in the UI language; when `update` is a new version number, add an "Install
+/// update" item.
 fn build_tray_menu(
     app: &AppHandle,
     lang: text::Lang,
@@ -942,7 +976,7 @@ fn build_tray_menu(
     }
 }
 
-/// 读设置里的语言，给托盘换上新菜单。
+/// Read the language from the settings and give the tray a new menu.
 fn refresh_tray_menu(app: &AppHandle, update: Option<&str>) {
     let lang = text::resolve_lang(&load_settings(&app.state::<App>().config_path).lang);
     let Some(tray) = app.tray_by_id("tray") else {
@@ -951,10 +985,10 @@ fn refresh_tray_menu(app: &AppHandle, update: Option<&str>) {
     match build_tray_menu(app, lang, update) {
         Ok(menu) => {
             if let Err(e) = tray.set_menu(Some(menu)) {
-                eprintln!("更新托盘菜单失败：{e}");
+                eprintln!("could not update the tray menu: {e}");
             }
         }
-        Err(e) => eprintln!("构建托盘菜单失败：{e}"),
+        Err(e) => eprintln!("could not build the tray menu: {e}"),
     }
 }
 
@@ -963,17 +997,21 @@ fn get_settings(state: State<'_, App>) -> AppSettings {
     load_settings(&state.config_path)
 }
 
-/// 合并一段设置（只覆盖给出的键），写文件并即时生效。
-/// 设备服务不在（例如正在安装更新）时只保存：服务下次启动按文件生效，不算失败，免得设置页把已保存的值拨回去。
+/// Merge a piece of settings (overwriting only the given keys), write the file and apply it
+/// immediately. When the device service is absent (for example while an update is being installed),
+/// only save: the service picks it up from the file on its next start. This does not count as a
+/// failure, so the settings page does not flip back a value that was saved.
 #[tauri::command]
 fn set_settings(
     app: AppHandle,
     state: State<'_, App>,
     patch: serde_json::Value,
 ) -> Result<AppSettings, String> {
-    // 校验不过直接报错，文件不动；锁在这一步结束时就放开，下面重建托盘不持锁
+    // A validation failure is reported directly and leaves the file alone; the lock is released at
+    // the end of this step and is not held while the tray is rebuilt below
     let settings = patch_settings(&state.config_path, &patch)?;
-    // 语言变了：后端文案立即跟着换，并重建托盘菜单；有可安装的更新时保留"安装更新"项。
+    // The language changed: switch the backend messages at once and rebuild the tray menu, keeping
+    // the "Install update" item when an update can be installed.
     if patch.get("lang").is_some() {
         halokey_i18n::set(text::resolve_lang(&settings.lang));
         let available = app.state::<update::Updates>().available_version();
@@ -1019,7 +1057,8 @@ impl From<PowerInfo> for UiPower {
     }
 }
 
-/// 只在发送命令时持锁；等待回复不占锁，免得 `snapshot` 等快命令被设备超时拖住。
+/// Hold the lock only while sending the command; waiting for the reply does not hold it, so fast
+/// commands such as `snapshot` are not stalled by a device timeout.
 fn send_command(state: &State<'_, App>, command: Command) -> Result<(), String> {
     let guard = state.service.lock().map_err(|e| e.to_string())?;
     let service = guard.as_ref().ok_or_else(service_not_running)?;
@@ -1029,7 +1068,8 @@ fn send_command(state: &State<'_, App>, command: Command) -> Result<(), String> 
     Ok(())
 }
 
-/// 发一条带回复通道的命令并等待；调用方必须是 async 命令，这样等待发生在工作线程而不是主线程。
+/// Send a command with a reply channel and wait; the caller must be an async command, so the wait
+/// happens on a worker thread rather than the main thread.
 fn ask<T: Send + 'static>(
     state: &State<'_, App>,
     make: impl FnOnce(std::sync::mpsc::Sender<T>) -> Command,
@@ -1067,8 +1107,9 @@ async fn set_noise_reduction(state: State<'_, App>, level: u8) -> Result<u8, Str
     ask(&state, |tx| Command::SetNoiseReduction(level, tx), 15)?.map(|n| n.level)
 }
 
-/// 登录启动条目的位置：Linux 是 XDG autostart，macOS 是用户级 LaunchAgent。
-/// macOS 上没有 HOME 时报错，不退回当前目录（否则 plist 会写到 `./Library/LaunchAgents`）。
+/// Location of the launch-at-login entry: XDG autostart on Linux, a per-user LaunchAgent on macOS.
+/// On macOS, a missing HOME is an error rather than falling back to the current directory (which
+/// would write the plist to `./Library/LaunchAgents`).
 fn autostart_path() -> Result<PathBuf, String> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if cfg!(target_os = "macos") {
@@ -1090,10 +1131,10 @@ fn autostart_path() -> Result<PathBuf, String> {
     Ok(base.join("autostart").join("halokey.desktop"))
 }
 
-/// LaunchAgent 的 Label，与 bundle identifier 一致。
+/// Label of the LaunchAgent, identical to the bundle identifier.
 const LAUNCH_AGENT_LABEL: &str = "dev.halokey.app";
 
-/// XDG autostart 条目，Exec 指向 `exe`。
+/// XDG autostart entry with Exec pointing to `exe`.
 fn desktop_entry(exe: &Path) -> String {
     format!(
         "[Desktop Entry]\nType=Application\nName=halokey\nComment=Ulanzi Vibe Key control center\nExec={}\nIcon=halokey-app\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
@@ -1101,7 +1142,8 @@ fn desktop_entry(exe: &Path) -> String {
     )
 }
 
-/// macOS LaunchAgent：登录时启动 `exe` 一次；不设 KeepAlive，用户退出后不会被拉起。
+/// macOS LaunchAgent: start `exe` once at login; KeepAlive is not set, so it is not relaunched
+/// after the user quits.
 fn launch_agent_plist(exe: &Path) -> String {
     let exe = exe
         .display()
@@ -1129,7 +1171,8 @@ fn launch_agent_plist(exe: &Path) -> String {
     )
 }
 
-/// macOS 对没移动过的下载应用做 App Translocation：从随机的只读路径运行，下次启动路径就变了。
+/// macOS applies App Translocation to downloaded apps that have not been moved: they run from a
+/// random read-only path, which changes on the next launch.
 fn is_translocated(exe: &Path) -> bool {
     exe.components()
         .any(|c| c.as_os_str() == std::ffi::OsStr::new("AppTranslocation"))
@@ -1140,7 +1183,8 @@ fn get_autostart() -> bool {
     autostart_path().is_ok_and(|p| p.exists())
 }
 
-/// 登录启动：写 / 删登录启动条目（Linux 为 XDG autostart，macOS 为 LaunchAgent），指向当前可执行文件。
+/// Launch at login: write / delete the login entry (XDG autostart on Linux, LaunchAgent on macOS),
+/// pointing to the current executable.
 #[tauri::command]
 fn set_autostart(enabled: bool) -> Result<bool, String> {
     let path = autostart_path()?;
@@ -1167,8 +1211,10 @@ fn set_autostart(enabled: bool) -> Result<bool, String> {
     Ok(true)
 }
 
-/// 把基础层六个控件的单击条目写进设备自己的表，应用不运行时设备照此直出。
-/// 只写纯键盘 / 鼠标页条目；其他动作（应用、宏、光环、指针）对应的控件保持设备现值不变。
+/// Write the base layer's press entries of the six controls into the device's own table, so the
+/// device emits them directly when the app is not running. Only pure keyboard / mouse page entries
+/// are written; controls with other actions (apps, macros, halos, pointer) keep the device's
+/// current value.
 #[tauri::command]
 async fn write_device_keys(state: State<'_, App>) -> Result<Vec<String>, String> {
     let map = {
@@ -1243,16 +1289,18 @@ fn show_main(app: &AppHandle) {
     }
 }
 
-/// 打开设置窗口并定位到"更新"一节：托盘"安装更新"和点更新通知都走这里。
+/// Open the settings window at the "Updates" section: both the tray's "Install update" and clicking
+/// the update notification go through here.
 fn show_updates(app: &AppHandle) {
     show_main(app);
     if let Err(e) = app.emit("halokey", UiEvent::ShowUpdates) {
-        eprintln!("[halokey] 发送 showUpdates 失败：{e}");
+        eprintln!("[halokey] could not send showUpdates: {e}");
     }
 }
 
 fn main() {
-    // NVIDIA 上 WebKitGTK 的 DMA-BUF 渲染会出现空白窗口；未显式设置时关掉它。
+    // WebKitGTK's DMA-BUF renderer shows a blank window on NVIDIA; turn it off unless it was set
+    // explicitly.
     #[cfg(target_os = "linux")]
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
@@ -1296,14 +1344,17 @@ fn main() {
             update::open_release_notes
         ])
         .setup(|app| {
-            // macOS：只在菜单栏显示托盘图标，不占 Dock 和 Cmd-Tab。
+            // macOS: show only the menu bar icon, without a Dock or Cmd-Tab entry.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            // 调试用：HALOKEY_SHOW_MAIN=1 时启动即显示设置窗口，省去点托盘。
+            // For debugging: HALOKEY_SHOW_MAIN=1 shows the settings window at startup, saving a
+            // click on the tray.
             if std::env::var_os("HALOKEY_SHOW_MAIN").is_some() {
                 show_main(app.handle());
             }
-            // 后端文案（报错、状态）跟随界面语言；先设好再启动设备服务，开机就报的错也是对的语言
+            // Backend messages (errors, status) follow the UI language; set it before starting the
+            // device service, so that errors reported right at startup are in the right language
+            // too
             let lang = text::resolve_lang(&load_settings(&app.state::<App>().config_path).lang);
             halokey_i18n::set(lang);
             let service = spawn_service(app.handle());
@@ -1332,22 +1383,26 @@ fn main() {
                     }
                 })
                 .build(app)?;
-            // 点更新通知（应用只发这一种通知）与点托盘"安装更新"相同。插件只给注册之后发出的通知
-            // 报告点击，所以在后台检查开始前注册；平台不报告点击时通知照常显示，只是点了没反应。
+            // Clicking the update notification (the only kind the app sends) does the same as the
+            // tray's "Install update". The plugin only reports clicks for notifications sent after
+            // registration, so register before the background checks start; on platforms that do
+            // not report clicks, the notification still shows and clicking it simply does nothing.
             let handle = app.handle().clone();
             if let Err(e) = app.notification().on_action(move |action| {
                 if action.action_id() == "tap" {
                     show_updates(&handle);
                 }
             }) {
-                eprintln!("[halokey] 注册通知点击回调失败：{e}");
+                eprintln!("[halokey] could not register the notification click callback: {e}");
             }
-            // 托盘建好之后再开始后台检查，发现新版本时才有托盘可改。
+            // Start the background checks only after the tray is built, so there is a tray to
+            // update when a new version is found.
             update::spawn_loop(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
-            // 关闭设置窗：按设置留在托盘（只隐藏）或退出。
+            // Closing the settings window: stay in the tray (just hide) or quit, depending on the
+            // setting.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     let close_to_tray =
@@ -1362,10 +1417,10 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("HaloKey 启动失败");
+        .expect("HaloKey failed to start");
 }
 
-/// 设备服务没起来（或正在重启）时命令的统一报错。
+/// Common error for commands when the device service is not up (or is restarting).
 fn service_not_running() -> String {
     tr!(
         "服务未运行",
@@ -1374,7 +1429,7 @@ fn service_not_running() -> String {
     )
 }
 
-/// 设备线程已经退出、命令发不出去时的统一报错。
+/// Common error when the device thread has exited and commands cannot be sent.
 fn device_thread_stopped() -> String {
     tr!(
         "设备线程已退出",
@@ -1440,7 +1495,7 @@ mod tests {
 
     #[test]
     fn pactl_failures_report_the_real_reason() {
-        // 测试里没设语言，后端文案是默认的英文
+        // No language is set in tests, so backend messages are in the default English
         assert_eq!(
             vibe_source_from_pactl(false, "", "Connection failure: Connection refused\n"),
             Err("pactl failed: Connection failure: Connection refused".to_string())
@@ -1472,7 +1527,7 @@ mod tests {
         assert!(s.close_to_tray);
         let merged: AppSettings =
             serde_json::from_value(serde_json::json!({ "idleMinutes": 3 })).unwrap();
-        assert!(merged.close_to_tray, "缺省字段用默认值");
+        assert!(merged.close_to_tray, "missing fields use the default");
         let off: AppSettings =
             serde_json::from_value(serde_json::json!({ "closeToTray": false })).unwrap();
         assert!(!off.close_to_tray);
@@ -1482,12 +1537,13 @@ mod tests {
 
     #[test]
     fn halo_window_origin_uses_physical_pixels_for_logical_size() {
-        // 2× 缩放：逻辑 360 px 的窗口在物理坐标里是 720 px 宽，围着指针居中。
+        // 2× scale: a window of 360 logical px is 720 px wide in physical coordinates, centered on
+        // the pointer.
         assert_eq!(halo_window_origin(1000.0, 800.0, 360, 2.0), (640.0, 440.0));
         assert_eq!(
             halo_window_origin(100.0, 50.0, 360, 1.0),
             (0.0, 0.0),
-            "左上角夹取到 0"
+            "the top-left corner is clamped to 0"
         );
     }
 
@@ -1498,7 +1554,10 @@ mod tests {
         let merged = merge_settings(old, &patch).unwrap();
         assert_eq!(merged.idle_minutes, 10);
         assert_eq!(merged.halo.size, HaloSize::Large);
-        assert_eq!(merged.halo.timeout_seconds, 4, "缺省段用默认值");
+        assert_eq!(
+            merged.halo.timeout_seconds, 4,
+            "missing sections use the default"
+        );
         assert_eq!(merged.halo.position, HaloPosition::Pointer);
         let json = serde_json::to_value(&merged).unwrap();
         assert_eq!(json["halo"]["size"], "large");
@@ -1536,8 +1595,9 @@ mod tests {
 
     #[test]
     fn readers_never_see_a_half_written_settings_file() {
-        // 读设置的路径不加锁（托盘、后台检查、重启设备服务）：写入必须是"整个换掉"，
-        // 读到的要么是旧文件、要么是新文件，不能是空的或写了一半的。
+        // The paths that read settings (tray, background checks, restarting the device service)
+        // take no lock: a write must replace the file as a whole, so a reader gets either the old
+        // file or the new one, never an empty or half-written one.
         let dir = std::env::temp_dir().join(format!(
             "halokey-settings-atomic-{}-{}",
             std::process::id(),
@@ -1578,14 +1638,18 @@ mod tests {
             .filter(|n| n != "settings.json")
             .collect();
         std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(torn, 0, "读到了空的或写了一半的 settings.json");
-        assert!(leftovers.is_empty(), "留下了临时文件：{leftovers:?}");
+        assert_eq!(torn, 0, "read an empty or half-written settings.json");
+        assert!(
+            leftovers.is_empty(),
+            "temporary files left behind: {leftovers:?}"
+        );
     }
 
     #[test]
     fn concurrent_settings_patches_do_not_lose_each_other() {
-        // 两条读改写路径（设置页、记录已通知版本）同时写：每一次都要基于最新的文件，
-        // 最后两边的最后一次改动都在，未知键也还在。
+        // Two read-modify-write paths (settings page, recording the notified version) writing at
+        // once: each must build on the latest file, so that both sides' last changes survive, and
+        // so do unknown keys.
         let dir = std::env::temp_dir().join(format!(
             "halokey-settings-{}-{}",
             std::process::id(),
@@ -1614,7 +1678,7 @@ mod tests {
         });
         let raw = load_settings_value(&config);
         let settings = load_settings(&config);
-        // 校验不过：报错，文件不动
+        // Validation failure: an error, and the file is untouched
         let rejected = patch_settings(&config, &serde_json::json!({ "idleMinutes": 99999 }));
         let after = load_settings_value(&config);
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1659,13 +1723,15 @@ mod tests {
 
     #[test]
     fn config_does_not_create_a_second_tray_icon() {
-        // 配置里的 trayIcon 会让 Tauri 自己再建一个没有菜单的托盘图标；托盘只在 setup 里建。
+        // A trayIcon in the config would make Tauri create another tray icon without a menu; the
+        // tray is only created in setup.
         assert!(tauri_conf()["app"].get("trayIcon").is_none());
     }
 
     #[test]
     fn linux_window_icon_is_not_upscaled_from_32px() {
-        // Linux 的默认窗口图标取 bundle.icon 里第一张 PNG，Dock 和 Alt+Tab 会把它放大显示。
+        // On Linux the default window icon is the first PNG in bundle.icon, which the Dock and
+        // Alt+Tab display enlarged.
         let conf = tauri_conf();
         let first_png = conf["bundle"]["icon"]
             .as_array()
@@ -1676,9 +1742,10 @@ mod tests {
             .unwrap();
         let png = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(first_png))
             .unwrap();
-        // PNG 的 IHDR 紧跟 8 字节签名：长度 4 + 类型 4，宽度在第 16..20 字节（大端）。
+        // The PNG IHDR directly follows the 8-byte signature: length 4 + type 4, with the width in
+        // bytes 16..20 (big-endian).
         let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
-        assert!(width >= 128, "{first_png} 只有 {width}px");
+        assert!(width >= 128, "{first_png} is only {width}px");
     }
 
     #[test]
@@ -1696,7 +1763,7 @@ mod tests {
         assert!(up["pubkey"].as_str().is_some_and(|k| k.len() > 40));
     }
 
-    /// 每个测试一个空的临时目录。
+    /// A fresh temporary directory for each test.
     fn scratch_dir(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "halokey-{tag}-{}-{}",
@@ -1710,12 +1777,12 @@ mod tests {
         dir
     }
 
-    /// 2026-11 一台 Linux 上的真实键位文件：带缩进 34 KB，内容 8.6 KB。
+    /// A real keymap file from a Linux machine in 2026-11: 34 KB indented, 8.6 KB of content.
     const PRETTY_34K: &[u8] =
         include_bytes!("../../../crates/host/tests/fixtures/keymap-pretty-34k.json");
 
     fn fixture_keymap() -> super::HostKeymap {
-        // 先压成紧凑格式再解析，这样夹具本身不受文件大小检查影响。
+        // Compact it before parsing, so the fixture itself is not affected by the file size check.
         let value: serde_json::Value = serde_json::from_slice(PRETTY_34K).unwrap();
         super::HostKeymap::from_json(&serde_json::to_vec(&value).unwrap()).unwrap()
     }
@@ -1733,7 +1800,8 @@ mod tests {
 
     #[test]
     fn saved_keymap_loads_after_restart() {
-        // 保存写出的文件，下次启动必须能原样读回来；带缩进后超过 32 KiB 也一样。
+        // A file written by saving must read back unchanged at the next startup, even when
+        // indentation takes it past 32 KiB.
         let dir = scratch_dir("keymap-reload");
         let path = dir.join("keymap.json");
         let map = fixture_keymap();
@@ -1743,13 +1811,18 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(
             size > 32 * 1024,
-            "写出的文件只有 {size} 字节，测不到缩进的问题"
+            "the written file is only {size} bytes, too small to exercise the indentation problem"
         );
-        let loaded = loaded.expect("下次启动应当能读回刚保存的键位");
-        assert!(loaded == Some(map), "读回的键位与保存的不一致");
+        let loaded =
+            loaded.expect("the next startup should be able to read back the keymap just saved");
+        assert!(
+            loaded == Some(map),
+            "the keymap read back differs from the one saved"
+        );
     }
 
-    /// 两个各 32 步、每步 24 个键的宏：通过校验，但紧凑写出也超过 32 KiB。
+    /// Two macros of 32 steps with 24 keys each: they pass validation but exceed 32 KiB even when
+    /// written compactly.
     fn oversized_keymap() -> super::HostKeymap {
         use halokey_host::{KeyEntry, MacroStep, NamedHostAction};
         let step = MacroStep::Keyboard((4..28).map(KeyEntry::new).collect());
@@ -1757,7 +1830,7 @@ mod tests {
         for slot in 0..2u8 {
             map.action_library.push(NamedHostAction {
                 id: format!("00000000-0000-4000-8000-{slot:012}"),
-                name: format!("宏 {slot}"),
+                name: format!("Macro {slot}"),
                 slot,
                 action: super::HostAction::Macro(vec![step.clone(); 32]),
             });
@@ -1768,7 +1841,8 @@ mod tests {
 
     #[test]
     fn keymap_that_could_not_be_read_back_is_not_written() {
-        // 写出去下次启动读不回来的内容：报错，原文件不动。
+        // Content that could not be read back at the next startup: an error, and the original file
+        // is untouched.
         let dir = scratch_dir("keymap-oversized");
         let path = dir.join("keymap.json");
         super::write_keymap_file(&path, &fixture_keymap()).unwrap();
@@ -1777,14 +1851,18 @@ mod tests {
         let after = std::fs::read(&path).unwrap();
         let others = other_files(&dir);
         std::fs::remove_dir_all(&dir).unwrap();
-        assert!(result.is_err(), "超过上限的键位不应写出");
-        assert!(after == before, "原文件被改动了");
-        assert!(others.is_empty(), "留下了多余的文件：{others:?}");
+        assert!(
+            result.is_err(),
+            "a keymap over the limit should not be written"
+        );
+        assert!(after == before, "the original file was modified");
+        assert!(others.is_empty(), "extra files left behind: {others:?}");
     }
 
     #[test]
     fn overwriting_an_unreadable_keymap_keeps_a_backup() {
-        // 原文件读不了（软件启动时改用了设备键位）：保存前先把它备份，不能直接覆盖掉。
+        // The existing file is unreadable (the app switched to the device keymap at startup): back
+        // it up before saving rather than overwriting it.
         let dir = scratch_dir("keymap-backup");
         let path = dir.join("keymap.json");
         std::fs::write(&path, b"{ not json").unwrap();
@@ -1803,12 +1881,13 @@ mod tests {
             "{others:?}"
         );
         assert_eq!(backups[0], b"{ not json");
-        assert!(loaded == Ok(Some(map)), "新文件读不回来");
+        assert!(loaded == Ok(Some(map)), "the new file cannot be read back");
     }
 
     #[test]
     fn unreadable_keymap_at_startup_is_reported() {
-        // 启动时读不了键位文件：改用设备表，同时给界面一条带路径的错误，而不是只写日志。
+        // The keymap file cannot be read at startup: use the device table and give the UI an error
+        // containing the path, instead of only logging it.
         let dir = scratch_dir("keymap-startup");
         let path = dir.join("keymap.json");
         let missing = super::startup_keymap(&path);
@@ -1818,9 +1897,11 @@ mod tests {
         super::write_keymap_file(&path, &map).unwrap();
         let good = super::startup_keymap(&path);
         std::fs::remove_dir_all(&dir).unwrap();
-        assert!(missing == (None, None), "没有文件不算错误");
+        assert!(missing == (None, None), "a missing file is not an error");
         assert!(broken.0.is_none());
-        let error = broken.1.expect("读不了时要给界面报错");
+        let error = broken
+            .1
+            .expect("an unreadable file should report an error to the UI");
         assert!(error.contains(&path.display().to_string()), "{error}");
         assert!(good == (Some(map), None));
     }
@@ -1839,7 +1920,11 @@ mod tests {
             .permissions()
             .mode();
         std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(mode & 0o077, 0, "备份文件权限是 {mode:o}，别人也能读");
+        assert_eq!(
+            mode & 0o077,
+            0,
+            "the backup file has mode {mode:o}, so others can read it"
+        );
     }
 
     #[test]

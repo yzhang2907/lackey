@@ -1,4 +1,4 @@
-// 外观：深色（默认）/ 浅色 / 跟随系统。只是本机偏好，和语言一样存 localStorage。
+// Appearance: dark (default) / light / follow the system. Only a local preference, kept in localStorage like the language.
 export type Theme = "dark" | "light" | "system";
 
 export function resolveTheme(saved: string | null | undefined): Theme {
@@ -11,7 +11,7 @@ const syncSystem = () => {
   root.classList.toggle("light-system", root.dataset.theme === "system" && !!media?.matches);
 };
 
-/** 把选择写到 <html data-theme>；"system" 时再按系统亮暗加 .light-system（app.css 据此选浅色 token）。 */
+/** Writes the choice to <html data-theme>; for "system", also adds .light-system according to the system's scheme (app.css uses it to pick the light tokens). */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement;
   root.dataset.theme = theme;
@@ -27,6 +27,6 @@ export function getTheme(): Theme {
 }
 
 export function setTheme(theme: Theme) {
-  try { localStorage.setItem("halokey.theme", theme); } catch { /* 忽略 */ }
+  try { localStorage.setItem("halokey.theme", theme); } catch { /* ignore */ }
   applyTheme(theme);
 }

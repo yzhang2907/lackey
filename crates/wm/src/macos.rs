@@ -1,7 +1,9 @@
-//! macOS：NSWorkspace 查前台应用；启动 / 激活走 `open` 命令，避免在设备线程里处理 AppKit 回调。
+//! macOS: NSWorkspace queries the foreground app; launching / activating goes through the `open`
+//! command, to avoid handling AppKit callbacks on the device thread.
 //!
-//! `ApplicationTarget` 字段含义：`bundle_identifier` = bundle ID（如 `com.apple.Safari`），
-//! `path` = `.app` 路径，`name` = 显示名（`open -a` 的参数）。只经编译检查，未在真机验证。
+//! Meaning of the `ApplicationTarget` fields: `bundle_identifier` = bundle ID (such as
+//! `com.apple.Safari`), `path` = path to the `.app`, `name` = display name (the argument to `open
+//! -a`). Only checked by compiling, not verified on a real machine.
 
 use std::process::Command;
 use std::time::Instant;
@@ -9,14 +11,14 @@ use std::time::Instant;
 use halokey_host::{Activation, ApplicationTarget, Launcher};
 use objc2_app_kit::NSWorkspace;
 
-/// NSWorkspace 启动器。
+/// NSWorkspace launcher.
 #[derive(Debug, Default)]
 pub struct WorkspaceLauncher {
     pending: Vec<(ApplicationTarget, Activation, Instant)>,
 }
 
 impl WorkspaceLauncher {
-    /// 新建。
+    /// Create.
     pub fn new() -> WorkspaceLauncher {
         WorkspaceLauncher::default()
     }
@@ -72,7 +74,8 @@ impl Launcher for WorkspaceLauncher {
         Self::frontmost_matches(target)
     }
 
-    /// `open` 本身会把应用带到前台；这里等它真的到前台后才算完成。
+    /// `open` itself brings the app to the foreground; wait here until it is really there before
+    /// completing.
     fn poll(&mut self) {
         let pending = std::mem::take(&mut self.pending);
         for (target, activation, started) in pending {

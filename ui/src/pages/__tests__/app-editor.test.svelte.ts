@@ -18,13 +18,13 @@ const setInput = (el: HTMLInputElement, v: string) => { el.value = v; el.dispatc
 
 describe("APP editor", () => {
   it("adds an app from the window list and assigns it to the selected gesture", async () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
     byText("APP")!.click();
     flushSync();
-    expect(document.body.textContent).not.toContain("在本机构建里还没有的功能");
+    expect(document.body.textContent).not.toContain("Not available in this build yet");
     (document.querySelector("[data-role=new-app]") as HTMLButtonElement).click();
     await tick(); await tick();
     flushSync();
@@ -33,7 +33,7 @@ describe("APP editor", () => {
     flushSync();
     expect((document.querySelector("input[data-role=app-class]") as HTMLInputElement).value).toBe("google-chrome");
     expect((document.querySelector("input[data-role=app-name]") as HTMLInputElement).value).toBe("Chrome");
-    byText("完成")!.click();
+    byText("Done")!.click();
     flushSync();
     const lib = draft.v.map!.actionLibrary!;
     expect(lib).toHaveLength(1);
@@ -44,30 +44,30 @@ describe("APP editor", () => {
     expect(document.body.textContent).toContain("A0");
   });
   it("validates and blocks deleting a referenced app", async () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
     byText("APP")!.click(); flushSync();
     (document.querySelector("[data-role=new-app]") as HTMLButtonElement).click();
     await tick(); flushSync();
-    byText("完成")!.click(); flushSync();
-    expect(document.body.textContent).toContain("名称不能为空");
-    setInput(document.querySelector("input[data-role=app-name]") as HTMLInputElement, "编辑器");
-    byText("完成")!.click(); flushSync();
-    expect(document.body.textContent).toContain("WM_CLASS 和路径至少填一个");
+    byText("Done")!.click(); flushSync();
+    expect(document.body.textContent).toContain("Name is required");
+    setInput(document.querySelector("input[data-role=app-name]") as HTMLInputElement, "Editor");
+    byText("Done")!.click(); flushSync();
+    expect(document.body.textContent).toContain("Fill in WM_CLASS or the path");
     setInput(document.querySelector("input[data-role=app-class]") as HTMLInputElement, "gnome-text-editor");
-    byText("完成")!.click(); flushSync();
+    byText("Done")!.click(); flushSync();
     const id = draft.v.map!.actionLibrary![0]!.id;
     expect(draft.v.map!.controls[0]!.pressAction).toEqual({ library: { _0: id } });
     (document.querySelector(`button[data-edit-app='${id}']`) as HTMLButtonElement).click();
     await tick(); flushSync();
-    byText("删除")!.click(); flushSync();
-    expect(document.body.textContent).toContain("顶部按键 › 单击");
+    byText("Delete")!.click(); flushSync();
+    expect(document.body.textContent).toContain("Top key › Press");
     expect(draft.v.map!.actionLibrary).toHaveLength(1);
   });
   it("rejects item names over 80 characters (Rust NamedHostAction limit)", async () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
@@ -76,24 +76,24 @@ describe("APP editor", () => {
     await tick(); flushSync();
     setInput(document.querySelector("input[data-role=app-name]") as HTMLInputElement, "x".repeat(90));
     setInput(document.querySelector("input[data-role=app-class]") as HTMLInputElement, "foo");
-    byText("完成")!.click(); flushSync();
-    expect(document.body.textContent).toContain("名称不能超过 80 字");
+    byText("Done")!.click(); flushSync();
+    expect(document.body.textContent).toContain("Name must be 80 characters or fewer");
     expect(draft.v.map!.actionLibrary).toBeUndefined();
   });
   it("shows the window-list reason and still saves a hand-filled app", async () => {
-    setLang("zh");
-    vi.spyOn(api, "listWindows").mockResolvedValue({ windows: [], error: "Wayland 会话：只能列出 XWayland 窗口" });
+    setLang("en");
+    vi.spyOn(api, "listWindows").mockResolvedValue({ windows: [], error: "Wayland session: only XWayland windows can be listed" });
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
     byText("APP")!.click(); flushSync();
     (document.querySelector("[data-role=new-app]") as HTMLButtonElement).click();
     await tick(); await tick(); flushSync();
-    expect(document.body.textContent).toContain("Wayland 会话");
+    expect(document.body.textContent).toContain("Wayland session");
     expect(document.querySelector("button[data-window]")).toBeNull();
-    setInput(document.querySelector("input[data-role=app-name]") as HTMLInputElement, "编辑器");
+    setInput(document.querySelector("input[data-role=app-name]") as HTMLInputElement, "Editor");
     setInput(document.querySelector("input[data-role=app-path]") as HTMLInputElement, "/usr/bin/gnome-text-editor");
-    byText("完成")!.click(); flushSync();
+    byText("Done")!.click(); flushSync();
     expect(draft.v.map!.actionLibrary).toHaveLength(1);
     expect(document.querySelector("[role=dialog]")).toBeNull();
   });

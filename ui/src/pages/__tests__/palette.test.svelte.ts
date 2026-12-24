@@ -17,50 +17,50 @@ const byText = (text: string) => buttons().find((b) => b.textContent?.trim() ===
 
 describe("Keymap palette", () => {
   it("assigns a keycap to the selected gesture and marks the draft dirty", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    expect(document.body.textContent).toContain("顶部按键 › 单击");
+    expect(document.body.textContent).toContain("Top key › Press");
     byText("Enter")!.click();
     flushSync();
     expect(draft.v.dirty).toBe(true);
     expect(controlAt(draft.v.map!, 0, 0)!.press).toEqual([{ type: 2, code: 0x28 }]);
-    expect(byText("保持按住")).toBeTruthy();
+    expect(byText("Hold")).toBeTruthy();
   });
   it("hides hold for rotation, disables Layer for rotation, and assigns pointer moves", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    buttons().find((b) => b.textContent?.includes("右旋"))!.click();
+    buttons().find((b) => b.textContent?.includes("Turn right"))!.click();
     flushSync();
-    expect(byText("保持按住")).toBeUndefined();
-    expect(byText("短按一次")!.classList.contains("on")).toBe(true);
+    expect(byText("Hold")).toBeUndefined();
+    expect(byText("Tap once")!.classList.contains("on")).toBe(true);
     expect(byText("Layer")!.disabled).toBe(true);
-    byText("指针")!.click();
+    byText("Pointer")!.click();
     flushSync();
     byText("→")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({ pointerMove: { _0: { dx: 20, dy: 0 } } });
   });
   it("offers toggle hold for keys, including double press, and hides it for rotation", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "double" }) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    expect(byText("保持按住")).toBeUndefined();
-    byText("切换按住")!.click();
+    expect(byText("Hold")).toBeUndefined();
+    byText("Toggle hold")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 0)!.doublePressBehavior).toBe("toggle");
-    expect(byText("切换按住")!.classList.contains("on")).toBe(true);
-    buttons().find((b) => b.textContent?.includes("右旋"))!.click();
+    expect(byText("Toggle hold")!.classList.contains("on")).toBe(true);
+    buttons().find((b) => b.textContent?.includes("Turn right"))!.click();
     flushSync();
-    expect(byText("切换按住")).toBeUndefined();
-    expect(byText("短按一次")!.classList.contains("on")).toBe(true);
+    expect(byText("Toggle hold")).toBeUndefined();
+    expect(byText("Tap once")!.classList.contains("on")).toBe(true);
   });
   it("keeps the Layer panel on double press with MO disabled and assigns TG / TO / OSL", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "double" }) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
@@ -76,16 +76,16 @@ describe("Keymap palette", () => {
     byText("OSL(3)")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 0)!.doublePressAction).toEqual({ oneShotLayer: { _0: 3 } });
-    expect(document.body.textContent).toContain("按一下开、再按一下关");
+    expect(document.body.textContent).toContain("Press to turn on, press again to turn off");
   });
   it("assigns a fast scroll with the chosen notches from the Mouse panel", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 4, gesture: "press" }) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    byText("鼠标")!.click();
+    byText("Mouse")!.click();
     flushSync();
-    expect(document.body.textContent).toContain("快速滚动");
+    expect(document.body.textContent).toContain("Fast scroll");
     const input = document.querySelector<HTMLInputElement>("input[data-role=scroll-notches]")!;
     input.value = "5";
     input.dispatchEvent(new Event("input"));
@@ -93,7 +93,7 @@ describe("Keymap palette", () => {
     byText("↓")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({ scroll: { _0: { dx: 0, dy: 5 } } });
-    // 超出 1–10 的输入按边界发出，不会写出 Rust 会拒绝的值。
+    // Input outside 1–10 is clamped, so no value that Rust would reject is written.
     input.value = "40";
     input.dispatchEvent(new Event("input"));
     flushSync();
@@ -102,14 +102,14 @@ describe("Keymap palette", () => {
     expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({ scroll: { _0: { dx: -10, dy: 0 } } });
   });
   it("leaves the Layer panel when a rotation gets selected", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
     byText("Layer")!.click();
     flushSync();
     expect(byText("MO(1)")).toBeTruthy();
-    buttons().find((b) => b.textContent?.includes("右旋"))!.click();
+    buttons().find((b) => b.textContent?.includes("Turn right"))!.click();
     flushSync();
     expect(byText("MO(1)")).toBeUndefined();
     expect(byText("Enter")).toBeTruthy();
@@ -118,38 +118,38 @@ describe("Keymap palette", () => {
 
 describe("Palette action mode", () => {
   it("emits actions instead of writing the draft, hides Layer and the halo being edited", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     const got: HostAction[] = [];
-    app = mount(Palette, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, halos: draft.v.map!.halos!, apps: [], macros: [], mode: "action", onAction: (a: HostAction) => got.push(a), excludeHalo: "main", crumb: "槽位 1" } });
+    app = mount(Palette, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, halos: draft.v.map!.halos!, apps: [], macros: [], mode: "action", onAction: (a: HostAction) => got.push(a), excludeHalo: "main", crumb: "Slot 1" } });
     flushSync();
     expect(byText("Layer")).toBeUndefined();
-    expect(byText("保持按住")).toBeUndefined();
-    expect(byText("⊠")).toBeUndefined(); // 动作模式没有"不执行"键帽，清空走槽位的 ✕
-    expect(document.body.textContent).toContain("槽位 1");
+    expect(byText("Hold")).toBeUndefined();
+    expect(byText("⊠")).toBeUndefined(); // action mode has no "no action" keycap; clearing goes through the slot's ✕
+    expect(document.body.textContent).toContain("Slot 1");
     byText("Enter")!.click();
     flushSync();
     expect(got).toEqual([{ keyboard: { _0: [{ type: 2, code: 0x28 }] } }]);
     expect(draft.v.dirty).toBe(false);
-    byText("光环")!.click();
+    byText("Halo")!.click();
     flushSync();
-    expect(document.body.textContent).not.toContain("主菜单");
-    expect(document.body.textContent).toContain("更多");
-    byText("指针")!.click();
+    expect(document.body.textContent).not.toContain(load().halos![0]!.name);
+    expect(document.body.textContent).toContain(load().halos![1]!.name);
+    byText("Pointer")!.click();
     flushSync();
     byText("↑")!.click();
     flushSync();
     expect(got[1]).toEqual({ pointerMove: { _0: { dx: 0, dy: -20 } } });
   });
   it("offers new / edit halo entries in gesture mode", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     const edits: (string | null)[] = [];
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null, onEditHalo: (id: string | null) => edits.push(id) } });
     flushSync();
-    byText("光环")!.click();
+    byText("Halo")!.click();
     flushSync();
-    byText("＋ 新建光环")!.click();
+    byText("＋ New halo")!.click();
     flushSync();
     expect(edits).toEqual([null]);
     ([...document.querySelectorAll("button[data-edit-halo]")][0] as HTMLButtonElement).click();
@@ -157,11 +157,11 @@ describe("Palette action mode", () => {
     expect(edits).toEqual([null, "main"]);
   });
   it("clears or inherits the selected gesture from the crumb-row quick buttons", () => {
-    setLang("zh");
+    setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    expect(byText("▽")).toBeUndefined(); // 基础层没有"透明继承"
+    expect(byText("▽")).toBeUndefined(); // the base layer has no "Transparent"
     byText("⊠")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 0)!.press).toEqual([{ type: 2, code: 0 }]);
@@ -170,6 +170,6 @@ describe("Palette action mode", () => {
     byText("▽")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 1, 0)!.inheritedGestures).toContain("press");
-    expect(document.querySelectorAll(".grid .special")).toHaveLength(0); // 键帽网格里不再有清除 / 透明
+    expect(document.querySelectorAll(".grid .special")).toHaveLength(0); // the keycap grid no longer has clear / transparent
   });
 });

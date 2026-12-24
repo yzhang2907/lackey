@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { initialDraft, loadSaved, select, assignEntries, assignAction, clearGesture, setTransparent, setBehavior, setTapCount, revert, markSaved, controlAt, resolvedControl, effectiveLighting, hasOwnLighting, setLightEffect, setFollowBase, clearBaseLighting, newHaloId, upsertHalo, deleteHalo, haloReferences, haloActionAllowed, newUuid, nextSlot, upsertLibraryItem, deleteLibraryItem, libraryReferences, libraryItems } from "../draft";
 import type { HostAction, NamedHostAction } from "../keymap";
 import type { HostKeymap } from "../keymap";
+import { setLang } from "../../lib/i18n";
 
 const load = (): HostKeymap => JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/halo-menu.json"), "utf8"));
 
@@ -68,7 +69,7 @@ describe("draft reducer", () => {
     for (const gesture of ["press", "double", "long"] as const) d = setBehavior(select(d, { layer: 0, index: 3, gesture }), "toggle");
     expect(controlAt(d.map!, 0, 3)).toMatchObject({ pressBehavior: "toggle", doublePressBehavior: "toggle", longPressBehavior: "toggle" });
     const before = JSON.stringify(d.map);
-    // 选中从按键切到旋转后，切换按住既带不过去，也设不上。
+    // After the selection moves from a key to a rotation, toggle hold neither carries over nor can be set.
     for (const layer of [0, 1]) for (const index of [4, 5]) for (const gesture of ["press", "double", "long"] as const) d = setBehavior(select(d, { layer, index, gesture }), "toggle");
     expect(JSON.stringify(d.map)).toBe(before);
   });
@@ -114,7 +115,7 @@ describe("draft lighting", () => {
     expect(d.dirty).toBe(true);
     const l2 = d.map!.layers!.find((l) => l.id === 2)!;
     expect(l2.lighting!.lights[3]).toEqual({ mode: "breathe", brightness: 7 });
-    expect(l2.lighting!.lights[0]).toEqual({ mode: "solid", brightness: 10 }); // 其余灯复制自有效背光
+    expect(l2.lighting!.lights[0]).toEqual({ mode: "solid", brightness: 10 }); // the other lights are copied from the effective backlight
     expect(l2.controls).toEqual([]);
   });
   it("follow toggles create and delete the record cleanly", () => {
@@ -150,32 +151,42 @@ describe("draft halos", () => {
   it("allocates ids and upserts", () => {
     let d = loadSaved(initialDraft(), loadHalo());
     expect(newHaloId(d.map!)).toBe("halo-1");
-    d = upsertHalo(d, { id: "halo-1", name: "新建", options: [{ label: "A", action: { keyboard: { _0: [{ type: 2, code: 4 }] } } }] });
+    d = upsertHalo(d, { id: "halo-1", name: "New", options: [{ label: "A", action: { keyboard: { _0: [{ type: 2, code: 4 }] } } }] });
     expect(d.dirty).toBe(true);
     expect(d.map!.halos!.map((h) => h.id)).toEqual(["main", "more", "halo-1"]);
     expect(newHaloId(d.map!)).toBe("halo-2");
-    d = upsertHalo(d, { id: "main", name: "改名", options: d.map!.halos![0]!.options });
-    expect(d.map!.halos![0]!.name).toBe("改名");
+    d = upsertHalo(d, { id: "main", name: "Renamed", options: d.map!.halos![0]!.options });
+    expect(d.map!.halos![0]!.name).toBe("Renamed");
     expect(d.map!.halos).toHaveLength(3);
   });
   it("lists references and refuses to delete a referenced halo", () => {
     const m = loadHalo();
-    expect(haloReferences(m, "main")).toEqual(["旋钮按下 › 单击", "光环「更多」槽位 2"]); // 示例里"更多"有一项回到主菜单
-    expect(haloReferences(m, "more")).toEqual(["光环「主菜单」槽位 7"]);
+    expect(haloReferences(m, "main")).toEqual(["Knob press › Press", `Halo “${m.halos![1]!.name}” slot 2`]); // in the example, the second halo has an option back to the first
+    expect(haloReferences(m, "more")).toEqual([`Halo “${m.halos![0]!.name}” slot 7`]);
     let d = loadSaved(initialDraft(), m);
     const r = deleteHalo(d, "more");
-    expect(r.blockedBy).toEqual(["光环「主菜单」槽位 7"]);
+    expect(r.blockedBy).toEqual([`Halo “${m.halos![0]!.name}” slot 7`]);
     expect(r.draft.map!.halos).toHaveLength(2);
     expect(r.draft.dirty).toBe(false);
-    d = upsertHalo(d, { id: "halo-1", name: "孤儿", options: [{ label: "x", action: { keyboard: { _0: [{ type: 2, code: 4 }] } } }] });
+    d = upsertHalo(d, { id: "halo-1", name: "Orphan", options: [{ label: "x", action: { keyboard: { _0: [{ type: 2, code: 4 }] } } }] });
     const r2 = deleteHalo(d, "halo-1");
     expect(r2.blockedBy).toEqual([]);
     expect(r2.draft.map!.halos!.map((h) => h.id)).toEqual(["main", "more"]);
   });
+  it("names references in the current language", () => {
+    const m = loadHalo();
+    m.halos![0]!.name = "Main"; m.halos![1]!.name = "More";
+    try {
+      setLang("zh");
+      expect(haloReferences(m, "main")).toEqual(["旋钮按下 › 单击", "光环「More」槽位 2"]);
+      setLang("ja");
+      expect(haloReferences(m, "main")).toEqual(["ノブ押下 › 押す", "ハロー「More」スロット 2"]);
+    } finally { setLang("en"); }
+  });
   it("finds references inside layers", () => {
     let d = loadSaved(initialDraft(), loadHalo());
     d = assignAction(select(d, { layer: 2, index: 1, gesture: "long" }), { halo: { _0: "more" } });
-    expect(haloReferences(d.map!, "more")).toEqual(["光环「主菜单」槽位 7", "Layer 2 · 中间按键 › 长按"]);
+    expect(haloReferences(d.map!, "more")).toEqual([`Halo “${d.map!.halos![0]!.name}” slot 7`, "Layer 2 · Middle key › Long press"]);
   });
   it("blocks self-reference, library and layer actions in halo options", () => {
     expect(haloActionAllowed({ halo: { _0: "x" } }, "x")).toBe(false);
@@ -212,7 +223,7 @@ describe("draft action library", () => {
     d = upsertLibraryItem(d, app(id, 0, "Chrome"));
     d = assignAction(select(d, { layer: 0, index: 0, gesture: "long" }), { library: { _0: id } });
     d = assignAction(select(d, { layer: 1, index: 2, gesture: "press" }), { library: { _0: id } });
-    expect(libraryReferences(d.map!, id)).toEqual(["顶部按键 › 长按", "Layer 1 · 底部按键 › 单击"]);
+    expect(libraryReferences(d.map!, id)).toEqual(["Top key › Long press", "Layer 1 · Bottom key › Press"]);
     const r = deleteLibraryItem(d, id);
     expect(r.blockedBy).toHaveLength(2);
     expect(r.draft.map!.actionLibrary).toHaveLength(1);

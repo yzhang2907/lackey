@@ -8,7 +8,7 @@ let app: ReturnType<typeof mount> | undefined;
 beforeEach(() => { setLang("en"); resetMocks(); });
 afterEach(() => { vi.restoreAllMocks(); if (app) unmount(app); app = undefined; document.body.innerHTML = ""; });
 
-/** 挂载并等异步加载（状态、设置、版本）落定。 */
+/** Mount and wait for the async loads (state, settings, version) to settle. */
 async function render() {
   app = mount(UpdateCard, { target: document.body });
   await new Promise((r) => setTimeout(r, 0));
@@ -68,7 +68,7 @@ describe("update card", () => {
   });
   it("renders the remaining states", async () => {
     const cases: [Parameters<typeof setMockUpdate>[0], string][] = [
-      [{ state: "error", message: "下载失败：网络不通" }, "下载失败：网络不通"],
+      [{ state: "error", message: "Download failed: network unreachable" }, "Download failed: network unreachable"],
       [{ state: "upToDate" }, "You're up to date"],
       [{ state: "checking" }, "Checking…"],
       [{ state: "installing" }, "Installing…"],
@@ -115,7 +115,7 @@ describe("update card", () => {
     let resolve!: (s: Awaited<ReturnType<typeof api.updateStatus>>) => void;
     vi.spyOn(api, "updateStatus").mockReturnValueOnce(new Promise((r) => { resolve = r; }));
     app = mount(UpdateCard, { target: document.body });
-    await new Promise((r) => setTimeout(r, 0)); // 等订阅注册
+    await new Promise((r) => setTimeout(r, 0)); // wait for the subscription to register
     emitMockUpdate({ state: "installing" });
     resolve({ state: "idle" });
     await new Promise((r) => setTimeout(r, 0));
@@ -130,13 +130,13 @@ describe("update card", () => {
   });
   it("unsubscribes when unmounted before subscribeUpdate resolves", async () => {
     app = mount(UpdateCard, { target: document.body });
-    unmount(app); app = undefined; // 订阅 promise 还没落定
+    unmount(app); app = undefined; // the subscription promise has not settled yet
     await new Promise((r) => setTimeout(r, 0));
     expect(mockUpdateHandlerCount()).toBe(0);
   });
   it("disables the install button as soon as it is clicked, so a double click installs once", async () => {
     setMockUpdate({ state: "available", version: "0.2.0" });
-    // 调用一直不结束（真机上下载要一会儿），Rust 的下载状态也还没推过来
+    // The call never finishes (a real download takes a while), and Rust has not pushed the download state yet
     const install = vi.spyOn(api, "installUpdate").mockReturnValue(new Promise(() => {}));
     await render();
     const btn = button("Download and install")!;
@@ -152,7 +152,7 @@ describe("update card", () => {
     const install = vi.spyOn(api, "installUpdate").mockReturnValueOnce(new Promise((_, r) => { reject = r; }));
     await render();
     click(button("Download and install")!);
-    // Rust：下载中，失败后把状态恢复成"有新版本"，再让调用以错误结束
+    // Rust: downloading; on failure it puts the state back to "New version available", then ends the call with an error
     emitMockUpdate({ state: "downloading", downloaded: 1048576, total: 4194304 });
     flushSync();
     expect(button("Download and install")).toBeUndefined();
@@ -165,7 +165,7 @@ describe("update card", () => {
     const again = button("Download and install")!;
     expect(again.disabled).toBe(false);
     expect(button("Check for updates")!.disabled).toBe(false);
-    // 直接再点一次就重试，不用先检查
+    // Clicking again retries directly, without checking first
     click(again);
     expect(install).toHaveBeenCalledTimes(2);
   });

@@ -1,71 +1,71 @@
-# 组合键录制、APP 编辑器、宏编辑器 · 第 4 期实施计划
+# Combo recording, APP editor, macro editor · Phase 4 implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 键码面板的"组合键 / APP / 宏"三个分类从占位变成可用：录真实键盘得到组合键；维护功能库里的应用（可从当前窗口列表挑）与宏（APP / 等待 / 组合键三种步骤，可录制）；分配给手势仍走现有的 `library` 引用。
+**Goal:** Turn the three palette categories "Combo / APP / Macro" from placeholders into working features: record a combo from the real keyboard; maintain the apps (which can be picked from the current window list) and macros (three kinds of steps, APP / wait / combo, recordable) in the action library; assignment to gestures still uses the existing `library` reference.
 
-**Architecture:** 功能库就是键位文件里的 `actionLibrary[]`（`NamedHostAction { id: UUID, name, slot 0–15, action: application | macro }`），编辑全部走草稿 reducer。组合键录制是纯前端：`KeyboardEvent.code → HID usage` 查表，修饰键用 `0xE0–0xE7`。窗口列表由 Rust 新命令 `list_windows` 用 X11 EWMH 读 `_NET_CLIENT_LIST` + `WM_CLASS` + `_NET_WM_NAME` + `_NET_WM_PID`（复用 `crates/wm` 的连接代码）；非 Linux 返回空列表与原因。APP 编辑器是键位页上的对话框，宏编辑器是整页（与光环编辑器同构）。
+**Architecture:** The action library is `actionLibrary[]` in the keymap file (`NamedHostAction { id: UUID, name, slot 0–15, action: application | macro }`), and all editing goes through the draft reducer. Combo recording is purely frontend: a `KeyboardEvent.code → HID usage` lookup table, with modifiers using `0xE0–0xE7`. The window list comes from a new Rust command `list_windows`, which uses X11 EWMH to read `_NET_CLIENT_LIST` + `WM_CLASS` + `_NET_WM_NAME` + `_NET_WM_PID` (reusing the connection code of `crates/wm`); off Linux it returns an empty list and the reason. The APP editor is a dialog on the keymap page, and the macro editor is a full page (built like the halo editor).
 
-**Tech Stack:** Svelte 5 + TypeScript + vitest（`ui/`），Rust（`crates/wm`、`apps/halokey`，x11rb 已是 wm 的依赖）。
+**Tech Stack:** Svelte 5 + TypeScript + vitest (`ui/`), Rust (`crates/wm`, `apps/halokey`; x11rb is already a dependency of wm).
 
-**Spec:** `docs/superpowers/specs/2026-10-17-settings-ui-redesign-design.md` §4.4（组合键 / APP / 宏三段）、§8 `list_windows`、§12 第 4 期。
+**Spec:** `docs/superpowers/specs/2026-10-17-settings-ui-redesign-design.md` §4.4 (the combo / APP / macro parts), §8 `list_windows`, §12 phase 4.
 
 ## Global Constraints
 
-- 功能库规则不变（Rust `NamedHostAction::validate`）：名称 1–80 字、`slot` 0–15、`id` 必须是 UUID（8-4-4-4-12）、动作只能是 `application` 或 `macro`；应用名称 ≤ 200 字且 `bundleIdentifier` / `path` 至少一个非空；宏 1–32 步，`delay` 0.05–10 秒；键盘条目经 `validate_entries`（键码表见 `isAllowedKeyboardCode`）。前端编辑器先按同样规则给中文提示，Rust 校验是最后一道门。
-- Linux 上 `ApplicationTarget.bundleIdentifier` = WM_CLASS 的 class 或 instance（不区分大小写），`path` = 可执行文件路径，`name` 只做显示（`crates/wm/src/lib.rs` 文件头）。
-- 组合键：最多 4 个修饰键 + 1 个主键；条目顺序 = 修饰键在前（按 `0xE0..0xE7` 升序）、主键最后，与 `press_order` 一致。
-- 分类顺序与面板布局不变；组合键分类在手势模式与动作模式（光环 / 宏编辑器复用）都可用；APP / 宏分类在动作模式下产出内联动作（第 3 期已定）。
-- 新增字符串全部经 `t()` 并进英文表；i18n 扫描测试会拦截 `.svelte` 模板里的中文字面量。
-- 每个任务结束：`npm test`、`npm run check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`python3 tools/check_docs.py` 全绿；提交英文，末尾 `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`。
-- 不新增依赖（`crypto.randomUUID()` 是 WebKitGTK / Node 22 都有的内置 API）。
-- 开发：`cd ui && npm run dev`（5177）+ `cargo run -p halokey-app --no-default-features`；发布：`npm run build` 后 `cargo build --release -p halokey-app`。
+- The action library rules do not change (Rust `NamedHostAction::validate`): name 1–80 characters, `slot` 0–15, `id` must be a UUID (8-4-4-4-12), the action can only be `application` or `macro`; an application name is ≤ 200 characters and at least one of `bundleIdentifier` / `path` is non-empty; a macro has 1–32 steps, `delay` 0.05–10 seconds; keyboard entries go through `validate_entries` (for the keycode table see `isAllowedKeyboardCode`). The frontend editors first show readable messages based on the same rules, and Rust validation is the last gate.
+- On Linux, `ApplicationTarget.bundleIdentifier` = the class or instance of WM_CLASS (case-insensitive), `path` = the executable path, and `name` is only for display (see the header of `crates/wm/src/lib.rs`).
+- Combo: at most 4 modifiers + 1 main key; entry order = modifiers first (ascending by `0xE0..0xE7`), main key last, consistent with `press_order`.
+- The category order and palette layout do not change; the combo category is available in both gesture mode and action mode (reused by the halo / macro editors); in action mode the APP / macro categories produce inline actions (decided in phase 3).
+- All new strings go through `t()` and into the English table; the i18n scan test blocks Chinese literals in `.svelte` templates.
+- At the end of every task: `npm test`, `npm run check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and `python3 tools/check_docs.py` are all green; commits are in English, ending with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`.
+- Add no dependencies (`crypto.randomUUID()` is a built-in API available in both WebKitGTK and Node 22).
+- Development: `cd ui && npm run dev` (5177) + `cargo run -p halokey-app --no-default-features`; release: `cargo build --release -p halokey-app` after `npm run build`.
 
 ## Review Focus
 
-1. **录制时按到不认识的键（IME 组合键、媒体键、`Unidentified`）**：不能把 `null` 写进条目，录制框要提示"不支持这个键"。→ Task 1 `usageFromCode` 返回 `null` 的测试 + Task 3 录制框忽略并提示。
-2. **删除被手势引用的 APP / 宏**：文件不能变成 Rust 会拒绝的状态（`MissingLibraryAction`）。→ Task 2 `deleteLibraryItem` 返回引用列表并拒绝。
-3. **同类动作已有 16 个（slot 0–15 用完）再"添加"**：要提示，不能生成 slot 16。→ Task 2 `nextSlot` 返回 `null` 的测试 + Task 5/6 编辑器提示。
-4. **窗口列表拿不到（Wayland、无 X 连接）**：APP 编辑器仍可手填；提示原因但不报错弹窗。→ Task 4 Rust 返回 `{ windows: [], error }`，Task 5 测试 mock 返回 error 时编辑器仍能保存。
-5. **宏录制模式下设备自己注入的按键被录进去**（halokey 窗口有焦点时按设备键，注入的按键会被录制框捕获）：录制时显示"录制中会捕获设备注入的按键"提示，并提供"清空最后一步"。→ Task 6 录制框文案测试（功能上不可区分，只能提示）。
+1. **Pressing an unknown key while recording (IME composition keys, media keys, `Unidentified`)**: `null` must not be written into the entries, and the recorder must say "That key is not supported". → Task 1 test that `usageFromCode` returns `null` + the Task 3 recorder ignores it and shows the message.
+2. **Deleting an APP / macro referenced by a gesture**: the file must not end up in a state that Rust rejects (`MissingLibraryAction`). → Task 2 `deleteLibraryItem` returns the reference list and refuses.
+3. **"Add" when there are already 16 actions of the same kind (slots 0–15 used up)**: show a message; slot 16 must not be generated. → Task 2 test that `nextSlot` returns `null` + messages in the Task 5/6 editors.
+4. **The window list is unavailable (Wayland, no X connection)**: the APP editor can still be filled in by hand; show the reason but no error popup. → Task 4 Rust returns `{ windows: [], error }`, and a Task 5 test checks that the editor can still save when the mock returns an error.
+5. **Keys injected by the device itself are recorded in macro recording mode** (pressing a device key while the halokey window has focus means the injected keys are captured by the recorder): while recording, show the hint "keys injected by the device are captured during recording", and offer "Remove last step". → Task 6 test of the recorder text (they cannot be told apart functionally, so a hint is all that is possible).
 
 ---
 
-## 文件结构
+## File structure
 
 ```
-ui/src/model/hidcodes.ts              KeyboardEvent.code → HID usage；修饰键集合；usageFromCode
+ui/src/model/hidcodes.ts              KeyboardEvent.code → HID usage; modifier set; usageFromCode
 ui/src/model/__tests__/hidcodes.test.ts
 ui/src/model/draft.ts                 newUuid / nextSlot / upsertLibraryItem / deleteLibraryItem / libraryReferences
-ui/src/model/__tests__/draft.test.ts  追加
-ui/src/components/ComboRecorder.svelte  录制框 + 手动勾修饰键 + 主键选择 + "分配组合键"
-ui/src/components/Palette.svelte      组合键 / APP / 宏分类接入；onEditApp / onEditMacro 入口
-ui/src/components/AppEditor.svelte    对话框：名称、WM_CLASS、可执行路径、窗口列表
-ui/src/pages/MacroEditor.svelte       整页：步骤列表（APP / 等待 / 组合键）、上下移、删除、录制模式
-ui/src/pages/Keymap.svelte            透传 onEditApp / onEditMacro；挂 AppEditor
-ui/src/App.svelte                     路由加 "macro"
+ui/src/model/__tests__/draft.test.ts  additions
+ui/src/components/ComboRecorder.svelte  recorder + manual modifier checkboxes + main key selection + "Assign combo"
+ui/src/components/Palette.svelte      wire up the combo / APP / macro categories; onEditApp / onEditMacro entries
+ui/src/components/AppEditor.svelte    dialog: name, WM_CLASS, executable path, window list
+ui/src/pages/MacroEditor.svelte       full page: step list (APP / wait / combo), move up and down, delete, recording mode
+ui/src/pages/Keymap.svelte            pass onEditApp / onEditMacro through; mount AppEditor
+ui/src/App.svelte                     routing gains "macro"
 ui/src/lib/tauri.ts                   api.listWindows + mock
-ui/src/lib/i18n.ts                    新字符串
+ui/src/lib/i18n.ts                    new strings
 crates/wm/src/x11.rs                  pub fn list_windows() -> Vec<WindowInfo>
-crates/wm/src/lib.rs                  pub struct WindowInfo；pub fn list_windows() 跨平台入口
-apps/halokey/Cargo.toml / src/main.rs halokey-wm 依赖；命令 list_windows
-docs/03-config-format.md (+zh)        actionLibrary 小节补"编辑器与窗口列表"一句
+crates/wm/src/lib.rs                  pub struct WindowInfo; pub fn list_windows() cross-platform entry
+apps/halokey/Cargo.toml / src/main.rs halokey-wm dependency; command list_windows
+docs/03-config-format.md (+zh)        add a sentence on "the editors and the window list" to the actionLibrary section
 ```
 
 ---
 
-### Task 1: `KeyboardEvent.code` → HID 键码表
+### Task 1: `KeyboardEvent.code` → HID keycode table
 
 **Files:**
 - Create: `ui/src/model/hidcodes.ts`
 - Test: `ui/src/model/__tests__/hidcodes.test.ts`
 
 **Interfaces:**
-- `usageFromCode(code: string): number | null`（`"KeyA"` → `0x04`，`"Digit1"` → `0x1E`，`"Enter"` → `0x28`，`"F13"` → `0x68`，`"Numpad1"` → `0x59`，`"ControlLeft"` → `0xE0`，未知 → `null`）
-- `MODIFIER_USAGES: readonly number[]` = `[0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7]`；`isModifier(usage: number): boolean`
-- `comboEntries(modifiers: Iterable<number>, main: number | null): KeyEntry[]`（修饰键升序去重在前，主键在后；主键为 `null` 时只有修饰键）
+- `usageFromCode(code: string): number | null` (`"KeyA"` → `0x04`, `"Digit1"` → `0x1E`, `"Enter"` → `0x28`, `"F13"` → `0x68`, `"Numpad1"` → `0x59`, `"ControlLeft"` → `0xE0`, unknown → `null`)
+- `MODIFIER_USAGES: readonly number[]` = `[0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7]`; `isModifier(usage: number): boolean`
+- `comboEntries(modifiers: Iterable<number>, main: number | null): KeyEntry[]` (modifiers first, ascending and deduplicated, main key last; only modifiers when the main key is `null`)
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -128,14 +128,14 @@ describe("hid codes", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** — `cd ui && npx vitest run src/model/__tests__/hidcodes.test.ts` → 找不到模块。
+- [ ] **Step 2: Run and confirm they fail** — `cd ui && npx vitest run src/model/__tests__/hidcodes.test.ts` → module not found.
 
-- [ ] **Step 3: 实现**
+- [ ] **Step 3: Implement**
 
 ```ts
 import type { KeyEntry } from "./keymap";
 
-// 浏览器 KeyboardEvent.code → USB HID 键盘页 usage。只列 Rust `is_allowed_keyboard_code` 接受的键。
+// Browser KeyboardEvent.code → USB HID keyboard page usage. Lists only the keys accepted by Rust `is_allowed_keyboard_code`.
 const FIXED: Record<string, number> = {
   Enter: 0x28, Escape: 0x29, Backspace: 0x2a, Tab: 0x2b, Space: 0x2c, Minus: 0x2d, Equal: 0x2e, BracketLeft: 0x2f, BracketRight: 0x30,
   Backslash: 0x31, IntlHash: 0x32, Semicolon: 0x33, Quote: 0x34, Backquote: 0x35, Comma: 0x36, Period: 0x37, Slash: 0x38, CapsLock: 0x39,
@@ -162,7 +162,7 @@ export function usageFromCode(code: string): number | null {
 export const MODIFIER_USAGES: readonly number[] = [0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7];
 export const isModifier = (usage: number) => usage >= 0xe0 && usage <= 0xe7;
 
-/** 修饰键升序去重在前、主键在后，与 Rust 的 press_order 一致。 */
+/** Modifiers first, ascending and deduplicated, main key last, consistent with Rust's press_order. */
 export function comboEntries(modifiers: Iterable<number>, main: number | null): KeyEntry[] {
   const mods = [...new Set(modifiers)].filter(isModifier).sort((a, b) => a - b);
   const entries: KeyEntry[] = mods.map((code) => ({ type: 2, code }));
@@ -171,31 +171,31 @@ export function comboEntries(modifiers: Iterable<number>, main: number | null): 
 }
 ```
 
-- [ ] **Step 4: 运行测试** → 全绿；`npm run check` 0 错。
-- [ ] **Step 5: 提交** `git add ui && git commit -m "feat(ui): browser key codes to HID usages and combo entry builder"`（带 Co-Authored-By）。
+- [ ] **Step 4: Run the tests** → all green; `npm run check` 0 errors.
+- [ ] **Step 5: Commit** `git add ui && git commit -m "feat(ui): browser key codes to HID usages and combo entry builder"` (with Co-Authored-By).
 
 ---
 
-### Task 2: 草稿 reducer — 功能库的增删改与引用检查
+### Task 2: Draft reducer — adding, deleting and changing action library items, and the reference check
 
 **Files:**
 - Modify: `ui/src/model/draft.ts`
 - Test: `ui/src/model/__tests__/draft.test.ts`
 
 **Interfaces:**
-- `newUuid(): string`（`crypto.randomUUID()`）
-- `nextSlot(map: HostKeymap, kind: "application" | "macro"): number | null`（同类里最小未用的 0–15；满了 `null`）
-- `upsertLibraryItem(d: Draft, item: NamedHostAction): Draft`（按 `id` 替换或追加；dirty）
-- `libraryReferences(map: HostKeymap, id: string): string[]`（与 `haloReferences` 同格式：`"顶部按键 › 单击"`、`"Layer 2 · 中间按键 › 长按"`；光环选项不会引用功能库，不扫）
+- `newUuid(): string` (`crypto.randomUUID()`)
+- `nextSlot(map: HostKeymap, kind: "application" | "macro"): number | null` (the lowest unused 0–15 within the same kind; `null` when full)
+- `upsertLibraryItem(d: Draft, item: NamedHostAction): Draft` (replace or append by `id`; dirty)
+- `libraryReferences(map: HostKeymap, id: string): string[]` (same format as `haloReferences`: `"顶部按键 › 单击"`, `"Layer 2 · 中间按键 › 长按"`; halo options never reference the action library, so they are not scanned)
 - `deleteLibraryItem(d: Draft, id: string): { draft: Draft; blockedBy: string[] }`
-- `libraryItems(map: HostKeymap, kind: "application" | "macro"): NamedHostAction[]`（按 slot 排序）
+- `libraryItems(map: HostKeymap, kind: "application" | "macro"): NamedHostAction[]` (sorted by slot)
 
-- [ ] **Step 1: 写失败的测试（追加到 `draft.test.ts`）**
+- [ ] **Step 1: Write the failing tests (append to `draft.test.ts`)**
 
 ```ts
 import { newUuid, nextSlot, upsertLibraryItem, deleteLibraryItem, libraryReferences, libraryItems } from "../draft";
 import type { NamedHostAction } from "../keymap";
-// …import 列表
+// … import list
 
 describe("draft action library", () => {
   const loadApps = (): HostKeymap => JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/switch-apps-and-macro.json"), "utf8"));
@@ -237,14 +237,14 @@ describe("draft action library", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → 函数不存在。
+- [ ] **Step 2: Run and confirm they fail** → the functions do not exist.
 
-- [ ] **Step 3: 实现（追加到 `draft.ts`）**
+- [ ] **Step 3: Implement (append to `draft.ts`)**
 
 ```ts
 import type { NamedHostAction } from "./keymap";
 
-// ---- 功能库（应用 / 宏）----
+// ---- Action library (apps / macros) ----
 
 export const newUuid = (): string => crypto.randomUUID();
 
@@ -254,7 +254,7 @@ export function libraryItems(map: HostKeymap, kind: "application" | "macro"): Na
   return (map.actionLibrary ?? []).filter((i) => kindOf(i) === kind).sort((a, b) => a.slot - b.slot);
 }
 
-/** 同类动作内最小的空编号 0–15；满了返回 null。 */
+/** The lowest free number 0–15 among actions of the same kind; returns null when full. */
 export function nextSlot(map: HostKeymap, kind: "application" | "macro"): number | null {
   const used = new Set(libraryItems(map, kind).map((i) => i.slot));
   for (let s = 0; s < 16; s++) if (!used.has(s)) return s;
@@ -270,13 +270,13 @@ export function upsertLibraryItem(d: Draft, item: NamedHostAction): Draft {
   return { ...d, map, dirty: true };
 }
 
-/** 谁在用这个功能库项：基础层与各层的手势动作（光环选项不能引用功能库）。 */
+/** Who uses this library item: gesture actions of the base layer and each layer (halo options cannot reference the library). */
 export function libraryReferences(map: HostKeymap, id: string): string[] {
   const refs: string[] = [];
   const isRef = (a: HostAction | null | undefined) => !!a && "library" in a && (a as { library: { _0: string } }).library._0 === id;
   const scan = (controls: ControlActionMap[], prefix: string) => {
     for (const c of controls) {
-      const name = CONTROL_NAMES[c.index] ?? `控件 ${c.index}`;
+      const name = CONTROL_NAMES[c.index] ?? `Control ${c.index}`;
       if (isRef(c.pressAction)) refs.push(`${prefix}${name} › ${GESTURE_NAME.press}`);
       if (isRef(c.doublePressAction)) refs.push(`${prefix}${name} › ${GESTURE_NAME.double}`);
       if (isRef(c.longPressAction)) refs.push(`${prefix}${name} › ${GESTURE_NAME.long}`);
@@ -298,14 +298,14 @@ export function deleteLibraryItem(d: Draft, id: string): { draft: Draft; blocked
 }
 ```
 
-`GESTURE_NAME` 与 `clone` 已在文件里（第 3 期）。`crypto.randomUUID` 在 jsdom（Node 22）里可用；若 `npm run check` 抱怨类型，`lib` 里加 `"DOM"`（`@tsconfig/svelte` 已含）。
+`GESTURE_NAME` and `clone` are already in the file (phase 3). `crypto.randomUUID` is available in jsdom (Node 22); if `npm run check` complains about types, add `"DOM"` to `lib` (`@tsconfig/svelte` already includes it).
 
-- [ ] **Step 4: 运行测试** → 全绿。
-- [ ] **Step 5: 提交** `git add ui && git commit -m "feat(ui): action-library upsert, slots, references and delete in the draft reducer"`。
+- [ ] **Step 4: Run the tests** → all green.
+- [ ] **Step 5: Commit** `git add ui && git commit -m "feat(ui): action-library upsert, slots, references and delete in the draft reducer"`.
 
 ---
 
-### Task 3: 组合键录制框 + 面板"组合键"分类
+### Task 3: Combo recorder + the palette's "Combo" category
 
 **Files:**
 - Create: `ui/src/components/ComboRecorder.svelte`
@@ -313,13 +313,13 @@ export function deleteLibraryItem(d: Draft, id: string): { draft: Draft; blocked
 - Test: `ui/src/components/__tests__/combo.test.svelte.ts`
 
 **Interfaces:**
-- `ComboRecorder` props：`{ onAssign: (entries: KeyEntry[]) => void; assignLabel?: string }`。
-  - 录制框 `button.rec`（可聚焦，`data-role="combo-rec"`）：聚焦后 `keydown` 一律 `preventDefault`；修饰键加入集合，非修饰键成为主键（替换）；`usageFromCode` 返回 `null` 时不改状态并显示 `t("不支持这个键")`；`Escape`（在录制框里）清空。
-  - 手动区：8 个修饰键复选（`data-mod={usage}`）+ 主键 `<select data-role="combo-main">`（选项来自 `CATEGORIES` 中 common / letters / fkeys / keypad 的键帽，用 `keyName`）。
-  - 预览：`entriesLabel(comboEntries(mods, main))`；"分配组合键"按钮（`data-role="combo-assign"`）在没有任何键时禁用；点击 `onAssign(comboEntries(...))` 并清空。
-- Palette：`category === "combo"` 渲染 `<ComboRecorder onAssign={emitEntries} />`（手势模式写草稿，动作模式回调）。
+- `ComboRecorder` props: `{ onAssign: (entries: KeyEntry[]) => void; assignLabel?: string }`.
+  - Recorder `button.rec` (focusable, `data-role="combo-rec"`): once focused, every `keydown` is `preventDefault`ed; modifiers are added to the set, and a non-modifier becomes the main key (replacing the old one); when `usageFromCode` returns `null`, the state does not change and `t("不支持这个键")` is shown; `Escape` (in the recorder) clears.
+  - Manual area: 8 modifier checkboxes (`data-mod={usage}`) + main key `<select data-role="combo-main">` (options come from the keycaps of common / letters / fkeys / keypad in `CATEGORIES`, using `keyName`).
+  - Preview: `entriesLabel(comboEntries(mods, main))`; the "Assign combo" button (`data-role="combo-assign"`) is disabled when there are no keys; clicking it calls `onAssign(comboEntries(...))` and clears.
+- Palette: `category === "combo"` renders `<ComboRecorder onAssign={emitEntries} />` (gesture mode writes the draft, action mode calls back).
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, it, expect, afterEach } from "vitest";
@@ -378,7 +378,7 @@ describe("combo recorder", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → 找不到模块。
+- [ ] **Step 2: Run and confirm they fail** → module not found.
 
 - [ ] **Step 3: `ComboRecorder.svelte`**
 
@@ -435,21 +435,21 @@ describe("combo recorder", () => {
 </style>
 ```
 
-`entriesLabel` 要从 `labels.ts` 导出（第 2 期已 `export`）。英文表补：`"点这里，然后按下组合键": "Click here, then press the combo"`, `"录制：先按修饰键再按主键；Esc 清空": "Recording: modifiers first, then the main key; Esc clears"`, `"不支持这个键": "That key is not supported"`, `"主键…": "Main key…"`, `"分配组合键": "Assign combo"`。
+`entriesLabel` must be exported from `labels.ts` (`export`ed since phase 2). Add to the English table: `"点这里，然后按下组合键": "Click here, then press the combo"`, `"录制：先按修饰键再按主键；Esc 清空": "Recording: modifiers first, then the main key; Esc clears"`, `"不支持这个键": "That key is not supported"`, `"主键…": "Main key…"`, `"分配组合键": "Assign combo"`.
 
-- [ ] **Step 4: Palette 接入**
+- [ ] **Step 4: Wire into Palette**
 
-`{:else}` 分支之前加：
+Before the `{:else}` branch add:
 
 ```svelte
     {:else if category === "combo"}
       <ComboRecorder onAssign={emitEntries} />
 ```
 
-并 `import ComboRecorder from "./ComboRecorder.svelte";`。
+and `import ComboRecorder from "./ComboRecorder.svelte";`.
 
-- [ ] **Step 5: 运行** `npm test && npm run check && npm run build`；浏览器里：键位页 → 组合键 → 点录制框按 Ctrl+Shift+T → "分配组合键" → 卡片显示 `⌃⇧T`。
-- [ ] **Step 6: 提交** `git add ui && git commit -m "feat(ui): combo recorder with manual fallback in the palette"`。
+- [ ] **Step 5: Run** `npm test && npm run check && npm run build`; in the browser: keymap page → Combo → click the recorder and press Ctrl+Shift+T → "Assign combo" → the card shows `⌃⇧T`.
+- [ ] **Step 6: Commit** `git add ui && git commit -m "feat(ui): combo recorder with manual fallback in the palette"`.
 
 ---
 
@@ -457,18 +457,18 @@ describe("combo recorder", () => {
 
 **Files:**
 - Modify: `crates/wm/src/lib.rs`, `crates/wm/src/x11.rs`, `apps/halokey/Cargo.toml`, `apps/halokey/src/main.rs`, `ui/src/lib/tauri.ts`
-- Test: `crates/wm/src/lib.rs` 的 `#[cfg(test)]`（纯函数 `WindowInfo::dedup_sorted`），`ui/src/lib/__tests__/tauri.test.ts`
+- Test: `#[cfg(test)]` in `crates/wm/src/lib.rs` (the pure function `WindowInfo::dedup_sorted`), `ui/src/lib/__tests__/tauri.test.ts`
 
 **Interfaces:**
-- `halokey_wm::WindowInfo { pub class: String, pub instance: String, pub title: String, pub exe: String }`（serde `camelCase`）
-- `halokey_wm::list_windows() -> Result<Vec<WindowInfo>, String>`：Linux 走 X11（`_NET_CLIENT_LIST` 的每个窗口读 `WM_CLASS`、`_NET_WM_NAME`（UTF8_STRING，退化到 `WM_NAME`）、`_NET_WM_PID` → `/proc/<pid>/exe`），去掉 class 为空的，按 class 去重（保留第一个标题），按 class 排序；非 Linux `Err("此平台还没有窗口列表")`。
-- `WindowInfo::dedup_sorted(items: Vec<WindowInfo>) -> Vec<WindowInfo>`（纯函数，可测）。
-- Tauri 命令 `list_windows() -> ListWindows { windows: Vec<WindowInfo>, error: Option<String> }`（`async`，不碰设备线程）。
-- 前端 `api.listWindows(): Promise<{ windows: WindowInfo[]; error: string | null }>`；mock 返回两个假窗口 `[{ class: "google-chrome", instance: "google-chrome", title: "Chrome", exe: "/usr/bin/google-chrome" }, { class: "org.gnome.TextEditor", instance: "gnome-text-editor", title: "Text Editor", exe: "/usr/bin/gnome-text-editor" }]`。
+- `halokey_wm::WindowInfo { pub class: String, pub instance: String, pub title: String, pub exe: String }` (serde `camelCase`)
+- `halokey_wm::list_windows() -> Result<Vec<WindowInfo>, String>`: Linux uses X11 (for each window in `_NET_CLIENT_LIST`, read `WM_CLASS`, `_NET_WM_NAME` (UTF8_STRING, falling back to `WM_NAME`), `_NET_WM_PID` → `/proc/<pid>/exe`), dropping entries with an empty class, deduplicating by class (keeping the first title) and sorting by class; off Linux `Err("No window list on this platform yet")`.
+- `WindowInfo::dedup_sorted(items: Vec<WindowInfo>) -> Vec<WindowInfo>` (pure function, testable).
+- Tauri command `list_windows() -> ListWindows { windows: Vec<WindowInfo>, error: Option<String> }` (`async`, does not touch the device thread).
+- Frontend `api.listWindows(): Promise<{ windows: WindowInfo[]; error: string | null }>`; the mock returns two fake windows `[{ class: "google-chrome", instance: "google-chrome", title: "Chrome", exe: "/usr/bin/google-chrome" }, { class: "org.gnome.TextEditor", instance: "gnome-text-editor", title: "Text Editor", exe: "/usr/bin/gnome-text-editor" }]`.
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
-`crates/wm/src/lib.rs` 末尾：
+End of `crates/wm/src/lib.rs`:
 
 ```rust
 #[cfg(test)]
@@ -491,7 +491,7 @@ mod tests {
 }
 ```
 
-`ui/src/lib/__tests__/tauri.test.ts` 追加：
+Append to `ui/src/lib/__tests__/tauri.test.ts`:
 
 ```ts
   it("mock window list has classes", async () => {
@@ -501,29 +501,29 @@ mod tests {
   });
 ```
 
-Run: `cargo test -p halokey-wm 2>&1 | grep -E "^error|cannot find"`；`npx vitest run src/lib/__tests__/tauri.test.ts` → 都失败。
+Run: `cargo test -p halokey-wm 2>&1 | grep -E "^error|cannot find"`; `npx vitest run src/lib/__tests__/tauri.test.ts` → both fail.
 
-- [ ] **Step 2: 实现 wm**
+- [ ] **Step 2: Implement wm**
 
-`crates/wm/Cargo.toml` 加 `serde = { version = "1", features = ["derive"] }`（workspace 里已有 serde，版本同其它 crate）。`lib.rs`：
+Add `serde = { version = "1", features = ["derive"] }` to `crates/wm/Cargo.toml` (serde is already in the workspace, same version as the other crates). `lib.rs`:
 
 ```rust
 use serde::{Deserialize, Serialize};
 
-/// 当前打开的一个顶层窗口，供 APP 编辑器挑选。
+/// A top-level window that is currently open, for the APP editor to pick from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowInfo {
-    /// WM_CLASS 的 class（Linux 上写进 `bundleIdentifier`）。
+    /// The class of WM_CLASS (written to `bundleIdentifier` on Linux).
     pub class: String,
     pub instance: String,
     pub title: String,
-    /// `/proc/<pid>/exe`，拿不到为空。
+    /// `/proc/<pid>/exe`, empty if unavailable.
     pub exe: String,
 }
 
 impl WindowInfo {
-    /// 去掉没有 class 的，按 class 去重（保留先出现的标题），按 class 不区分大小写排序。
+    /// Drop entries without a class, deduplicate by class (keeping the title that appears first), and sort by class case-insensitively.
     pub fn dedup_sorted(items: Vec<WindowInfo>) -> Vec<WindowInfo> {
         let mut seen = std::collections::HashSet::new();
         let mut out: Vec<WindowInfo> = items
@@ -536,7 +536,7 @@ impl WindowInfo {
     }
 }
 
-/// 列出当前顶层窗口；没有后端时返回原因。
+/// List the current top-level windows; returns the reason when there is no backend.
 pub fn list_windows() -> Result<Vec<WindowInfo>, String> {
     #[cfg(target_os = "linux")]
     {
@@ -544,15 +544,15 @@ pub fn list_windows() -> Result<Vec<WindowInfo>, String> {
     }
     #[cfg(not(target_os = "linux"))]
     {
-        Err("此平台还没有窗口列表".to_string())
+        Err("No window list on this platform yet".to_string())
     }
 }
 ```
 
-`x11.rs` 加（独立短连接，不复用 `X11Launcher`，因为启动器实例在设备线程里）：
+Add to `x11.rs` (a separate short-lived connection, not reusing `X11Launcher`, because the launcher instance lives in the device thread):
 
 ```rust
-/// 枚举 `_NET_CLIENT_LIST` 里的窗口：WM_CLASS、标题、可执行文件。
+/// Enumerate the windows in `_NET_CLIENT_LIST`: WM_CLASS, title, executable.
 pub fn list_windows() -> Result<Vec<crate::WindowInfo>, Box<dyn std::error::Error>> {
     let (conn, screen) = x11rb::connect(None)?;
     let root = conn.setup().roots[screen].root;
@@ -600,11 +600,11 @@ pub fn list_windows() -> Result<Vec<crate::WindowInfo>, Box<dyn std::error::Erro
 }
 ```
 
-（`WmClass::get(...).reply()` 返回 `Result<Option<WmClass>>`，所以 `.ok().flatten()` 的写法要按实际类型调整；x11rb 0.14 的 `WmClass::get` 返回 `Result<WmClassCookie>`，`reply()` 返回 `Result<Option<WmClass>>`。）
+(`WmClass::get(...).reply()` returns `Result<Option<WmClass>>`, so the `.ok().flatten()` form must be adjusted to the actual types; in x11rb 0.14 `WmClass::get` returns `Result<WmClassCookie>`, and `reply()` returns `Result<Option<WmClass>>`.)
 
-- [ ] **Step 3: 应用命令与前端桥**
+- [ ] **Step 3: App command and frontend bridge**
 
-`apps/halokey/Cargo.toml` 加 `halokey-wm = { path = "../../crates/wm" }`。`main.rs`：
+Add `halokey-wm = { path = "../../crates/wm" }` to `apps/halokey/Cargo.toml`. `main.rs`:
 
 ```rust
 #[derive(Serialize)]
@@ -614,7 +614,7 @@ struct ListWindows {
     error: Option<String>,
 }
 
-/// 当前顶层窗口列表，供 APP 编辑器挑选；拿不到时给原因而不是失败。
+/// List of current top-level windows, for the APP editor to pick from; when unavailable, gives the reason instead of failing.
 #[tauri::command]
 async fn list_windows() -> ListWindows {
     match halokey_wm::list_windows() {
@@ -624,20 +624,20 @@ async fn list_windows() -> ListWindows {
 }
 ```
 
-注册到 `generate_handler!`。`tauri.ts`：
+Register it in `generate_handler!`. `tauri.ts`:
 
 ```ts
 export type WindowInfo = { class: string; instance: string; title: string; exe: string };
-// api 里：
+// in api:
   listWindows: (): Promise<{ windows: WindowInfo[]; error: string | null }> => isTauri() ? invoke("list_windows") : Promise.resolve({ windows: [{ class: "google-chrome", instance: "google-chrome", title: "Chrome", exe: "/usr/bin/google-chrome" }, { class: "org.gnome.TextEditor", instance: "gnome-text-editor", title: "Text Editor", exe: "/usr/bin/gnome-text-editor" }], error: null }),
 ```
 
-- [ ] **Step 4: 验证** `cargo test -p halokey-wm`、`cargo clippy --workspace --all-targets -- -D warnings`、`npm test`；本机：`cargo run -p halokey-cli -- --help` 不需要改。真机：下一任务的 APP 编辑器里点"从窗口列表选"能看到当前打开的窗口（GNOME/X11）。
-- [ ] **Step 5: 提交** `git add -A && git commit -m "feat(wm,app): list top-level X11 windows for the APP editor"`。
+- [ ] **Step 4: Verify** `cargo test -p halokey-wm`, `cargo clippy --workspace --all-targets -- -D warnings`, `npm test`; on this machine: `cargo run -p halokey-cli -- --help` needs no change. Hardware: in the APP editor of the next task, "Pick from open windows" shows the currently open windows (GNOME/X11).
+- [ ] **Step 5: Commit** `git add -A && git commit -m "feat(wm,app): list top-level X11 windows for the APP editor"`.
 
 ---
 
-### Task 5: APP 编辑器对话框 + 面板"APP"分类
+### Task 5: APP editor dialog + the palette's "APP" category
 
 **Files:**
 - Create: `ui/src/components/AppEditor.svelte`
@@ -645,11 +645,11 @@ export type WindowInfo = { class: string; instance: string; title: string; exe: 
 - Test: `ui/src/pages/__tests__/app-editor.test.svelte.ts`
 
 **Interfaces:**
-- `AppEditor` props：`{ draft: Draft (bindable); itemId: string | null; onClose: (savedId: string | null) => void }`；模态对话框（`role="dialog"`，遮罩点外面 = 取消）。字段：名称（`data-role="app-name"`）、WM_CLASS（`data-role="app-class"`，写进 `bundleIdentifier`）、可执行文件路径（`data-role="app-path"`）；"从当前窗口选"区：挂载时 `api.listWindows()`，列表 `button[data-window=<class>]`，点一下把 class / 标题（若名称为空）/ exe 填进去；拿不到时显示 `error` 文案但其余照常。保存：名称非空且 ≤ 200 字，class 与 path 至少一个非空，否则中文提示；新建时 `slot = nextSlot(map, "application")`，满了提示"应用最多 16 个"；`upsertLibraryItem` → `onClose(id)`。删除（编辑已有）→ `deleteLibraryItem`，被引用则显示引用列表。
-- Palette 新 props：`onEditApp?: (id: string | null) => void`、`onEditMacro?: (id: string | null) => void`；APP 分类卡片 `A{slot}` + 名称 + 小字 class，右侧 ✎（`data-edit-app={id}`），末尾"＋ 添加 APP"（`data-role="new-app"`）；手势模式点卡片 = `assignAction({ library: { _0: id } })`，动作模式 = 内联 `item.action`（第 3 期已做）。
-- `Keymap.svelte`：持有 `appEditing: { id: string | null } | null`，渲染 `<AppEditor>`；`onClose(savedId)` 若是新建且 `savedId` 非空 → `assignAction(draft, { library: { _0: savedId } })` 到当前选中手势。
+- `AppEditor` props: `{ draft: Draft (bindable); itemId: string | null; onClose: (savedId: string | null) => void }`; a modal dialog (`role="dialog"`, clicking the backdrop outside = cancel). Fields: name (`data-role="app-name"`), WM_CLASS (`data-role="app-class"`, written to `bundleIdentifier`), executable path (`data-role="app-path"`); "Pick from open windows" area: `api.listWindows()` on mount, a list of `button[data-window=<class>]`, where one click fills in class / title (if the name is empty) / exe; when unavailable, show the `error` text and everything else works as usual. Save: the name must be non-empty and ≤ 200 characters and at least one of class and path non-empty, otherwise show a readable message; for a new item `slot = nextSlot(map, "application")`, with the message "At most 16 apps" when full; `upsertLibraryItem` → `onClose(id)`. Delete (editing an existing one) → `deleteLibraryItem`, showing the reference list if it is referenced.
+- New Palette props: `onEditApp?: (id: string | null) => void`, `onEditMacro?: (id: string | null) => void`; APP category cards are `A{slot}` + name + class in small text, with ✎ on the right (`data-edit-app={id}`) and "＋ Add app" at the end (`data-role="new-app"`); clicking a card in gesture mode = `assignAction({ library: { _0: id } })`, in action mode = inline `item.action` (done in phase 3).
+- `Keymap.svelte`: holds `appEditing: { id: string | null } | null` and renders `<AppEditor>`; on `onClose(savedId)`, if it was new and `savedId` is non-empty → `assignAction(draft, { library: { _0: savedId } })` to the currently selected gesture.
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, it, expect, afterEach } from "vitest";
@@ -705,7 +705,7 @@ describe("APP editor", () => {
     await tick(); flushSync();
     byText("保存")!.click(); flushSync();
     expect(document.body.textContent).toContain("名称不能为空");
-    setInput(document.querySelector("input[data-role=app-name]") as HTMLInputElement, "编辑器");
+    setInput(document.querySelector("input[data-role=app-name]") as HTMLInputElement, "Editor");
     byText("保存")!.click(); flushSync();
     expect(document.body.textContent).toContain("WM_CLASS 和路径至少填一个");
     setInput(document.querySelector("input[data-role=app-class]") as HTMLInputElement, "gnome-text-editor");
@@ -720,7 +720,7 @@ describe("APP editor", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败**。
+- [ ] **Step 2: Run and confirm they fail**.
 
 - [ ] **Step 3: `AppEditor.svelte`**
 
@@ -773,14 +773,14 @@ describe("APP editor", () => {
     <label>WM_CLASS<input data-role="app-class" bind:value={cls} placeholder="google-chrome" /></label>
     <label>{t("可执行文件路径")}<input data-role="app-path" bind:value={path} placeholder="/usr/bin/google-chrome" /></label>
     <div class="windows">
-      <div class="muted">{t("从当前打开的窗口选")}{#if listError}：{listError}{/if}</div>
+      <div class="muted">{t("从当前打开的窗口选")}{#if listError}: {listError}{/if}</div>
       <div class="list">
         {#each windows as w}<button data-window={w.class} onclick={() => pick(w)}><b>{w.class}</b><small>{w.title}</small></button>{/each}
         {#if !windows.length && !listError}<span class="muted">{t("没有找到窗口")}</span>{/if}
       </div>
     </div>
-    {#if problems.length}<p class="bad">{problems.join("；")}</p>{/if}
-    {#if blocked.length}<p class="bad">{t("被以下位置引用，无法删除")}：{blocked.join("、")}</p>{/if}
+    {#if problems.length}<p class="bad">{problems.join("; ")}</p>{/if}
+    {#if blocked.length}<p class="bad">{t("被以下位置引用，无法删除")}: {blocked.join(", ")}</p>{/if}
     <footer>
       {#if existing}<button onclick={remove}>{t("删除")}</button>{/if}
       <button onclick={() => onClose(null)}>{t("取消")}</button>
@@ -805,9 +805,9 @@ describe("APP editor", () => {
 </style>
 ```
 
-- [ ] **Step 4: Palette 的 APP / 宏分类卡片**
+- [ ] **Step 4: APP / macro category cards in Palette**
 
-把现有 `category === "app" || category === "macro"` 分支改为：
+Change the existing `category === "app" || category === "macro"` branch to:
 
 ```svelte
     {:else if category === "app" || category === "macro"}
@@ -828,9 +828,9 @@ describe("APP editor", () => {
       </div>
 ```
 
-props 加 `onEditApp?: (id: string | null) => void; onEditMacro?: (id: string | null) => void;`；`.item.lib` 复用 `.item.halo` 的样式（把选择器改成 `.item.halo, .item.lib`），`.sub { font-size: 10px; opacity: .7; }`。删掉那两行"在本机构建里还没有的功能"。`i18n`：`"编辑 APP": "Edit app"`, `"添加 APP": "Add app"`, `"显示名称": "Display name"`, `"可执行文件路径": "Executable path"`, `"从当前打开的窗口选": "Pick from open windows"`, `"没有找到窗口": "No windows found"`, `"名称不能超过 200 字": "Name must be 200 characters or fewer"`, `"WM_CLASS 和路径至少填一个": "Fill in WM_CLASS or the path"`, `"应用最多 16 个": "At most 16 apps"`, `"删除": "Delete"`, `"保存": "Save"`, `"编辑": "Edit"`, `"新建宏": "New macro"`。
+Props gain `onEditApp?: (id: string | null) => void; onEditMacro?: (id: string | null) => void;`; `.item.lib` reuses the `.item.halo` styles (change the selector to `.item.halo, .item.lib`), `.sub { font-size: 10px; opacity: .7; }`. Delete the two "在本机构建里还没有的功能" lines. `i18n`: `"编辑 APP": "Edit app"`, `"添加 APP": "Add app"`, `"显示名称": "Display name"`, `"可执行文件路径": "Executable path"`, `"从当前打开的窗口选": "Pick from open windows"`, `"没有找到窗口": "No windows found"`, `"名称不能超过 200 字": "Name must be 200 characters or fewer"`, `"WM_CLASS 和路径至少填一个": "Fill in WM_CLASS or the path"`, `"应用最多 16 个": "At most 16 apps"`, `"删除": "Delete"`, `"保存": "Save"`, `"编辑": "Edit"`, `"新建宏": "New macro"`.
 
-- [ ] **Step 5: Keymap 接线**
+- [ ] **Step 5: Keymap wiring**
 
 ```ts
   import AppEditor from "../components/AppEditor.svelte";
@@ -841,14 +841,14 @@ props 加 `onEditApp?: (id: string | null) => void; onEditMacro?: (id: string | 
   }
 ```
 
-模板：`<Palette … onEditApp={(id) => (appEditing = { id })} {onEditMacro} />`，并在 `</div>`（`.keymap`）前 `{#if appEditing}<AppEditor bind:draft itemId={appEditing.id} onClose={closeApp} />{/if}`。`Keymap` props 加 `onEditMacro?: (id: string | null) => void`。`assignAction` 已在 import 里？没有则加。
+Template: `<Palette … onEditApp={(id) => (appEditing = { id })} {onEditMacro} />`, and before the `</div>` (`.keymap`), `{#if appEditing}<AppEditor bind:draft itemId={appEditing.id} onClose={closeApp} />{/if}`. `Keymap` props gain `onEditMacro?: (id: string | null) => void`. Is `assignAction` already imported? Add it if not.
 
-- [ ] **Step 6: 运行** `npm test && npm run check && npm run build`；`cargo build --release -p halokey-app` 后真机：APP 分类 → 添加 APP → 窗口列表里有当前打开的窗口 → 选一个保存 → 分配到键 → 按键切到该窗口。
-- [ ] **Step 7: 提交** `git add -A ui && git commit -m "feat(ui): APP editor dialog with window picker; library cards in the palette"`。
+- [ ] **Step 6: Run** `npm test && npm run check && npm run build`; after `cargo build --release -p halokey-app`, on hardware: APP category → Add app → the window list has the currently open windows → pick one and save → assign it to a key → pressing the key switches to that window.
+- [ ] **Step 7: Commit** `git add -A ui && git commit -m "feat(ui): APP editor dialog with window picker; library cards in the palette"`.
 
 ---
 
-### Task 6: 宏编辑器页面 + 面板"宏"分类 + 路由
+### Task 6: Macro editor page + the palette's "Macro" category + routing
 
 **Files:**
 - Create: `ui/src/pages/MacroEditor.svelte`, `ui/src/model/macro.ts`
@@ -856,22 +856,22 @@ props 加 `onEditApp?: (id: string | null) => void; onEditMacro?: (id: string | 
 - Test: `ui/src/model/__tests__/macro.test.ts`, `ui/src/pages/__tests__/macro-editor.test.svelte.ts`
 
 **Interfaces:**
-- `macro.ts`：
+- `macro.ts`:
   - `type MacroStepKind = "keyboard" | "application" | "delay"`
-  - `stepLabel(step: MacroStep, apps: NamedHostAction[]): string`（`⌃⇧T` / `切换到 Chrome` / `等待 0.3 秒`）
-  - `macroProblems(name: string, steps: MacroStep[]): string[]`（名称为空 / 超 80 字；0 步 / 超过 32 步；等待不在 0.05–10 秒；键盘步为空）
-  - `moveStep(steps, i, delta)`、`removeStep(steps, i)`、`insertStep(steps, i, step)`（纯函数，返回新数组）
-- `MacroEditor` props：`{ draft: Draft (bindable); itemId: string | null; onClose: (savedId: string | null) => void }`。布局：顶栏（返回 / 标题 / 名称 `data-role="macro-name"`）；左：步骤列表（`li[data-step]`，每行 序号 / 类型图标 / `stepLabel` / ↑↓✕，`data-role="step-up|step-down|step-remove"`）；右："添加步骤"三块：
-  - 组合键：`<ComboRecorder assignLabel={t("添加为步骤")} onAssign={(e) => add({ keyboard: { _0: e } })} />`，上方一行提示 `t("录制时 halokey 窗口有焦点，设备注入的按键也会被录进来")`；
-  - APP：当前功能库里的应用按钮（`data-add-app=<id>`，点一下插入内联 `application` 步骤——宏步骤不能引用功能库，复制内容）+ 从窗口列表临时挑（复用 `api.listWindows`，按钮 `data-add-window=<class>`，插入 `{ application: { _0: { bundleIdentifier: class, path: exe, name: title || class } } }`）；
-  - 等待：数字输入 `data-role="delay-seconds"`（默认 0.3，步进 0.05）+ "添加等待"（`data-role="add-delay"`）。
-  - 新步骤插在当前选中步骤之后（无选中则末尾）；"清空最后一步"按钮（`data-role="pop-step"`）。
-  - 底栏：删除宏（编辑已有，被引用则提示）、取消、保存宏（`macroProblems` 为空 → `upsertLibraryItem` with `slot = existing?.slot ?? nextSlot(map, "macro")`，满了提示"宏最多 16 个"）。
-- `App.svelte`：`page` 加 `"macro"`，`openMacro(id)` / `closeMacro(savedId)`（新建成功 → 分配 `{ library: { _0: savedId } }` 到 `returnTo`），`<Keymap … onEditMacro={openMacro} />`。
+  - `stepLabel(step: MacroStep, apps: NamedHostAction[]): string` (`⌃⇧T` / `切换到 Chrome` / `等待 0.3 秒`)
+  - `macroProblems(name: string, steps: MacroStep[]): string[]` (name empty / longer than 80 characters; 0 steps / more than 32 steps; a wait outside 0.05–10 seconds; an empty keyboard step)
+  - `moveStep(steps, i, delta)`, `removeStep(steps, i)`, `insertStep(steps, i, step)` (pure functions returning a new array)
+- `MacroEditor` props: `{ draft: Draft (bindable); itemId: string | null; onClose: (savedId: string | null) => void }`. Layout: top bar (back / title / name `data-role="macro-name"`); left: step list (`li[data-step]`, each row has number / type icon / `stepLabel` / ↑↓✕, `data-role="step-up|step-down|step-remove"`); right: three "Add step" blocks:
+  - Combo: `<ComboRecorder assignLabel={t("添加为步骤")} onAssign={(e) => add({ keyboard: { _0: e } })} />`, with a hint line above it, `t("录制时 halokey 窗口有焦点，设备注入的按键也会被录进来")`;
+  - APP: buttons for the apps in the current action library (`data-add-app=<id>`; one click inserts an inline `application` step — macro steps cannot reference the action library, so the content is copied) + ad hoc picking from the window list (reusing `api.listWindows`, buttons `data-add-window=<class>`, inserting `{ application: { _0: { bundleIdentifier: class, path: exe, name: title || class } } }`);
+  - Wait: number input `data-role="delay-seconds"` (default 0.3, step 0.05) + "Add wait" (`data-role="add-delay"`).
+  - A new step goes after the currently selected step (at the end if none is selected); "Remove last step" button (`data-role="pop-step"`).
+  - Bottom bar: delete macro (when editing an existing one; shows a message if referenced), cancel, save macro (`macroProblems` is empty → `upsertLibraryItem` with `slot = existing?.slot ?? nextSlot(map, "macro")`, with the message "At most 16 macros" when full).
+- `App.svelte`: `page` gains `"macro"`, `openMacro(id)` / `closeMacro(savedId)` (after successful creation → assign `{ library: { _0: savedId } }` to `returnTo`), `<Keymap … onEditMacro={openMacro} />`.
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
-`macro.test.ts`：
+`macro.test.ts`:
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -889,10 +889,10 @@ describe("macro model", () => {
     expect(stepLabel(dl, [])).toBe("等待 0.3 秒");
   });
   it("reports problems", () => {
-    expect(macroProblems("", [])).toEqual(["名称不能为空", "至少要有一步"]);
-    expect(macroProblems("m", [{ delay: { _0: 0.01 } }])).toEqual(["第 1 步等待时间应为 0.05–10 秒"]);
-    expect(macroProblems("m", [{ keyboard: { _0: [] } }])).toEqual(["第 1 步没有按键"]);
-    expect(macroProblems("m", Array.from({ length: 33 }, () => dl))).toEqual(["最多 32 步"]);
+    expect(macroProblems("", [])).toEqual(["Name must not be empty", "At least one step is required"]);
+    expect(macroProblems("m", [{ delay: { _0: 0.01 } }])).toEqual(["The wait in step 1 must be 0.05–10 seconds"]);
+    expect(macroProblems("m", [{ keyboard: { _0: [] } }])).toEqual(["Step 1 has no keys"]);
+    expect(macroProblems("m", Array.from({ length: 33 }, () => dl))).toEqual(["At most 32 steps"]);
     expect(macroProblems("m", [kb, dl, ap])).toEqual([]);
   });
   it("moves, removes and inserts without mutating", () => {
@@ -906,7 +906,7 @@ describe("macro model", () => {
 });
 ```
 
-`macro-editor.test.svelte.ts`：
+`macro-editor.test.svelte.ts`:
 
 ```ts
 import { describe, it, expect, afterEach } from "vitest";
@@ -936,8 +936,8 @@ describe("macro editor", () => {
     await tick(); flushSync();
     expect(document.body.textContent).toContain("设备注入的按键也会被录进来");
     byText("保存宏")!.click(); flushSync();
-    expect(document.body.textContent).toContain("名称不能为空");
-    setInput(document.querySelector("input[data-role=macro-name]") as HTMLInputElement, "打开并输入");
+    expect(document.body.textContent).toContain("Name must not be empty");
+    setInput(document.querySelector("input[data-role=macro-name]") as HTMLInputElement, "Open and type");
     (document.querySelector("button[data-add-window='google-chrome']") as HTMLButtonElement).click(); flushSync();
     setInput(document.querySelector("input[data-role=delay-seconds]") as HTMLInputElement, "0.5");
     (document.querySelector("[data-role=add-delay]") as HTMLButtonElement).click(); flushSync();
@@ -952,7 +952,7 @@ describe("macro editor", () => {
     byText("保存宏")!.click(); flushSync();
     expect(closed).toHaveLength(1);
     const item = draft.v.map!.actionLibrary![0]!;
-    expect(item.name).toBe("打开并输入");
+    expect(item.name).toBe("Open and type");
     expect(item.slot).toBe(0);
     expect(item.action).toEqual({ macro: { _0: [
       { application: { _0: { bundleIdentifier: "google-chrome", path: "/usr/bin/google-chrome", name: "Chrome" } } },
@@ -964,12 +964,12 @@ describe("macro editor", () => {
     setLang("zh");
     let d = loadSaved(initialDraft(), load());
     const id = "55555555-5555-4555-8555-555555555555";
-    d = { ...d, map: { ...d.map!, actionLibrary: [{ id, name: "宏一", slot: 0, action: { macro: { _0: [{ delay: { _0: 0.3 } }, { keyboard: { _0: [{ type: 2, code: 0x28 }] } }] } } }] } };
+    d = { ...d, map: { ...d.map!, actionLibrary: [{ id, name: "Macro one", slot: 0, action: { macro: { _0: [{ delay: { _0: 0.3 } }, { keyboard: { _0: [{ type: 2, code: 0x28 }] } }] } } }] } };
     d = { ...d, map: { ...d.map!, controls: d.map!.controls.map((c, i) => (i === 1 ? { ...c, longPressAction: { library: { _0: id } } } : c)) } };
     const draft = $state<{ v: Draft }>({ v: d });
     app = mount(MacroEditor, { target: document.body, props: { get draft() { return draft.v; }, set draft(dd: Draft) { draft.v = dd; }, itemId: id, onClose: () => {} } });
     await tick(); flushSync();
-    expect((document.querySelector("input[data-role=macro-name]") as HTMLInputElement).value).toBe("宏一");
+    expect((document.querySelector("input[data-role=macro-name]") as HTMLInputElement).value).toBe("Macro one");
     ([...document.querySelectorAll("[data-role=step-down]")][0] as HTMLButtonElement).click(); flushSync();
     expect(document.querySelectorAll("li[data-step]")[0]!.textContent).toContain("Enter");
     byText("删除宏")!.click(); flushSync();
@@ -978,7 +978,7 @@ describe("macro editor", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → 两个文件找不到模块。
+- [ ] **Step 2: Run and confirm they fail** → neither file finds its module.
 
 - [ ] **Step 3: `macro.ts`**
 
@@ -1000,12 +1000,12 @@ export function stepLabel(step: MacroStep, _apps: NamedHostAction[]): string {
 export function macroProblems(name: string, steps: MacroStep[]): string[] {
   const p: string[] = [];
   const n = name.trim();
-  if (!n) p.push("名称不能为空"); else if ([...n].length > 80) p.push("名称不能超过 80 字");
-  if (!steps.length) p.push("至少要有一步");
-  if (steps.length > 32) { p.push("最多 32 步"); return p; }
+  if (!n) p.push("Name must not be empty"); else if ([...n].length > 80) p.push("Name must be 80 characters or fewer");
+  if (!steps.length) p.push("At least one step is required");
+  if (steps.length > 32) { p.push("At most 32 steps"); return p; }
   steps.forEach((s, i) => {
-    if ("delay" in s) { const d = (s as { delay: { _0: number } }).delay._0; if (!Number.isFinite(d) || d < 0.05 || d > 10) p.push(`第 ${i + 1} 步等待时间应为 0.05–10 秒`); }
-    if ("keyboard" in s && !(s as { keyboard: { _0: KeyEntry[] } }).keyboard._0.length) p.push(`第 ${i + 1} 步没有按键`);
+    if ("delay" in s) { const d = (s as { delay: { _0: number } }).delay._0; if (!Number.isFinite(d) || d < 0.05 || d > 10) p.push(`The wait in step ${i + 1} must be 0.05–10 seconds`); }
+    if ("keyboard" in s && !(s as { keyboard: { _0: KeyEntry[] } }).keyboard._0.length) p.push(`Step ${i + 1} has no keys`);
   });
   return p;
 }
@@ -1021,7 +1021,7 @@ export const removeStep = (steps: MacroStep[], i: number): MacroStep[] => steps.
 export const insertStep = (steps: MacroStep[], at: number, step: MacroStep): MacroStep[] => [...steps.slice(0, at), step, ...steps.slice(at)];
 ```
 
-（`macroProblems` 的中文是数据字符串，与 `haloProblems` 一样留给第 5 期做结构化 i18n。）
+(The `macroProblems` messages are data strings that do not go through `t()`; as with `haloProblems`, structured i18n is left for phase 5.)
 
 - [ ] **Step 4: `MacroEditor.svelte`**
 
@@ -1086,7 +1086,7 @@ export const insertStep = (steps: MacroStep[], at: number, step: MacroStep): Mac
   </header>
   <section class="body">
     <div class="steps">
-      <div class="muted">{t("步骤")}（{steps.length}/32）<button class="small" data-role="pop-step" disabled={!steps.length} onclick={pop}>{t("清空最后一步")}</button></div>
+      <div class="muted">{t("步骤")} ({steps.length}/32)<button class="small" data-role="pop-step" disabled={!steps.length} onclick={pop}>{t("清空最后一步")}</button></div>
       <ol>
         {#each steps as s, i}
           <li data-step={i} class:on={i === selected}>
@@ -1116,8 +1116,8 @@ export const insertStep = (steps: MacroStep[], at: number, step: MacroStep): Mac
     </div>
   </section>
   <footer>
-    {#if problems.length}<span class="bad">{problems.join("；")}</span>{/if}
-    {#if blocked.length}<span class="bad">{t("被以下位置引用，无法删除")}：{blocked.join("、")}</span>{/if}
+    {#if problems.length}<span class="bad">{problems.join("; ")}</span>{/if}
+    {#if blocked.length}<span class="bad">{t("被以下位置引用，无法删除")}: {blocked.join(", ")}</span>{/if}
     {#if existing}<button onclick={remove}>{t("删除宏")}</button>{/if}
     <button onclick={() => onClose(null)}>{t("取消")}</button>
     <button class="primary" onclick={save}>{t("保存宏")}</button>
@@ -1149,11 +1149,11 @@ export const insertStep = (steps: MacroStep[], at: number, step: MacroStep): Mac
 </style>
 ```
 
-`i18n` 补：`"编辑宏": "Edit macro"`, `"宏名称": "Macro name"`, `"步骤": "Steps"`, `"清空最后一步": "Remove last step"`, `"右边添加步骤；新步骤插在选中步骤之后": "Add steps on the right; new steps go after the selected one"`, `"录制时 halokey 窗口有焦点，设备注入的按键也会被录进来": "While recording, keys injected by the device into this focused window are captured too"`, `"添加为步骤": "Add as step"`, `"等待": "Wait"`, `"添加等待": "Add wait"`, `"宏最多 16 个": "At most 16 macros"`, `"删除宏": "Delete macro"`, `"保存宏": "Save macro"`。
+Add to `i18n`: `"编辑宏": "Edit macro"`, `"宏名称": "Macro name"`, `"步骤": "Steps"`, `"清空最后一步": "Remove last step"`, `"右边添加步骤；新步骤插在选中步骤之后": "Add steps on the right; new steps go after the selected one"`, `"录制时 halokey 窗口有焦点，设备注入的按键也会被录进来": "While recording, keys injected by the device into this focused window are captured too"`, `"添加为步骤": "Add as step"`, `"等待": "Wait"`, `"添加等待": "Add wait"`, `"宏最多 16 个": "At most 16 macros"`, `"删除宏": "Delete macro"`, `"保存宏": "Save macro"`.
 
-- [ ] **Step 5: `App.svelte` 路由**
+- [ ] **Step 5: `App.svelte` routing**
 
-`page` 类型加 `"macro"`；复用光环的 `editing` 结构：
+Add `"macro"` to the `page` type; reuse the halo's `editing` structure:
 
 ```ts
   let editing = $state<{ kind: "halo" | "macro"; id: string | null; wasNew: boolean; returnTo: Selection } | null>(null);
@@ -1168,50 +1168,50 @@ export const insertStep = (steps: MacroStep[], at: number, step: MacroStep): Mac
   }
 ```
 
-模板：`{:else if page === "macro"}<MacroEditor bind:draft itemId={editing?.id ?? null} onClose={closeEditor} />`；光环分支改用 `closeEditor`；`<Keymap … onEditHalo={openHalo} onEditMacro={openMacro} />`；`TopBar page={page === "keymap" || page === "halo" || page === "macro" ? "keymap" : page}`。
+Template: `{:else if page === "macro"}<MacroEditor bind:draft itemId={editing?.id ?? null} onClose={closeEditor} />`; the halo branch uses `closeEditor` instead; `<Keymap … onEditHalo={openHalo} onEditMacro={openMacro} />`; `TopBar page={page === "keymap" || page === "halo" || page === "macro" ? "keymap" : page}`.
 
-- [ ] **Step 6: 运行** `npm test && npm run check && npm run build`；浏览器里走一遍新建宏。
-- [ ] **Step 7: 提交** `git add -A ui && git commit -m "feat(ui): macro editor page with recorded keys, apps and waits"`。
+- [ ] **Step 6: Run** `npm test && npm run check && npm run build`; go through creating a macro once in the browser.
+- [ ] **Step 7: Commit** `git add -A ui && git commit -m "feat(ui): macro editor page with recorded keys, apps and waits"`.
 
 ---
 
-### Task 7: 文档 + 真机清单
+### Task 7: Documentation + hardware checklist
 
 **Files:**
 - Modify: `docs/03-config-format.md`, `docs/03-config-format.zh.md`, `docs/01-architecture.md`, `docs/01-architecture.zh.md`
 
-- [ ] **Step 1: 文档**
+- [ ] **Step 1: Documentation**
 
-`docs/03-config-format.md` §3（Entries and actions）末尾加一段：
+Append a paragraph to the end of `docs/03-config-format.md` §3 (Entries and actions):
 
 ```markdown
 The settings window edits `actionLibrary` through the APP and Macro editors (the APP editor can pick WM_CLASS / executable from the current X11 windows via `list_windows`), and records key combinations from the real keyboard (modifiers `0xE0–0xE7` first, then the main key). Macro steps copy the application inline; they never reference the library.
 ```
 
-中文版对应：
+Counterpart in the Chinese version:
 
 ```markdown
 设置窗口通过 APP 编辑器与宏编辑器维护 `actionLibrary`（APP 编辑器可借 `list_windows` 从当前 X11 窗口里挑 WM_CLASS / 可执行文件），组合键从真实键盘录制（修饰键 `0xE0–0xE7` 在前、主键在后）。宏步骤内联复制应用，不引用功能库。
 ```
 
-`docs/01-architecture.md` 第 4 条里程碑（Halo overlay）末尾追加 "**Combo recording, APP and macro editors 2026-10-18** (phase 4)."，中文版 "**组合键录制、APP 与宏编辑器 2026-10-18**（第 4 期）。"。
+Append to the end of milestone 4 (Halo overlay) in `docs/01-architecture.md` "**Combo recording, APP and macro editors 2026-10-18** (phase 4).", and in the Chinese version "**组合键录制、APP 与宏编辑器 2026-10-18**（第 4 期）。".
 
-- [ ] **Step 2: 全量检查** `python3 tools/check_docs.py && cd ui && npm test && npm run check && npm run build && cd .. && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo build --release -p halokey-app`。
+- [ ] **Step 2: Full check** `python3 tools/check_docs.py && cd ui && npm test && npm run check && npm run build && cd .. && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo build --release -p halokey-app`.
 
-- [ ] **Step 3: 真机清单（本机 GNOME/X11，逐项记录到提交信息）**
+- [ ] **Step 3: Hardware checklist (this machine, GNOME/X11, record each item in the commit message)**
 
-1. 组合键：选"顶部按键 › 单击"→ 组合键 → 点录制框按 `Ctrl+Shift+T` → 卡片显示 `⌃⇧T` → 保存 → 在 Chrome 里按键 1 重新打开关闭的标签页。
-2. 组合键手动：勾"左 Super"+ 主键 `Space`（或任意）→ 分配 → 卡片 `⌘Space`。
-3. 不支持的键：录制框里按媒体键（音量键）→ 提示"不支持这个键"，状态不变。
-4. APP：APP 分类 → 添加 APP → 窗口列表里能看到当前窗口（含 Chrome / 终端）→ 选 Chrome 保存 → 自动分配到当前手势 → 保存到本机 → 按键切到 Chrome；再按一次（Chrome 已在前台）看行为与第 2 期一致。
-5. APP 手填：只填名称与路径 `/usr/bin/gnome-text-editor` → 保存 → 按键能启动 / 切换。
-6. 宏：新建宏"打开并输入"：窗口列表选文本编辑器 → 等待 0.5 → 录 `Ctrl+N` → 等待 0.3 → 录 `h`、`i`（两步）→ 保存 → 分配到旋钮按下 → 保存到本机 → 按旋钮：编辑器打开新文档并输入 hi。
-7. 编辑宏：把第一步下移、删一步、保存；再触发看顺序变化。
-8. 删除保护：删除被引用的 APP / 宏 → 提示引用位置；清掉引用后可删。
-9. 16 个上限：连续添加到第 17 个 APP → 提示"应用最多 16 个"。
-10. 英文界面：三个分类、两个编辑器、录制框文案全英文（校验信息除外，第 5 期）。
+1. Combo: select "Top key › Press" → Combo → click the recorder and press `Ctrl+Shift+T` → the card shows `⌃⇧T` → save → in Chrome, pressing key 1 reopens the closed tab.
+2. Manual combo: check "Left Super" + main key `Space` (or any other) → assign → card `⌘Space`.
+3. Unsupported key: press a media key (volume key) in the recorder → the message "That key is not supported", and the state does not change.
+4. APP: APP category → Add app → the window list shows the current windows (including Chrome / the terminal) → pick Chrome and save → it is automatically assigned to the current gesture → save locally → pressing the key switches to Chrome; press it again (Chrome already in front) and check that the behavior is the same as in phase 2.
+5. APP filled in by hand: fill in only the name and the path `/usr/bin/gnome-text-editor` → save → the key can launch / switch to it.
+6. Macro: create the macro "Open and type": pick the text editor from the window list → wait 0.5 → record `Ctrl+N` → wait 0.3 → record `h`, `i` (two steps) → save → assign to the knob press → save locally → press the knob: the editor opens a new document and types hi.
+7. Edit the macro: move the first step down, delete a step, save; trigger it again and see the order change.
+8. Delete protection: delete a referenced APP / macro → a message shows where it is referenced; it can be deleted after the references are cleared.
+9. The limit of 16: keep adding up to the 17th APP → the message "At most 16 apps".
+10. English interface: the text of the three categories, two editors and the recorder is all in English (except validation messages, phase 5).
 
-- [ ] **Step 4: 提交并推送**
+- [ ] **Step 4: Commit and push**
 
 ```bash
 git add -A && git commit -m "docs: action-library editors and combo recording; phase 4 complete
@@ -1221,14 +1221,14 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>" && git push origin mai
 
 ---
 
-## 自检记录
+## Self-check record
 
-- 规格覆盖：§4.4 组合键（录制 4 修饰 + 1 主键 + "分配组合键"，手动勾选 + 主键）→ Task 1、3；APP 卡片 `A0 A1…`（名称 + WM_CLASS）、"添加 APP" 编辑器（名称、WM_CLASS、路径、从窗口列表挑）→ Task 4、5；宏卡片 `M0…`、"新建宏" 编辑器（APP / 等待 / 组合键，上下移、删除，录制模式）→ Task 6；§8 `list_windows` → Task 4；§12 第 4 期范围。
-- 类型一致性：`usageFromCode / comboEntries / isModifier / MODIFIER_USAGES`（Task 1）在 Task 3 同名；`newUuid / nextSlot / upsertLibraryItem / deleteLibraryItem / libraryReferences / libraryItems`（Task 2）在 Task 5、6 同名；`WindowInfo { class, instance, title, exe }` 在 Rust / TS 同形（camelCase 下字段名本来就是小写单词）；`api.listWindows()` 返回 `{ windows, error }` 在 Task 5、6 同用；`ComboRecorder` 的 `onAssign / assignLabel`（Task 3）在 Task 6 同名；`Palette` 的 `onEditApp / onEditMacro`（Task 5）在 Keymap / App 同名。
-- Review Focus 五项：1 → Task 1 `Unidentified / MediaPlayPause → null` + Task 3 录制框测试；2 → Task 2 `deleteLibraryItem` + Task 5 / 6 删除测试；3 → Task 2 `nextSlot → null` 测试 + Task 5 / 6 提示（真机清单 9）；4 → Task 4 `error` 字段 + Task 5 mock 无窗口时仍可保存（第二个用例手填）；5 → Task 6 文案测试 + "清空最后一步"。
-- 无自动化测试的部分：X11 `list_windows` 本体（需要 X 连接）——真机清单 4；执行时按 Ruling 记录。
+- Spec coverage: §4.4 combo (record 4 modifiers + 1 main key + "Assign combo", manual checkboxes + main key) → Tasks 1, 3; APP cards `A0 A1…` (name + WM_CLASS), "Add app" editor (name, WM_CLASS, path, pick from the window list) → Tasks 4, 5; macro cards `M0…`, "New macro" editor (APP / wait / combo, move up and down, delete, recording mode) → Task 6; §8 `list_windows` → Task 4; §12 phase 4 scope.
+- Type consistency: `usageFromCode / comboEntries / isModifier / MODIFIER_USAGES` (Task 1) have the same names in Task 3; `newUuid / nextSlot / upsertLibraryItem / deleteLibraryItem / libraryReferences / libraryItems` (Task 2) have the same names in Tasks 5, 6; `WindowInfo { class, instance, title, exe }` has the same shape in Rust / TS (under camelCase the field names are already single lowercase words); `api.listWindows()` returning `{ windows, error }` is used in both Tasks 5, 6; `onAssign / assignLabel` of `ComboRecorder` (Task 3) have the same names in Task 6; `onEditApp / onEditMacro` of `Palette` (Task 5) have the same names in Keymap / App.
+- The five Review Focus items: 1 → Task 1 `Unidentified / MediaPlayPause → null` + Task 3 recorder test; 2 → Task 2 `deleteLibraryItem` + Task 5 / 6 delete tests; 3 → Task 2 `nextSlot → null` test + Task 5 / 6 messages (hardware checklist item 9); 4 → Task 4 `error` field + in Task 5, saving still works when the mock has no windows (the second case, filled in by hand); 5 → Task 6 text test + "Remove last step".
+- Parts without automated tests: the X11 `list_windows` itself (needs an X connection) — hardware checklist item 4; record per the Ruling during execution.
 
-## 回填（执行后）
+## Filled in after execution
 
-- 2026-10-18 本机 GNOME/X11 真机清单 1–10 全部通过（用户实测：组合键录制 / 手动组合键 / 不支持的键提示 / 从窗口列表添加 APP 并切换 / 手填路径启动 / 宏"打开并输入" / 编辑宏改顺序 / 删除保护 / 16 个上限 / 英文界面）。
-- 执行中的 rulings 与审查后的修正（名称上限 80、Wayland 原因、`spawn_blocking`）见提交 92d6fc9..46c8593 的提交信息；审查未修的 minor：宏校验信息 i18n（第 5 期）、Flatpak `_NET_WM_PID` 误映射、等待输入框清空得 0、全角标点未走 t()、X 连接错误原文未本地化、启动器 spawn 失败时未退回 gtk-launch。
+- 2026-10-18, this machine, GNOME/X11: hardware checklist items 1–10 all passed (tested by the user: combo recording / manual combo / unsupported key message / adding an APP from the window list and switching / launching by hand-entered path / macro "Open and type" / changing the order when editing a macro / delete protection / the limit of 16 / English interface).
+- For the rulings during execution and the fixes after review (name limit 80, Wayland reason, `spawn_blocking`), see the commit messages of commits 92d6fc9..46c8593; minor review items not fixed: i18n of macro validation messages (phase 5), wrong mapping of Flatpak `_NET_WM_PID`, clearing the wait input gives 0, full-width punctuation does not go through t(), raw X connection errors are not localized, the launcher does not fall back to gtk-launch when spawn fails.

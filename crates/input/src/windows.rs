@@ -1,4 +1,5 @@
-//! Windows：用 `SendInput` 合成键盘、鼠标事件。不需要额外权限（UIPI 限制除外）。
+//! Windows: synthesizes keyboard and mouse events with `SendInput`. Needs no extra permission
+//! (apart from UIPI restrictions).
 
 #![allow(unsafe_code)]
 
@@ -15,15 +16,15 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use crate::hid_usage::windows_vk;
 use crate::{press_order, Error, Injector, MouseButton};
 
-/// 一格滚轮的增量。
+/// Delta of one wheel notch.
 const WHEEL_DELTA: i32 = 120;
 
-/// SendInput 注入器。
+/// SendInput injector.
 #[derive(Debug, Default)]
 pub struct SendInputInjector;
 
 impl SendInputInjector {
-    /// 无需初始化。
+    /// No initialization needed.
     pub fn open() -> Result<SendInputInjector, Error> {
         Ok(SendInputInjector)
     }
@@ -32,7 +33,7 @@ impl SendInputInjector {
         if inputs.is_empty() {
             return Ok(());
         }
-        // SAFETY: inputs 是有效的 INPUT 数组，长度与 cbSize 一致。
+        // SAFETY: inputs is a valid array of INPUT, and the length and cbSize match it.
         let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
         if sent as usize != inputs.len() {
             return Err(Error::Io(std::io::Error::last_os_error()));

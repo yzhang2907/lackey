@@ -1,4 +1,4 @@
-//! `halokey run`：无界面守护进程，基于 `halokey-runtime` 的设备服务。
+//! `halokey run`: headless daemon built on the device service in `halokey-runtime`.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,17 +9,17 @@ use halokey_hid::Transport;
 use halokey_host::{HostKeymap, HostProfile};
 use halokey_runtime::{Backends, Config, Event, Service};
 
-/// 运行参数。
+/// Run options.
 pub struct Options {
-    /// 配置文件（`HostProfile` 或 `HostKeymap` JSON）；缺省用设备里的六格表。
+    /// Config file (`HostProfile` or `HostKeymap` JSON); defaults to the device's six-slot table.
     pub config: Option<PathBuf>,
-    /// 只打印，不注入。
+    /// Only print, do not inject.
     pub dry_run: bool,
-    /// 打印每个事件。
+    /// Print every event.
     pub verbose: bool,
-    /// 接收器序列号。
+    /// Receiver serial number.
     pub serial: Option<String>,
-    /// 空闲多少分钟后交还控制；0 永不。
+    /// Minutes of idling before handing control back; 0 means never.
     pub idle_minutes: u64,
 }
 
@@ -27,26 +27,26 @@ fn load_config(path: &PathBuf) -> Result<HostKeymap, Box<dyn std::error::Error>>
     let bytes = std::fs::read(path)?;
     match HostProfile::from_json(&bytes) {
         Ok(profile) => {
-            println!("已加载配置「{}」", profile.name);
+            println!("Loaded config \"{}\"", profile.name);
             Ok(profile.keymap)
         }
         Err(_) => Ok(HostKeymap::from_json(&bytes)?),
     }
 }
 
-/// 读设备六格表，生成基础主机映射（供 `export-keymap` 使用）。
+/// Read the device's six-slot table and generate a base host mapping (used by `export-keymap`).
 pub fn keymap_from_device(
     transport: &mut Transport,
 ) -> Result<HostKeymap, Box<dyn std::error::Error>> {
     halokey_runtime::read_keymap(transport)
 }
 
-/// 阻塞运行直到 Ctrl-C。
+/// Block and run until Ctrl-C.
 pub fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
     let keymap = match &options.config {
         Some(path) => Some(load_config(path)?),
         None => {
-            println!("未指定配置，使用设备里的六格表作为主机映射。");
+            println!("No config given; using the device's six-slot table as the host mapping.");
             None
         }
     };
@@ -68,13 +68,13 @@ pub fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
         },
         Backends::platform(),
         Box::new(move |event| match event {
-            Event::Connected => println!("接收器已连接，主机已接管。"),
-            Event::Disconnected => println!("接收器断开，等待重新连接…"),
+            Event::Connected => println!("Receiver connected; the host has taken control."),
+            Event::Disconnected => println!("Receiver disconnected; waiting to reconnect…"),
             Event::Key(e, t) if verbose => {
                 println!(
                     "{t:8.3}s  {} {}",
                     e.control.name(),
-                    if e.pressed { "按下" } else { "松开" }
+                    if e.pressed { "down" } else { "up" }
                 );
             }
             Event::Transitions(list) if verbose => {
@@ -83,19 +83,21 @@ pub fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             Event::Battery(b) if verbose => {
-                println!("           电量 {:?}% {} mV", b.percent, b.millivolts)
+                println!("           battery {:?}% {} mV", b.percent, b.millivolts)
             }
-            Event::Paused => println!("空闲超时，已交还控制；设备活动后自动恢复。"),
-            Event::Resumed => println!("检测到活动，已重新接管。"),
+            Event::Paused => println!(
+                "Idle timeout; control handed back. It resumes automatically on device activity."
+            ),
+            Event::Resumed => println!("Activity detected; control taken again."),
             Event::Error(text) => eprintln!("✗ {text}"),
-            Event::Stopped => println!("设备线程已停止。"),
+            Event::Stopped => println!("The device thread has stopped."),
             _ => {}
         }),
     );
     println!(
-        "守护进程运行中，Ctrl-C 退出。{}",
+        "Daemon running; press Ctrl-C to quit.{}",
         if options.dry_run {
-            "（只打印，不注入）"
+            " (print only, no injection)"
         } else {
             ""
         }
@@ -103,11 +105,11 @@ pub fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
     while !stop.load(Ordering::SeqCst) {
         std::thread::sleep(Duration::from_millis(100));
     }
-    println!("正在退出：松开所有键、停止心跳、交还控制。");
+    println!("Quitting: releasing all keys, stopping the heartbeat, handing control back.");
     let snapshot = service.snapshot();
     service.stop();
     println!(
-        "已退出。心跳 {} 次，回显 {} 次，注入边沿 {} 次。",
+        "Quit. Heartbeats {}, echoes {}, injected edges {}.",
         snapshot.heartbeats, snapshot.echoes, snapshot.injected
     );
     Ok(())

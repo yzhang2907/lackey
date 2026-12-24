@@ -1,28 +1,31 @@
-//! 分层背光写入调度：100 ms 防抖，只在有效背光变化时写设备。
+//! Scheduling of per-layer backlight writes: 100 ms debounce, writing to the device only when the
+//! effective backlight changes.
 use std::time::{Duration, Instant};
 
 use halokey_host::LayerLighting;
 
-// 接线在运行时主循环里（见 lib.rs 的 refresh_layers / 连接循环）。
+// Wired up in the runtime's main loop (see refresh_layers / the connection loop in lib.rs).
 pub(crate) const DEBOUNCE: Duration = Duration::from_millis(100);
-/// 写入失败后，同一个值再试之前至少等这么久（层真的变了不受此限制）。
+/// After a failed write, wait at least this long before trying the same value again (does not apply
+/// when the layer really changed).
 pub(crate) const RETRY_BACKOFF: Duration = Duration::from_secs(10);
 
-/// 设备的全局灯光模式是总开关：只有"工作"(2) 时分层背光才写进去；"全灭"(0) / "全亮"(1)
-/// 是用户在设置页的选择，运行时不去覆盖它。
+/// The device's global light mode is the master switch: the per-layer backlight is written only in
+/// "working" (2); "all off" (0) / "all on" (1) is the user's choice on the settings page, and the
+/// runtime does not override it.
 pub(crate) fn layer_backlight_allowed(global_mode: u8) -> bool {
     global_mode == 2
 }
 
-/// 把"活动层变化"变成"该写什么、什么时候写"。
+/// Turns "active layers changed" into "what to write, and when".
 pub(crate) struct LightingScheduler {
-    /// 当前应有的有效背光；`None` = 不管灯。
+    /// The effective backlight there should be now; `None` = leave the lights alone.
     desired: Option<LayerLighting>,
-    /// 最近一次 `note` 改变值的时刻；防抖从这里起算。
+    /// When `note` last changed the value; the debounce counts from here.
     changed_at: Option<Instant>,
-    /// 最近一次成功写入的值；失败后清空。
+    /// The value last written successfully; cleared after a failure.
     last_written: Option<LayerLighting>,
-    /// 最近一次失败的时刻；同值重试要等过退避期。
+    /// When the last failure happened; retrying the same value waits for the backoff to pass.
     failed_at: Option<Instant>,
 }
 
@@ -36,8 +39,10 @@ impl LightingScheduler {
         }
     }
 
-    /// 记录"现在应该是什么"。值变了就重新起算防抖；值没变但还没成功写上（例如上次失败）
-    /// 且退避期已过，也重新起算——失败后的重试跟着之后的按键走，但不会每个按键都撞一次超时。
+    /// Record "what it should be now". A changed value restarts the debounce; so does an unchanged
+    /// value that has not been written successfully yet (for example, the last write failed) once
+    /// the backoff has passed, so retries after a failure follow later key presses without every
+    /// press running into a timeout.
     pub(crate) fn note(&mut self, desired: Option<LayerLighting>, now: Instant) {
         if desired != self.desired {
             self.desired = desired;
@@ -71,12 +76,13 @@ impl LightingScheduler {
         self.failed_at = None;
     }
 
-    /// 写入失败，或设备记录被别处改动（设置页直接写灯）：忘掉缓存，下次按层变化重写。
+    /// A write failed, or the device record was changed elsewhere (the settings page writes lights
+    /// directly): forget the cache and write again on the next layer change.
     pub(crate) fn failed(&mut self) {
         self.last_written = None;
     }
 
-    /// 记录一次失败的时刻，开启同值重试的退避期。
+    /// Record the time of a failure, starting the backoff for retrying the same value.
     pub(crate) fn failed_now(&mut self, now: Instant) {
         self.failed();
         self.failed_at = Some(now);
@@ -117,11 +123,19 @@ mod tests {
         let t0 = Instant::now();
         let mut s = LightingScheduler::new();
         s.note(Some(l(5)), t0);
-        assert_eq!(s.due(t0 + Duration::from_millis(50)), None, "防抖未到");
+        assert_eq!(
+            s.due(t0 + Duration::from_millis(50)),
+            None,
+            "debounce not over yet"
+        );
         assert_eq!(s.due(t0 + DEBOUNCE), Some(l(5)));
         s.written(l(5));
         s.note(Some(l(5)), t0 + Duration::from_millis(300));
-        assert_eq!(s.due(t0 + Duration::from_millis(500)), None, "值没变不重写");
+        assert_eq!(
+            s.due(t0 + Duration::from_millis(500)),
+            None,
+            "an unchanged value is not written again"
+        );
     }
 
     #[test]
@@ -130,12 +144,12 @@ mod tests {
         let mut s = LightingScheduler::new();
         s.note(Some(l(1)), t0);
         s.written(l(1));
-        s.note(Some(l(2)), t0 + Duration::from_millis(10)); // 按下 MO
-        s.note(Some(l(1)), t0 + Duration::from_millis(40)); // 很快松开
+        s.note(Some(l(2)), t0 + Duration::from_millis(10)); // MO pressed
+        s.note(Some(l(1)), t0 + Duration::from_millis(40)); // released soon after
         assert_eq!(
             s.due(t0 + Duration::from_millis(200)),
             None,
-            "回到原值，一次都不用写"
+            "back to the original value, nothing to write at all"
         );
     }
 
@@ -163,19 +177,19 @@ mod tests {
         assert_eq!(
             s.due(t0 + Duration::from_secs(1)),
             None,
-            "失败后不自动重试风暴"
+            "no automatic retry storm after a failure"
         );
         s.note(Some(l(3)), t0 + Duration::from_secs(2));
         assert_eq!(
             s.due(t0 + Duration::from_secs(2) + DEBOUNCE),
             None,
-            "退避期内同值不重试，哪怕又来了按键"
+            "the same value is not retried during the backoff, even with another key press"
         );
         s.note(Some(l(3)), t0 + RETRY_BACKOFF + Duration::from_secs(1));
         assert_eq!(
             s.due(t0 + RETRY_BACKOFF + Duration::from_secs(1) + DEBOUNCE),
             Some(l(3)),
-            "退避期过后再试"
+            "retry once the backoff has passed"
         );
     }
 
@@ -190,7 +204,7 @@ mod tests {
         assert_eq!(
             s.due(t0 + Duration::from_secs(1) + DEBOUNCE),
             Some(l(4)),
-            "层真的变了就立刻写"
+            "write immediately when the layer really changed"
         );
     }
 }

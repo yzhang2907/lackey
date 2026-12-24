@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../lib/i18n";
+  import { t, type Key } from "../lib/i18n";
   import { actionLabel } from "../model/labels";
   import { effectivePress, effectiveDouble, effectiveLong, GESTURES, type ControlActionMap, type Gesture, type Halo, type NamedHostAction } from "../model/keymap";
   let { index, control, selected, halos, library = [], onPick, layer, override }: { index: number; control: ControlActionMap; selected: Gesture | null; halos: Halo[]; library?: NamedHostAction[]; onPick: (g: Gesture) => void; layer: number; override?: ControlActionMap } = $props();
@@ -11,7 +11,7 @@
     if (g !== "press" && !a) return "⊠";
     return actionLabel(a, null, halos, library);
   };
-  const names: Record<Gesture, string> = { press: "单击", double: "双击", long: "长按" };
+  const names: Record<Gesture, Key> = { press: "Press", double: "Double", long: "Long press" };
   const gestures = $derived(index >= 4 ? (["press"] as Gesture[]) : [...GESTURES]);
 </script>
 

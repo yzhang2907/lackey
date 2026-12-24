@@ -1,4 +1,4 @@
-// 与 Rust HostKeymap 一一对应的类型；前端只读写这个形状，不做语义校验（校验在 Rust）。
+// Types mirroring Rust's HostKeymap one to one; the frontend only reads and writes this shape and does no semantic validation (that happens in Rust).
 export type KeyEntry = { type: number; code: number };
 export type ApplicationTarget = { bundleIdentifier: string; path: string; name: string };
 export type MacroStep =
@@ -6,7 +6,7 @@ export type MacroStep =
   | { application: { _0: ApplicationTarget } }
   | { delay: { _0: number } };
 export type PointerDelta = { dx: number; dy: number };
-/** 滚轮格数，方向同屏幕坐标：dy 正值向下、dx 正值向右；每个方向 1–10。 */
+/** Wheel notches, in screen coordinates: positive dy is down, positive dx is right; 1–10 in each direction. */
 export type ScrollDelta = { dx: number; dy: number };
 export const MAX_SCROLL_NOTCHES = 10;
 export type HostAction =
@@ -44,7 +44,7 @@ export type ControlActionMap = {
 };
 export type LightMode = "off" | "solid" | "breathe";
 export type LightEffect = { mode: LightMode; brightness: number };
-/** 四盏灯：键 1、键 2、键 3、旋钮（键 1 的灯在 AU05 上不可见）。 */
+/** Four lights: key 1, key 2, key 3, knob (key 1's light is not visible on the AU05). */
 export type LayerLighting = { lights: LightEffect[] };
 export type HostLayer = { id: number; controls: ControlActionMap[]; lighting?: LayerLighting | null };
 export type NamedHostAction = { id: string; name: string; slot: number; action: HostAction };
@@ -78,7 +78,7 @@ export function effectiveLong(c: ControlActionMap): HostAction | null {
 }
 export const isRotation = (index: number) => index === 4 || index === 5;
 
-/** 四种切层动作的键名与显示缩写（QMK 叫法）。 */
+/** Key names and display abbreviations (QMK terms) of the four layer-switch actions. */
 export const LAYER_ACTIONS = { momentaryLayer: "MO", toggleLayer: "TG", toLayer: "TO", oneShotLayer: "OSL" } as const;
 export type LayerActionKind = keyof typeof LAYER_ACTIONS;
 export const isLayerAction = (a: HostAction): boolean => actionKind(a) in LAYER_ACTIONS;

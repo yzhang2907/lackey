@@ -1,8 +1,9 @@
-//! 手势状态机：把六个控件的按下 / 松开事件变成动作。
+//! Gesture state machine: turns press / release events of the six controls into actions.
 //!
-//! 单调时间由调用者注入，不读系统时钟、不访问设备、不发事件。
-//! 逐行对应 olanzi 的 `GestureRouter`，行为由同一套测试保证；锁定层（TG / TO）与
-//! 一次性层（OSL）是 halokey 扩展。
+//! Monotonic time is injected by the caller; this reads no system clock, touches no device and
+//! emits no events. It corresponds line by line to olanzi's `GestureRouter`, with the behavior
+//! guaranteed by the same test suite; locked layers (TG / TO) and one-shot layers (OSL) are halokey
+//! extensions.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,14 +12,15 @@ use halokey_proto::{Control, MouseCode, VendorKeyEvent};
 use crate::action::{HostAction, KeyEntry};
 use crate::keymap::{ControlActionMap, HostKeymap, LongPressBehavior};
 
-/// 状态机的输出；真实的按键发布、权限与共享修饰键由适配层负责。
+/// Output of the state machine; actual key emission, permissions and shared modifiers are up to the
+/// adapter layer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Transition {
-    /// 按下一组键盘条目。
+    /// Press a set of keyboard entries.
     Begin { index: u8, entries: Vec<KeyEntry> },
-    /// 松开该控件此前按下的条目。
+    /// Release the entries this control pressed earlier.
     End { index: u8 },
-    /// 执行一次非键盘动作（切换应用、宏）。
+    /// Run a non-keyboard action once (switch app, macro).
     Execute { index: u8, action: HostAction },
 }
 
@@ -49,19 +51,20 @@ struct Playback {
     deadline: f64,
 }
 
-/// 连按的按住时长与间隔（秒）。
+/// Hold time and gap of a burst (seconds).
 const BURST_DOWN: f64 = 0.04;
 const BURST_GAP: f64 = 0.08;
 
-/// 一次性层被旋钮转动用上后，停转多久算这段转动结束（秒）。
+/// Once a one-shot layer is in use by knob turning, how long the knob must stop before that run of
+/// turning ends (seconds).
 const ONE_SHOT_TURN_GAP: f64 = 1.0;
 
-/// 一次性层（OSL）的状态。
+/// State of the one-shot layer (OSL).
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum OneShot {
-    /// 等下一次按键或下一段旋钮转动。
+    /// Waiting for the next key press or the next run of knob turning.
     Armed(u8),
-    /// 正被一段旋钮转动使用：每转一格顺延，到 `until` 回落。
+    /// In use by a run of knob turning: each notch extends it, and it falls back at `until`.
     Turning { layer: u8, until: f64 },
 }
 
@@ -73,21 +76,25 @@ impl OneShot {
     }
 }
 
-/// 手势路由器。
+/// Gesture router.
 #[derive(Debug, Default)]
 pub struct GestureRouter {
-    /// 每控件最多一个执行中动作和十六个待执行动作；满队列丢弃新触发。
+    /// At most one running action and sixteen pending actions per control; new triggers are dropped
+    /// when the queue is full.
     configuration: Option<HostKeymap>,
-    // 每轮手势固定动作快照，层变化不改写按住、双击等待或连按队列。
+    // Each gesture round keeps a fixed snapshot of its actions, so layer changes do not rewrite
+    // holds, double-press waits or burst queues.
     snapshots: BTreeMap<u8, ControlActionMap>,
     layer_owners: BTreeMap<u8, u8>,
-    // TG / TO 锁定的层，不归任何按住的键所有；断线、空闲都保留，换配置才清空。
+    // Layers locked by TG / TO, not owned by any held key; kept across disconnects and idling,
+    // cleared only by a config change.
     locked: BTreeSet<u8>,
     one_shot: Option<OneShot>,
     phases: BTreeMap<u8, Phase>,
     playback: BTreeMap<u8, Playback>,
     queues: BTreeMap<u8, Vec<KeyboardJob>>,
-    /// 切换按住：控件 → 它锁住的 hold 任务。物理松开不影响，同一控件下次按下才解除。
+    /// Toggle hold: control → the hold task it has locked. Physical release does not affect it;
+    /// only the next press of the same control ends it.
     latched: BTreeMap<u8, u64>,
     next_job_id: u64,
     physical_down: BTreeSet<u8>,
@@ -96,15 +103,16 @@ pub struct GestureRouter {
 }
 
 impl GestureRouter {
-    /// 每控件待执行队列上限。
+    /// Maximum pending queue length per control.
     pub const MAX_QUEUED_ACTIONS: usize = 16;
 
-    /// 新建一个没有配置的路由器；没有配置时所有事件都被忽略。
+    /// Create a router without a config; all events are ignored until it has one.
     pub fn new() -> GestureRouter {
         GestureRouter::default()
     }
 
-    /// 当前活动的层（按编号升序）：按住的 MO、锁定的 TG / TO、一次性的 OSL 取并集。
+    /// Currently active layers (ascending): the union of held MO layers, locked TG / TO layers and
+    /// the one-shot OSL layer.
     pub fn active_layers(&self) -> Vec<u8> {
         let layers: BTreeSet<u8> = self
             .layer_owners
@@ -116,7 +124,8 @@ impl GestureRouter {
         layers.into_iter().collect()
     }
 
-    /// 切换配置：相同配置不动；否则取消所有进行中的动作、清掉锁定层并隔离仍按住的控件。
+    /// Switch configs: an identical config changes nothing; otherwise cancel all actions in
+    /// progress, clear the locked layers and quarantine controls that are still held.
     pub fn configure(&mut self, configuration: Option<HostKeymap>) -> Vec<Transition> {
         if self.configuration == configuration {
             return Vec::new();
@@ -127,8 +136,9 @@ impl GestureRouter {
         releases
     }
 
-    /// 取消一切进行中的动作；`quarantine` 为真时，仍按住的物理键必须先松开才接受新动作。
-    /// 锁定层保留，一次性层丢弃，切换按住全部松开。
+    /// Cancel all actions in progress; when `quarantine` is true, physical keys still held must be
+    /// released before new actions are accepted. Locked layers are kept, the one-shot layer is
+    /// dropped, and all toggle holds are released.
     pub fn cancel(&mut self, quarantine: bool) -> Vec<Transition> {
         let releases: Vec<Transition> = self
             .playback
@@ -152,8 +162,9 @@ impl GestureRouter {
         releases
     }
 
-    /// 发布失败只取消该控件的后续调度，其它控件的真实按住所有权继续保留。
-    /// 不产生 `End`：失败控件已经按下的键由 `KeyBridge` 自己补 up。
+    /// A failed emission cancels only that control's further scheduling; other controls keep
+    /// ownership of what they really hold. No `End` is produced: `KeyBridge` itself sends the up
+    /// events for keys the failed control has already pressed.
     pub fn cancel_index(&mut self, index: u8) {
         self.finish(index);
         self.layer_owners.remove(&index);
@@ -165,7 +176,8 @@ impl GestureRouter {
         }
     }
 
-    /// 挂起期间只记录物理状态：按住的键在恢复后必须先松开。
+    /// While suspended, only record the physical state: keys held must be released first after
+    /// resuming.
     pub fn observe_while_suspended(&mut self, event: VendorKeyEvent) {
         let index = event.control.index();
         if index >= 4 {
@@ -180,7 +192,7 @@ impl GestureRouter {
         }
     }
 
-    /// 推进到时刻 `now`，发出到期的单击、长按与连按边沿。
+    /// Advance to time `now`, emitting due presses, long presses and burst edges.
     pub fn advance(&mut self, now: f64) -> Vec<Transition> {
         let time = self.monotonic(now);
         let Some(configuration) = self.configuration.clone() else {
@@ -270,7 +282,8 @@ impl GestureRouter {
                 _ => {}
             }
         }
-        // 每次推进最多走一条连按边沿；下一期限相对实际执行时间计算，不追赶积压脉冲。
+        // Each advance takes at most one burst edge; the next deadline is relative to the actual
+        // execution time, with no catching up on a backlog of pulses.
         let indices: Vec<u8> = self.playback.keys().copied().collect();
         for index in indices {
             let Some(mut current) = self.playback.get(&index).cloned() else {
@@ -299,7 +312,7 @@ impl GestureRouter {
                     current.deadline = f64::INFINITY;
                     self.playback.insert(index, current);
                 } else if current.job.count == 1 {
-                    // 排队的单次短按仍是完整的一组 down/up。
+                    // A queued single tap is still a complete down/up pair.
                     transitions.push(Transition::End { index });
                     self.complete(&current.job, index);
                     self.schedule_next(index, time + BURST_GAP);
@@ -314,9 +327,10 @@ impl GestureRouter {
         transitions
     }
 
-    /// 接收一个物理事件。
+    /// Receive a physical event.
     pub fn receive(&mut self, event: VendorKeyEvent, now: f64) -> Vec<Transition> {
-        // 先处理到期动作：恰好在双击截止时的 down 属于下一轮，不能依赖回调顺序。
+        // Handle due actions first: a down exactly at the double-press deadline belongs to the next
+        // round, and this must not depend on callback order.
         let mut transitions = self.advance(now);
         let time = self.last_time;
         let index = event.control.index();
@@ -325,7 +339,8 @@ impl GestureRouter {
         }
         if event.control.is_rotation() {
             if event.pressed {
-                // 一次性层由这段转动使用：每一格都顺延，停转后由 advance 收回。
+                // The one-shot layer is used by this run of turning: every notch extends it, and
+                // advance takes it back after the knob stops.
                 if let Some(one_shot) = self.one_shot {
                     self.one_shot = Some(OneShot::Turning {
                         layer: one_shot.layer(),
@@ -347,13 +362,15 @@ impl GestureRouter {
             if !self.physical_down.insert(index) || self.quarantined.contains(&index) {
                 return transitions;
             }
-            // 切换按住中的控件：这一下只用来松开，先于连按与切层；不留手势状态，配对的松开也就无事可做。
+            // A control in toggle hold: this press only releases it, before bursts and layer
+            // switches; it leaves no gesture state, so the matching release has nothing to do.
             if let Some(id) = self.latched.remove(&index) {
                 transitions.extend(self.release_hold(index, id));
                 return transitions;
             }
             if matches!(self.phases.get(&index), Some(Phase::Burst)) {
-                // 长按连按不能被重按开启第二轮；切层仍跟随新的物理按住状态。
+                // Pressing again must not start a second round of a long-press burst; layer
+                // switches still follow the new physical hold state.
                 if let Some(HostAction::MomentaryLayer(target)) =
                     self.snapshots.get(&index).map(|c| c.effective_press())
                 {
@@ -366,7 +383,8 @@ impl GestureRouter {
             {
                 snapshot.clone()
             } else {
-                // 新一轮手势：转动中的一次性层到此结束，等待中的一次性层由这一下用掉。
+                // A new gesture round: a one-shot layer in use by turning ends here, and a waiting
+                // one is used up by this press.
                 if matches!(self.one_shot, Some(OneShot::Turning { .. })) {
                     self.one_shot = None;
                 }
@@ -487,9 +505,11 @@ impl GestureRouter {
                 self.switch_layer(layer);
                 Vec::new()
             }
-            // 已松开的单/双击和旋转无法持续保持；旧 hold 设置继续解释为一次短按。
+            // A released press / double press or a knob turn cannot stay held; the old hold setting
+            // is still interpreted as one tap.
             HostAction::Keyboard(entries) => {
-                // 旋转已被校验拒绝；这里再挡一次，因为它没有"下一次按下"可以解除。
+                // Validation already rejects turns; block them here again, because a turn has no
+                // "next press" to end the hold.
                 if behavior == LongPressBehavior::Toggle && index < 4 && holdable(&entries) {
                     let (id, transitions) = self.enqueue(index, entries, 1, true, false);
                     if let Some(id) = id {
@@ -562,7 +582,8 @@ impl GestureRouter {
     }
 
     fn release_hold(&mut self, index: u8, id: u64) -> Vec<Transition> {
-        // 排队期间已经松开的 hold 不再启动，不能释放其它动作持有的同一控件。
+        // A hold released while queued is not started, and must not release the same control when
+        // it is held by another action.
         if let Some(current) = self.playback.get(&index) {
             if current.job.id == id {
                 let down = current.down;
@@ -624,7 +645,8 @@ impl GestureRouter {
         self.snapshots.remove(&index);
     }
 
-    /// TG / TO / OSL：只改锁定层或一次性层，不产生过渡。TO 不收回按住中的 MO。
+    /// TG / TO / OSL: only change the locked or one-shot layers, with no transitions. TO does not
+    /// take back an MO that is held.
     fn switch_layer(&mut self, action: HostAction) {
         match action {
             HostAction::ToggleLayer(layer) => {
@@ -666,7 +688,8 @@ impl GestureRouter {
     }
 }
 
-/// 有没有能一直按住的键：无动作和滚轮没有。空锁会一直占着控件，挡住空闲交还。
+/// Whether there is a key that can stay held: no-action and wheel entries have none. An empty lock
+/// would occupy the control forever and block the idle hand-back.
 fn holdable(entries: &[KeyEntry]) -> bool {
     entries.iter().any(|e| match e.mouse_code() {
         Some(code) => matches!(code, MouseCode::Button(_)),
@@ -674,7 +697,7 @@ fn holdable(entries: &[KeyEntry]) -> bool {
     })
 }
 
-/// 构造一个事件，测试与适配层共用。
+/// Build an event; shared by tests and the adapter layer.
 pub fn event(index: u8, pressed: bool) -> VendorKeyEvent {
     VendorKeyEvent {
         control: Control::from_index(index).expect("index 0–5"),

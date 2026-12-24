@@ -1,26 +1,29 @@
-//! 厂商通道的帧封装。
+//! Framing for the vendor channel.
 //!
-//! [CONFIRMED] 明文 64 字节；线上报文为 report ID `0x55` 加密文的前 63 字节，共 64 字节。
-//! 回复同样是 64 字节带 `0x55` 前缀（Linux hidraw）或 63 字节不带前缀（macOS IOKit 回调）。
-//! 回复只解密前 7 个完整分组（56 字节），末 7 字节是不可解的填充，绝不当作协议字段。
+//! [CONFIRMED] The plaintext is 64 bytes; the report on the wire is report ID `0x55` plus the first
+//! 63 bytes of ciphertext, 64 bytes in total. Replies are likewise 64 bytes with the `0x55` prefix
+//! (Linux hidraw) or 63 bytes without it (macOS IOKit callback). Only the first 7 complete blocks
+//! (56 bytes) of a reply are decrypted; the last 7 bytes are padding that cannot be decrypted and
+//! must never be treated as protocol fields.
 
 use crate::Error;
 
-/// 厂商通道 report ID。
+/// Vendor-channel report ID.
 pub const REPORT_ID: u8 = 0x55;
-/// 明文长度。
+/// Plaintext length.
 pub const PLAINTEXT_LEN: usize = 64;
-/// 线上报文总长（含 report ID）。
+/// Total report length on the wire (including the report ID).
 pub const WIRE_LEN: usize = 64;
-/// 线上报文中的密文字节数。
+/// Number of ciphertext bytes in a report on the wire.
 pub const CIPHERTEXT_ON_WIRE: usize = 63;
-/// 回复中可解密的字节数。
+/// Number of decryptable bytes in a reply.
 pub const DECRYPTED_LEN: usize = 56;
 
-/// 解码后的回复明文。
+/// Plaintext of a decoded reply.
 pub type Plaintext = [u8; DECRYPTED_LEN];
 
-/// 把请求明文（至多 64 字节，自动补零）编码成线上的 64 字节报文。
+/// Encode a request plaintext (at most 64 bytes, zero-padded automatically) into the 64-byte report
+/// on the wire.
 pub fn encode_request(request: &[u8]) -> Result<[u8; WIRE_LEN], Error> {
     if request.len() > PLAINTEXT_LEN {
         return Err(Error::RequestTooLong);
@@ -34,7 +37,8 @@ pub fn encode_request(request: &[u8]) -> Result<[u8; WIRE_LEN], Error> {
     Ok(wire)
 }
 
-/// 解码设备回复：接受 64 字节带 `0x55` 前缀或 63 字节不带前缀，返回解密后的前 56 字节。
+/// Decode a device reply: accepts 64 bytes with the `0x55` prefix or 63 bytes without it, and
+/// returns the first 56 bytes decrypted.
 pub fn decode_report(bytes: &[u8]) -> Result<Plaintext, Error> {
     let payload = match bytes.len() {
         WIRE_LEN if bytes[0] == REPORT_ID => &bytes[1..],
@@ -47,12 +51,13 @@ pub fn decode_report(bytes: &[u8]) -> Result<Plaintext, Error> {
     Ok(plaintext)
 }
 
-/// 帧头命令号：`frame[0] & 0x1F`。`0x06` 由接收器处理，`0x01` 由 Vibe Key 本体处理。
+/// Command number in the frame header: `frame[0] & 0x1F`. `0x06` is handled by the receiver, `0x01`
+/// by the Vibe Key unit itself.
 pub fn cmd(frame: &[u8]) -> Option<u8> {
     frame.first().map(|b| b & 0x1F)
 }
 
-/// 是否为回复：`frame[0] & 0x80` 或 `frame[3] & 0x10`。
+/// Whether this is a reply: `frame[0] & 0x80` or `frame[3] & 0x10`.
 pub fn is_reply(frame: &[u8]) -> bool {
     frame.first().is_some_and(|b| b & 0x80 != 0) || frame.get(3).is_some_and(|b| b & 0x10 != 0)
 }

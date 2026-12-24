@@ -1,88 +1,88 @@
-# 设置界面重做 · 第 1 期实施计划（前端骨架 + 键位页 + 设置页只读）
+# Settings UI redesign · Phase 1 implementation plan (frontend skeleton + keymap page + read-only settings page)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 用 Svelte 5 + Vite + TypeScript 重建 halokey 桌面应用的前端，交付 olanzi 风格的键位页（Layer 条、设备渲染图、手势卡片、分类键码面板、撤销 / 保存）和只读的设置页，替换现有的原生 JS 调试面板。
+**Goal:** Rebuild the frontend of the halokey desktop app with Svelte 5 + Vite + TypeScript, delivering an olanzi-style keymap page (Layer bar, device render, gesture cards, categorized keycode palette, discard / save) and a read-only settings page, replacing the existing vanilla JS debug panel.
 
-**Architecture:** 前端是纯展示层：键位编辑在内存草稿（纯函数 reducer）里完成，保存时经 Rust 校验后写文件并下发给设备线程；所有设备交互仍走现有 `halokey-runtime` 的命令 / 快照 / 事件。Vite 多页构建出 `index.html`（主窗口）和 `halo.html`（转盘），Tauri 把 `ui/dist` 打进二进制。
+**Architecture:** The frontend is a pure presentation layer: keymap editing happens in an in-memory draft (a pure-function reducer), and saving goes through Rust validation before the file is written and sent to the device thread; all device interaction still uses the existing commands / snapshots / events of `halokey-runtime`. Vite's multi-page build produces `index.html` (main window) and `halo.html` (wheel), and Tauri packs `ui/dist` into the binary.
 
-**Tech Stack:** Svelte 5（runes）、Vite 8、TypeScript 5.9、vitest 5、@tauri-apps/api 2.12、Tauri 2.12、Rust workspace 现有 crate。
+**Tech Stack:** Svelte 5 (runes), Vite 8, TypeScript 5.9, vitest 5, @tauri-apps/api 2.12, Tauri 2.12, the existing crates of the Rust workspace.
 
-**Spec:** `docs/superpowers/specs/2026-10-17-settings-ui-redesign-design.md`（本计划只覆盖其 §12 第 1 期；第 2–6 期各自另写计划）。
+**Spec:** `docs/superpowers/specs/2026-10-17-settings-ui-redesign-design.md` (this plan covers only phase 1 of its §12; phases 2–6 each get their own plan).
 
 ## Global Constraints
 
-- 窗口最小 960×640，默认 1100×760；深色为默认主题，所有颜色走 `:root` CSS 变量。
-- 界面文字以中文为源文本，英文经 `t()` 查表；新增字符串必须同时加进英文表。
-- 配置 JSON 形状与 Rust `HostKeymap` 完全一致（olanzi 的 `{"kind": {"_0": …}}` 枚举编码），前端不得改写版本号，版本由 Rust 决定。
-- 前端永远不直接碰设备：读写都通过 Tauri 命令；没有 Tauri 环境（`npm run dev` 在浏览器里）时用 `lib/tauri.ts` 的 mock。
-- 序列号不显示在界面上。
-- 每个任务结束：`npm test`、`npm run check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace` 全绿，再提交；提交信息英文，末尾带 `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`。
-- 不新增 Rust 依赖；前端只允许 §Task 1 列出的依赖。
+- Minimum window size 960×640, default 1100×760; dark is the default theme, and all colors go through `:root` CSS variables.
+- Interface text uses Chinese as the source text, and English is looked up through `t()`; every new string must also be added to the English table.
+- The config JSON shape is exactly the same as Rust `HostKeymap` (olanzi's `{"kind": {"_0": …}}` enum encoding); the frontend must not rewrite the version number, which is decided by Rust.
+- The frontend never touches the device directly: reads and writes all go through Tauri commands; without a Tauri environment (`npm run dev` in a browser) it uses the mock in `lib/tauri.ts`.
+- The serial number is not shown in the interface.
+- At the end of every task: `npm test`, `npm run check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` are all green before committing; commit messages are in English, ending with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`.
+- Add no Rust dependencies; the frontend may use only the dependencies listed in §Task 1.
 
 ## Review Focus
 
-1. **配置文件里出现前端不认识的动作类型**（比如将来加的 `shell`）：键位页必须仍能打开，该手势显示为"复杂动作"，保存时原样保留，不得丢字段。→ Task 2 的往返测试覆盖未知动作。
-2. **草稿与设备线程的键位不一致**（设备重连后 `get_keymap` 返回了新内容）：有未保存改动时不能被静默覆盖。→ Task 4 的 reducer 测试 `loadSaved` 在 dirty 时不覆盖。
-3. **旋转手势被分配了不允许的东西**（双击 / 长按 / 保持按住 / MO）：面板必须禁用这些选项，保存时 Rust 校验是最后一道门。→ Task 4、Task 8 测试。
-4. **接收器断开时点保存**：文件照样写，`SetKeymap` 在线程里排队，重连后生效；界面不能报"保存失败"。→ Task 9 的 mock 测试与真机检查。
-5. **英文界面漏翻**：新字符串全部进 `t()`。→ Task 6 的 i18n 完整性测试扫描源码里的 `t("…")` 字面量。
+1. **The config file contains an action kind the frontend does not know** (for example a future `shell`): the keymap page must still open, the gesture is shown as "Complex action", and saving preserves it as is without losing fields. → The round-trip test in Task 2 covers unknown actions.
+2. **The draft and the device thread's keymap disagree** (after the device reconnects, `get_keymap` returns new content): it must not be silently overwritten while there are unsaved changes. → Task 4 reducer test: `loadSaved` does not overwrite when dirty.
+3. **A rotation gesture is assigned something not allowed** (double press / long press / hold / MO): the palette must disable these options, and Rust validation on save is the last gate. → Task 4 and Task 8 tests.
+4. **Clicking save while the receiver is disconnected**: the file is written as usual, `SetKeymap` queues in the thread and takes effect after reconnecting; the interface must not report "save failed". → Task 9 mock test and hardware check.
+5. **Missing translations in the English interface**: all new strings go through `t()`. → The i18n completeness test in Task 6 scans the source for `t("…")` literals.
 
 ---
 
-## 文件结构
+## File structure
 
 ```
 ui/
   package.json  vite.config.ts  tsconfig.json  svelte.config.js  vitest.config.ts
   index.html  halo.html
   src/
-    main.ts                 主窗口入口
-    halo.ts                 转盘窗口入口（第 1 期保留现在的圆泡实现，第 3 期换扇形环）
-    app.css                 主题变量与基础样式
-    App.svelte              顶栏 + 页面切换
-    lib/tauri.ts            Tauri 命令 / 事件的类型化封装 + 浏览器 mock
-    lib/i18n.ts             t() 与英文表（从旧 i18n.js 迁移）
-    model/keymap.ts         HostKeymap / HostAction / KeyEntry 等类型与守卫
-    model/labels.ts         控件名、键名、动作简名
-    model/codes.ts          键码面板的分类与键帽
-    model/draft.ts          键位草稿 reducer（选中、分配、输出方式、撤销）
+    main.ts                 main window entry
+    halo.ts                 wheel window entry (phase 1 keeps the current bubble implementation, phase 3 replaces it with the segmented ring)
+    app.css                 theme variables and base styles
+    App.svelte              top bar + page switching
+    lib/tauri.ts            typed wrapper for Tauri commands / events + browser mock
+    lib/i18n.ts             t() and the English table (migrated from the old i18n.js)
+    model/keymap.ts         HostKeymap / HostAction / KeyEntry and other types and guards
+    model/labels.ts         control names, key names, short action names
+    model/codes.ts          categories and keycaps of the keycode palette
+    model/draft.ts          keymap draft reducer (select, assign, output mode, discard)
     components/TopBar.svelte  LayerBar.svelte  DeviceView.svelte  GestureCard.svelte
                KnobLabel.svelte  Palette.svelte  KeyGrid.svelte  OutputModeSegment.svelte
                BottomBar.svelte  HaloBubbles.svelte
     pages/Keymap.svelte  pages/Settings.svelte
     model/__tests__/keymap.test.ts  labels.test.ts  codes.test.ts  draft.test.ts
     lib/__tests__/tauri.test.ts  i18n.test.ts
-apps/halokey/tauri.conf.json         build 钩子、devUrl、frontendDist、devCsp
-apps/halokey/src/main.rs             新增 validate_keymap 命令；UiSnapshot 增加 activeLayers
-crates/runtime/src/lib.rs            Snapshot 增加 active_layers，apply() 后刷新
-.github/workflows/ci.yml             cargo 之前先 npm ci && npm run build
+apps/halokey/tauri.conf.json         build hooks, devUrl, frontendDist, devCsp
+apps/halokey/src/main.rs             new validate_keymap command; UiSnapshot gains activeLayers
+crates/runtime/src/lib.rs            Snapshot gains active_layers, refreshed after apply()
+.github/workflows/ci.yml             npm ci && npm run build before cargo
 ```
 
-旧的 `ui/*.js`、`ui/*.css`、旧 `ui/index.html`、`ui/halo.html` 在 Task 11 删除；Task 1 先把 Vite 入口放在同名路径之外（`ui/index.html` 会被覆盖，先在 Task 1 里备份到 `ui/legacy/`）。
+The old `ui/*.js`, `ui/*.css`, old `ui/index.html` and `ui/halo.html` are deleted in Task 11; Task 1 first keeps them out of the way of the Vite entries with the same names (`ui/index.html` would be overwritten, so Task 1 first backs them up to `ui/legacy/`).
 
 ---
 
-### Task 1: 前端工程骨架与 Tauri 接线
+### Task 1: Frontend project skeleton and Tauri wiring
 
 **Files:**
 - Create: `ui/package.json`, `ui/vite.config.ts`, `ui/tsconfig.json`, `ui/svelte.config.js`, `ui/vitest.config.ts`, `ui/src/main.ts`, `ui/src/halo.ts`, `ui/src/App.svelte`, `ui/src/app.css`, `ui/src/components/HaloBubbles.svelte`
-- Move: `ui/index.html ui/halo.html ui/app.js ui/editor.js ui/halo.js ui/i18n.js ui/style.css ui/halo.css` → `ui/legacy/`（Task 11 删除）
-- Create: `ui/index.html`, `ui/halo.html`（Vite 入口）
+- Move: `ui/index.html ui/halo.html ui/app.js ui/editor.js ui/halo.js ui/i18n.js ui/style.css ui/halo.css` → `ui/legacy/` (deleted in Task 11)
+- Create: `ui/index.html`, `ui/halo.html` (Vite entries)
 - Modify: `apps/halokey/tauri.conf.json`, `.gitignore`, `.github/workflows/ci.yml`
 
 **Interfaces:**
-- Produces: `npm run dev`（Vite 5173）、`npm run build`（`ui/dist/index.html` + `ui/dist/halo.html`）、`npm test`、`npm run check`；Tauri 的 `beforeDevCommand` / `beforeBuildCommand` 指向它们。
+- Produces: `npm run dev` (Vite 5173), `npm run build` (`ui/dist/index.html` + `ui/dist/halo.html`), `npm test`, `npm run check`; Tauri's `beforeDevCommand` / `beforeBuildCommand` point to them.
 
-- [ ] **Step 1: 备份旧前端**
+- [ ] **Step 1: Back up the old frontend**
 
 ```bash
 cd ~/Desktop/halokey && mkdir -p ui/legacy && git mv ui/index.html ui/halo.html ui/app.js ui/editor.js ui/halo.js ui/i18n.js ui/style.css ui/halo.css ui/legacy/
 ```
 
-- [ ] **Step 2: 写 package.json 与工具配置**
+- [ ] **Step 2: Write package.json and the tool configuration**
 
-`ui/package.json`：
+`ui/package.json`:
 
 ```json
 {
@@ -112,18 +112,18 @@ cd ~/Desktop/halokey && mkdir -p ui/legacy && git mv ui/index.html ui/halo.html 
 }
 ```
 
-`ui/vite.config.ts`：
+`ui/vite.config.ts`:
 
 ```ts
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { resolve } from "node:path";
 
-// 两个入口：主窗口与转盘悬浮窗。Tauri 用 ui/dist 作为 frontendDist。
+// Two entries: the main window and the wheel overlay window. Tauri uses ui/dist as frontendDist.
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
-  server: { port: 5173, strictPort: true, fs: { allow: [".."] } }, // lib/tauri.ts 的 mock 会 import ../docs/examples
+  server: { port: 5173, strictPort: true, fs: { allow: [".."] } }, // the mock in lib/tauri.ts imports ../docs/examples
   build: {
     outDir: "dist",
     emptyOutDir: true,
@@ -135,7 +135,7 @@ export default defineConfig({
 });
 ```
 
-`ui/vitest.config.ts`：
+`ui/vitest.config.ts`:
 
 ```ts
 import { defineConfig } from "vitest/config";
@@ -147,14 +147,14 @@ export default defineConfig({
 });
 ```
 
-`ui/svelte.config.js`：
+`ui/svelte.config.js`:
 
 ```js
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 export default { preprocess: vitePreprocess() };
 ```
 
-`ui/tsconfig.json`：
+`ui/tsconfig.json`:
 
 ```json
 {
@@ -164,9 +164,9 @@ export default { preprocess: vitePreprocess() };
 }
 ```
 
-- [ ] **Step 3: 写入口文件与最小 App**
+- [ ] **Step 3: Write the entry files and a minimal App**
 
-`ui/index.html`：
+`ui/index.html`:
 
 ```html
 <!doctype html>
@@ -183,9 +183,9 @@ export default { preprocess: vitePreprocess() };
 </html>
 ```
 
-`ui/halo.html` 同上，`<title>halo</title>`，`src="/src/halo.ts"`，`<body style="background:transparent">`。
+`ui/halo.html` is the same, with `<title>halo</title>`, `src="/src/halo.ts"`, `<body style="background:transparent">`.
 
-`ui/src/main.ts`：
+`ui/src/main.ts`:
 
 ```ts
 import { mount } from "svelte";
@@ -195,7 +195,7 @@ import App from "./App.svelte";
 mount(App, { target: document.getElementById("app")! });
 ```
 
-`ui/src/halo.ts`：
+`ui/src/halo.ts`:
 
 ```ts
 import { mount } from "svelte";
@@ -204,13 +204,13 @@ import HaloBubbles from "./components/HaloBubbles.svelte";
 mount(HaloBubbles, { target: document.body });
 ```
 
-`ui/src/App.svelte`（第 1 期临时内容，Task 6 替换）：
+`ui/src/App.svelte` (temporary phase 1 content, replaced in Task 6):
 
 ```svelte
-<main><h1>halokey</h1><p>前端骨架已接通。</p></main>
+<main><h1>halokey</h1><p>The frontend skeleton is connected.</p></main>
 ```
 
-`ui/src/app.css`：
+`ui/src/app.css`:
 
 ```css
 :root {
@@ -233,7 +233,7 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
 input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
 ```
 
-`ui/src/components/HaloBubbles.svelte`（移植旧 halo.js，第 3 期替换为扇形环）：
+`ui/src/components/HaloBubbles.svelte` (port of the old halo.js, replaced with the segmented ring in phase 3):
 
 ```svelte
 <script lang="ts">
@@ -252,7 +252,7 @@ input, select { font: inherit; color: var(--text); background: var(--bg); border
     }).then((u) => { un = u; });
     return () => un?.();
   });
-  // 用 style: 指令（CSSOM）而不是 style 属性：正式 CSP 没有 'unsafe-inline'，setAttribute("style") 会被拦。
+  // Use style: directives (CSSOM) rather than the style attribute: the production CSP has no 'unsafe-inline', so setAttribute("style") would be blocked.
   const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(options.length, 1);
   const px = (v: number) => `${v}px`;
 </script>
@@ -263,7 +263,7 @@ input, select { font: inherit; color: var(--text); background: var(--bg); border
     <div class="opt" class:sel={i === selected} style:left={px(C + R * Math.cos(angle(i)))} style:top={px(C + R * Math.sin(angle(i)))}>{o.label}</div>
   {/each}
 </div>
-<div class="hint">拧旋钮选择 · 按下确认 · 按任意键取消</div>
+<div class="hint">Turn the knob to choose · press to confirm · any key to cancel</div>
 
 <style>
   :global(html, body) { margin: 0; background: transparent; overflow: hidden; width: 420px; height: 420px; }
@@ -275,7 +275,7 @@ input, select { font: inherit; color: var(--text); background: var(--bg); border
 </style>
 ```
 
-`subscribe` 在 Task 5 定义；本任务先放一个最小版本到 `ui/src/lib/tauri.ts` 让骨架能编译：
+`subscribe` is defined in Task 5; in this task, first put a minimal version in `ui/src/lib/tauri.ts` so that the skeleton compiles:
 
 ```ts
 export type UiEvent = { kind: string } & Record<string, any>;
@@ -288,14 +288,14 @@ export async function subscribe(handler: (e: UiEvent) => void): Promise<() => vo
 }
 ```
 
-- [ ] **Step 4: 安装依赖并构建**
+- [ ] **Step 4: Install dependencies and build**
 
 Run: `cd ~/Desktop/halokey/ui && npm install && npm run build && ls dist`
-Expected: 输出含 `index.html`、`halo.html`、`assets/`。
+Expected: the output contains `index.html`, `halo.html`, `assets/`.
 
-- [ ] **Step 5: 接到 Tauri**
+- [ ] **Step 5: Connect to Tauri**
 
-`apps/halokey/tauri.conf.json` 的 `build` 改为：
+Change `build` in `apps/halokey/tauri.conf.json` to:
 
 ```json
 "build": {
@@ -306,16 +306,16 @@ Expected: 输出含 `index.html`、`halo.html`、`assets/`。
 }
 ```
 
-`app.security` 增加 `"devCsp": null`（开发时 Vite 需要 ws 与内联脚本），正式 CSP 不变。`app.windows[0]` 的 `width/height` 改为 1100×760，`minWidth/minHeight` 改为 960×640。
+Add `"devCsp": null` to `app.security` (during development Vite needs ws and inline scripts); the production CSP does not change. Change `width/height` of `app.windows[0]` to 1100×760 and `minWidth/minHeight` to 960×640.
 
-`.gitignore` 追加：
+Append to `.gitignore`:
 
 ```
 ui/node_modules/
 ui/dist/
 ```
 
-`.github/workflows/ci.yml` 在 "Format" 步骤前插入：
+Insert before the "Format" step in `.github/workflows/ci.yml`:
 
 ```yaml
       - uses: actions/setup-node@v4
@@ -332,12 +332,12 @@ ui/dist/
           npm run build
 ```
 
-- [ ] **Step 6: 验证 Tauri 能打包并启动**
+- [ ] **Step 6: Verify that Tauri can package and start**
 
 Run: `cd ~/Desktop/halokey && source ~/.cargo/env && cargo build -p halokey-app && pkill -x halokey-app; (DISPLAY=:1 nohup ./target/debug/halokey-app > /tmp/halokey-app.log 2>&1 &); sleep 4; pgrep -x halokey-app`
-Expected: 进程存活；托盘点开设置窗显示 "前端骨架已接通"；按旋钮光环仍能出现（圆泡版）。
+Expected: the process stays alive; opening the settings window from the tray shows "The frontend skeleton is connected."; pressing the knob still brings up the halo (bubble version).
 
-- [ ] **Step 7: 提交**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add -A && git commit -m "build(ui): Svelte 5 + Vite frontend skeleton wired into Tauri
@@ -347,7 +347,7 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 ---
 
-### Task 2: 配置类型与标签
+### Task 2: Config types and labels
 
 **Files:**
 - Create: `ui/src/model/keymap.ts`, `ui/src/model/labels.ts`
@@ -356,14 +356,14 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces:
   - `type KeyEntry = { type: number; code: number }`
-  - `type HostAction = { keyboard: { _0: KeyEntry[] } } | { application: { _0: ApplicationTarget } } | { macro: { _0: MacroStep[] } } | { library: { _0: string } } | { momentaryLayer: { _0: number } } | { pointerMove: { _0: { dx: number; dy: number } } } | { halo: { _0: string } } | { [other: string]: unknown }`（最后一项让未知动作也能通过）
-  - `type ControlActionMap`、`type HostLayer`、`type Halo`、`type HostKeymap`（字段名与 Rust 的 camelCase 一致）
-  - `actionKind(a: HostAction): string`、`effectivePress(c: ControlActionMap): HostAction`、`effectiveDouble(c)`、`effectiveLong(c)`（后两者可返回 `null`）
-  - `labels.ts`：`CONTROL_NAMES: readonly string[]`（6 项）、`keyName(e: KeyEntry): string`、`actionLabel(a: HostAction | null, entries?: KeyEntry[] | null, halos?: Halo[]): string`、`GESTURES = ["press","double","long"] as const`、`type Gesture`
+  - `type HostAction = { keyboard: { _0: KeyEntry[] } } | { application: { _0: ApplicationTarget } } | { macro: { _0: MacroStep[] } } | { library: { _0: string } } | { momentaryLayer: { _0: number } } | { pointerMove: { _0: { dx: number; dy: number } } } | { halo: { _0: string } } | { [other: string]: unknown }` (the last member lets unknown actions through)
+  - `type ControlActionMap`, `type HostLayer`, `type Halo`, `type HostKeymap` (field names consistent with Rust's camelCase)
+  - `actionKind(a: HostAction): string`, `effectivePress(c: ControlActionMap): HostAction`, `effectiveDouble(c)`, `effectiveLong(c)` (the latter two may return `null`)
+  - `labels.ts`: `CONTROL_NAMES: readonly string[]` (6 items), `keyName(e: KeyEntry): string`, `actionLabel(a: HostAction | null, entries?: KeyEntry[] | null, halos?: Halo[]): string`, `GESTURES = ["press","double","long"] as const`, `type Gesture`
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
-`ui/src/model/__tests__/keymap.test.ts`：
+`ui/src/model/__tests__/keymap.test.ts`:
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -394,7 +394,7 @@ describe("keymap types", () => {
 });
 ```
 
-`ui/src/model/__tests__/labels.test.ts`：
+`ui/src/model/__tests__/labels.test.ts`:
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -411,21 +411,21 @@ describe("labels", () => {
     expect(actionLabel(null, [{ type: 2, code: 0xe3 }, { type: 2, code: 0x04 }])).toBe("⌘A");
     expect(actionLabel(null, [{ type: 2, code: 0 }])).toBe("无");
     expect(actionLabel({ pointerMove: { _0: { dx: 0, dy: 40 } } })).toBe("指针 ↓40");
-    expect(actionLabel({ halo: { _0: "main" } }, null, [{ id: "main", name: "主菜单", options: [] }])).toBe("光环「主菜单」");
+    expect(actionLabel({ halo: { _0: "main" } }, null, [{ id: "main", name: "Main menu", options: [] }])).toBe("光环「Main menu」");
     expect(actionLabel({ futureAction: { _0: 1 } } as any)).toBe("复杂动作");
   });
 });
 ```
 
-- [ ] **Step 2: 运行确认失败**
+- [ ] **Step 2: Run and confirm they fail**
 
 Run: `cd ui && npx vitest run src/model`
-Expected: FAIL，找不到模块 `../keymap` / `../labels`。
+Expected: FAIL, modules `../keymap` / `../labels` not found.
 
-- [ ] **Step 3: 实现 keymap.ts**
+- [ ] **Step 3: Implement keymap.ts**
 
 ```ts
-// 与 Rust HostKeymap 一一对应的类型；前端只读写这个形状，不做语义校验（校验在 Rust）。
+// Types corresponding one-to-one to Rust HostKeymap; the frontend only reads and writes this shape and does no semantic validation (validation is in Rust).
 export type KeyEntry = { type: number; code: number };
 export type ApplicationTarget = { bundleIdentifier: string; path: string; name: string };
 export type MacroStep =
@@ -494,7 +494,7 @@ export function effectiveLong(c: ControlActionMap): HostAction | null {
 export const isRotation = (index: number) => index === 4 || index === 5;
 ```
 
-- [ ] **Step 4: 实现 labels.ts**
+- [ ] **Step 4: Implement labels.ts**
 
 ```ts
 import { actionKind, actionValue, type HostAction, type KeyEntry, type Halo, type ApplicationTarget, type PointerDelta } from "./keymap";
@@ -551,12 +551,12 @@ export function actionLabel(a: HostAction | null, entries?: KeyEntry[] | null, h
 }
 ```
 
-- [ ] **Step 5: 运行测试**
+- [ ] **Step 5: Run the tests**
 
 Run: `cd ui && npx vitest run src/model`
-Expected: PASS（2 个文件）。
+Expected: PASS (2 files).
 
-- [ ] **Step 6: 提交**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add ui/src/model && git commit -m "feat(ui): keymap types and labels with example round-trip tests
@@ -566,16 +566,16 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 ---
 
-### Task 3: 键码面板的分类与键帽表
+### Task 3: Categories and keycap tables of the keycode palette
 
 **Files:**
 - Create: `ui/src/model/codes.ts`
 - Test: `ui/src/model/__tests__/codes.test.ts`
 
 **Interfaces:**
-- Produces: `type Keycap = { label: string; entry: KeyEntry }`、`type Category = { id: CategoryId; name: string; keycaps?: Keycap[] }`、`CATEGORIES: Category[]`（顺序：常用 字母 功能键 数字键盘 鼠标 | 组合键 Layer APP 宏 光环 指针）、`CategoryId = "common"|"letters"|"fkeys"|"keypad"|"mouse"|"combo"|"layer"|"app"|"macro"|"halo"|"pointer"`、`isAllowedKeyboardCode(code: number): boolean`（与 Rust `is_allowed_keyboard_code` 一致）。
+- Produces: `type Keycap = { label: string; entry: KeyEntry }`, `type Category = { id: CategoryId; name: string; keycaps?: Keycap[] }`, `CATEGORIES: Category[]` (order: Common, Letters, F keys, Keypad, Mouse | Combo, Layer, APP, Macro, Halo, Pointer), `CategoryId = "common"|"letters"|"fkeys"|"keypad"|"mouse"|"combo"|"layer"|"app"|"macro"|"halo"|"pointer"`, `isAllowedKeyboardCode(code: number): boolean` (consistent with Rust `is_allowed_keyboard_code`).
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -608,9 +608,9 @@ describe("codes", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** — `cd ui && npx vitest run src/model/__tests__/codes.test.ts` → FAIL。
+- [ ] **Step 2: Run and confirm they fail** — `cd ui && npx vitest run src/model/__tests__/codes.test.ts` → FAIL.
 
-- [ ] **Step 3: 实现 codes.ts**
+- [ ] **Step 3: Implement codes.ts**
 
 ```ts
 import type { KeyEntry } from "./keymap";
@@ -620,7 +620,7 @@ export type Keycap = { label: string; entry: KeyEntry };
 export type CategoryId = "common" | "letters" | "fkeys" | "keypad" | "mouse" | "combo" | "layer" | "app" | "macro" | "halo" | "pointer";
 export type Category = { id: CategoryId; name: string; keycaps?: Keycap[] };
 
-// 与 crates/proto keyconfig::is_allowed_keyboard_code 保持一致。
+// Keep consistent with crates/proto keyconfig::is_allowed_keyboard_code.
 export function isAllowedKeyboardCode(code: number): boolean {
   return code === 0 || code === 1 || (code >= 0x04 && code <= 0x63) || code === 0x65 || (code >= 0x68 && code <= 0x73) || (code >= 0xe0 && code <= 0xe7);
 }
@@ -642,12 +642,12 @@ export const CATEGORIES: Category[] = [
 ];
 ```
 
-- [ ] **Step 4: 运行测试** → PASS。
-- [ ] **Step 5: 提交** `git add ui/src/model && git commit -m "feat(ui): palette categories and keycap tables"`（带 Co-Authored-By）。
+- [ ] **Step 4: Run the tests** → PASS.
+- [ ] **Step 5: Commit** `git add ui/src/model && git commit -m "feat(ui): palette categories and keycap tables"` (with Co-Authored-By).
 
 ---
 
-### Task 4: 键位草稿 reducer
+### Task 4: Keymap draft reducer
 
 **Files:**
 - Create: `ui/src/model/draft.ts`
@@ -658,17 +658,17 @@ export const CATEGORIES: Category[] = [
   - `type Selection = { layer: number; index: number; gesture: Gesture }`
   - `type Draft = { saved: HostKeymap | null; map: HostKeymap | null; selection: Selection; dirty: boolean }`
   - `initialDraft(): Draft`
-  - `loadSaved(d, map): Draft`（dirty 时不替换 `map`，只更新 `saved`）
+  - `loadSaved(d, map): Draft` (when dirty, does not replace `map` and only updates `saved`)
   - `select(d, sel): Draft`
-  - `assignEntries(d, entries: KeyEntry[]): Draft`（写到选中手势；非基础层缺记录时创建覆盖记录）
+  - `assignEntries(d, entries: KeyEntry[]): Draft` (writes to the selected gesture; on a non-base layer without a record, creates an override record)
   - `assignAction(d, action: HostAction): Draft`
-  - `clearGesture(d): Draft`（单击 = `[{type:2,code:0}]`，双击 / 长按 = 删除）
-  - `setTransparent(d): Draft`（非基础层：把该手势加入 `inheritedGestures`；基础层无操作）
-  - `setBehavior(d, b: Behavior): Draft`、`setTapCount(d, n: number): Draft`
-  - `revert(d): Draft`（回到 saved）、`markSaved(d): Draft`
-  - `controlAt(map, layer, index): ControlActionMap | undefined`、`resolvedControl(map, layer, index): ControlActionMap`（基础层 + 该层覆盖的叠加，供卡片显示）
+  - `clearGesture(d): Draft` (press = `[{type:2,code:0}]`, double / long press = delete)
+  - `setTransparent(d): Draft` (non-base layers: adds the gesture to `inheritedGestures`; no-op on the base layer)
+  - `setBehavior(d, b: Behavior): Draft`, `setTapCount(d, n: number): Draft`
+  - `revert(d): Draft` (back to saved), `markSaved(d): Draft`
+  - `controlAt(map, layer, index): ControlActionMap | undefined`, `resolvedControl(map, layer, index): ControlActionMap` (the base layer overlaid with that layer's overrides, for display on the cards)
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -738,9 +738,9 @@ describe("draft reducer", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → FAIL。
+- [ ] **Step 2: Run and confirm they fail** → FAIL.
 
-- [ ] **Step 3: 实现 draft.ts**
+- [ ] **Step 3: Implement draft.ts**
 
 ```ts
 import type { Behavior, ControlActionMap, Gesture, HostAction, HostKeymap, KeyEntry } from "./keymap";
@@ -769,7 +769,7 @@ export function controlAt(map: HostKeymap, layer: number, index: number): Contro
   return map.layers?.find((l) => l.id === layer)?.controls.find((c) => c.index === index);
 }
 
-/** 基础层加该层覆盖的叠加结果，只用于显示。 */
+/** The base layer overlaid with that layer's overrides, for display only. */
 export function resolvedControl(map: HostKeymap, layer: number, index: number): ControlActionMap {
   const base = clone(map.controls.find((c) => c.index === index)!);
   const over = layer === 0 ? undefined : controlAt(map, layer, index);
@@ -781,7 +781,7 @@ export function resolvedControl(map: HostKeymap, layer: number, index: number): 
   return base;
 }
 
-/** 取得可写的控件记录；非基础层缺记录时创建一条全透明的覆盖记录。 */
+/** Get a writable control record; on a non-base layer without a record, create a fully transparent override record. */
 function writable(map: HostKeymap, layer: number, index: number): ControlActionMap {
   if (layer === 0) return map.controls.find((c) => c.index === index)!;
   map.layers ??= [];
@@ -831,28 +831,28 @@ export const setTapCount = (d: Draft, n: number) => mutate(d, (_m, c, g) => {
 });
 ```
 
-注意 `setBehavior` 对"旋转 + hold"和"双击 + hold"都返回 false，草稿原样不动（测试用 JSON 快照确认）。
+Note that `setBehavior` returns false for both "rotation + hold" and "double press + hold", and the draft stays exactly as it is (the test confirms this with a JSON snapshot).
 
-- [ ] **Step 4: 运行测试** → PASS（4 个用例）。
-- [ ] **Step 5: 提交** `git add ui/src/model && git commit -m "feat(ui): keymap draft reducer with layer overrides and transparency"`。
+- [ ] **Step 4: Run the tests** → PASS (4 cases).
+- [ ] **Step 5: Commit** `git add ui/src/model && git commit -m "feat(ui): keymap draft reducer with layer overrides and transparency"`.
 
 ---
 
-### Task 5: Tauri 桥与浏览器 mock
+### Task 5: Tauri bridge and browser mock
 
 **Files:**
-- Modify: `ui/src/lib/tauri.ts`（替换 Task 1 的最小版）
+- Modify: `ui/src/lib/tauri.ts` (replaces the minimal version from Task 1)
 - Test: `ui/src/lib/__tests__/tauri.test.ts`
 
 **Interfaces:**
 - Produces:
   - `type UiSnapshot = { connected: boolean; online: boolean | null; battery: [number | null, number, boolean | null] | null; heartbeats: number; echoes: number; injected: number; lastError: string | null; configPath: string; paused: boolean; standby: boolean | null; link: boolean | null; activeLayers: number[] }`
   - `type UiEvent = {kind:"connected"}|{kind:"disconnected"}|{kind:"key";control:number;name:string;pressed:boolean;at:number}|{kind:"battery";percent:number|null;millivolts:number;charging:boolean|null}|{kind:"haloShow";halo:Halo;selected:number}|{kind:"haloSelect";selected:number}|{kind:"haloHide"}|{kind:"error";text:string}|{kind:"paused"}|{kind:"resumed"}|{kind:"stopped"}`
-  - `api.snapshot(): Promise<UiSnapshot>`、`api.getKeymap(): Promise<HostKeymap>`、`api.validateKeymap(map): Promise<void>`（失败 reject 中文错误）、`api.saveKeymap(map): Promise<void>`、`api.deviceInfo()`, `api.powerInfo()`, `api.getSettings()`, `api.setIdleMinutes(n)`, `api.getAutostart()`, `api.setAutostart(b)`
-  - `subscribe(handler): Promise<() => void>`、`isTauri(): boolean`
-  - mock：无 Tauri 时 `api.*` 返回内存数据（`docs/examples/halo-menu.json` 内容以 import 方式打进来），`validateKeymap` 做最基本检查（6 个控件），`subscribe` 每 3 秒推一条假 key 事件。
+  - `api.snapshot(): Promise<UiSnapshot>`, `api.getKeymap(): Promise<HostKeymap>`, `api.validateKeymap(map): Promise<void>` (on failure rejects with a readable error), `api.saveKeymap(map): Promise<void>`, `api.deviceInfo()`, `api.powerInfo()`, `api.getSettings()`, `api.setIdleMinutes(n)`, `api.getAutostart()`, `api.setAutostart(b)`
+  - `subscribe(handler): Promise<() => void>`, `isTauri(): boolean`
+  - mock: without Tauri, `api.*` returns in-memory data (the content of `docs/examples/halo-menu.json`, bundled via import), `validateKeymap` does the most basic check (6 controls), and `subscribe` pushes a fake key event every 3 seconds.
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -869,7 +869,7 @@ describe("tauri bridge (mock mode in jsdom)", () => {
   });
   it("validates and saves in memory", async () => {
     const map = await api.getKeymap();
-    await expect(api.validateKeymap({ ...map, controls: map.controls.slice(0, 5) })).rejects.toMatch(/六个控件/);
+    await expect(api.validateKeymap({ ...map, controls: map.controls.slice(0, 5) })).rejects.toMatch(/six controls/);
     map.doublePressWindow = 0.3;
     await api.saveKeymap(map);
     expect((await api.getKeymap()).doublePressWindow).toBe(0.3);
@@ -877,9 +877,9 @@ describe("tauri bridge (mock mode in jsdom)", () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → FAIL。
+- [ ] **Step 2: Run and confirm they fail** → FAIL.
 
-- [ ] **Step 3: 实现 tauri.ts**
+- [ ] **Step 3: Implement tauri.ts**
 
 ```ts
 import type { HostKeymap, Halo } from "../model/keymap";
@@ -905,12 +905,12 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
   return invoke<T>(cmd, args);
 }
 
-// 浏览器里（npm run dev / vitest）没有 Tauri，用内存数据让界面能跑。
+// In a browser (npm run dev / vitest) there is no Tauri; in-memory data lets the interface run.
 let memory: HostKeymap = JSON.parse(JSON.stringify(example));
 const mockSnapshot = (): UiSnapshot => ({ connected: true, online: true, battery: [60, 3791, false], heartbeats: 1024, echoes: 1024, injected: 58, lastError: null, configPath: "~/.config/halokey/keymap.json", paused: false, standby: false, link: true, activeLayers: [] });
 function mockValidate(map: HostKeymap): void {
   const idx = new Set(map.controls.map((c) => c.index));
-  if (map.controls.length !== 6 || idx.size !== 6) throw "配置必须包含且仅包含六个控件，每个控件只能出现一次。";
+  if (map.controls.length !== 6 || idx.size !== 6) throw "The config must contain exactly six controls, and each control may appear only once.";
 }
 
 export const api = {
@@ -936,22 +936,22 @@ export async function subscribe(handler: (e: UiEvent) => void): Promise<() => vo
 }
 ```
 
-- [ ] **Step 4: 运行测试** → PASS。`npm run check` 也要过（`resolveJsonModule` 已开）。
-- [ ] **Step 5: 提交** `git add ui/src/lib && git commit -m "feat(ui): typed Tauri bridge with an in-browser mock"`。
+- [ ] **Step 4: Run the tests** → PASS. `npm run check` must pass too (`resolveJsonModule` is already on).
+- [ ] **Step 5: Commit** `git add ui/src/lib && git commit -m "feat(ui): typed Tauri bridge with an in-browser mock"`.
 
 ---
 
-### Task 6: 主题、顶栏、页面切换与 i18n
+### Task 6: Theme, top bar, page switching and i18n
 
 **Files:**
-- Create: `ui/src/lib/i18n.ts`, `ui/src/components/TopBar.svelte`, `ui/src/pages/Keymap.svelte`（占位）, `ui/src/pages/Settings.svelte`（占位）
+- Create: `ui/src/lib/i18n.ts`, `ui/src/components/TopBar.svelte`, `ui/src/pages/Keymap.svelte` (placeholder), `ui/src/pages/Settings.svelte` (placeholder)
 - Modify: `ui/src/App.svelte`
 - Test: `ui/src/lib/__tests__/i18n.test.ts`
 
 **Interfaces:**
-- Produces: `t(zh: string): string`、`lang(): "zh"|"en"`、`setLang(l)`（存 localStorage `halokey.lang`，触发 `window` 事件 `halokey-lang`）、`EN: Record<string,string>`；`TopBar` props：`{ page: "keymap"|"settings"; snapshot: UiSnapshot | null; dirty: boolean; onNavigate: (p) => void }`。
+- Produces: `t(zh: string): string`, `lang(): "zh"|"en"`, `setLang(l)` (stored in localStorage `halokey.lang`, triggers the `window` event `halokey-lang`), `EN: Record<string,string>`; `TopBar` props: `{ page: "keymap"|"settings"; snapshot: UiSnapshot | null; dirty: boolean; onNavigate: (p) => void }`.
 
-- [ ] **Step 1: 写失败的测试（i18n 完整性）**
+- [ ] **Step 1: Write the failing test (i18n completeness)**
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -974,15 +974,15 @@ describe("i18n", () => {
     expect([...missing]).toEqual([]);
   });
   it("falls back to Chinese", () => {
-    setLang("en"); expect(t("键位")).toBe("Keymap"); expect(t("没有这条")).toBe("没有这条");
+    setLang("en"); expect(t("键位")).toBe("Keymap"); expect(t("no such entry")).toBe("no such entry");
     setLang("zh"); expect(t("键位")).toBe("键位");
   });
 });
 ```
 
-- [ ] **Step 2: 运行确认失败** → FAIL。
+- [ ] **Step 2: Run and confirm it fails** → FAIL.
 
-- [ ] **Step 3: 实现 i18n.ts（表从 `ui/legacy/i18n.js` 搬过来并补新词）**
+- [ ] **Step 3: Implement i18n.ts (move the table from `ui/legacy/i18n.js` and add the new words)**
 
 ```ts
 export const EN: Record<string, string> = {
@@ -1004,19 +1004,19 @@ export const EN: Record<string, string> = {
   "宏（": "Macro (", "切换到": "Switch to", "动作库": "Library", "心跳": "heartbeats", "回显": "echoes",
 };
 let current: "zh" | "en" = "zh";
-try { current = (localStorage.getItem("halokey.lang") as "zh" | "en") || (navigator.language.startsWith("zh") ? "zh" : "en"); } catch { /* jsdom 或隐私模式 */ }
+try { current = (localStorage.getItem("halokey.lang") as "zh" | "en") || (navigator.language.startsWith("zh") ? "zh" : "en"); } catch { /* jsdom or private browsing */ }
 export const lang = () => current;
 export const t = (zh: string) => (current === "en" ? EN[zh] ?? zh : zh);
 export function setLang(l: "zh" | "en") {
   current = l;
-  try { localStorage.setItem("halokey.lang", l); } catch { /* 忽略 */ }
+  try { localStorage.setItem("halokey.lang", l); } catch { /* ignore */ }
   if (typeof window !== "undefined") window.dispatchEvent(new Event("halokey-lang"));
 }
 ```
 
-- [ ] **Step 4: TopBar、占位页与 App**
+- [ ] **Step 4: TopBar, placeholder pages and App**
 
-`ui/src/components/TopBar.svelte`：
+`ui/src/components/TopBar.svelte`:
 
 ```svelte
 <script lang="ts">
@@ -1051,9 +1051,9 @@ export function setLang(l: "zh" | "en") {
 </style>
 ```
 
-`ui/src/pages/Keymap.svelte` 与 `Settings.svelte` 先各放一行 `<p>{t("在本机构建里还没有的功能")}</p>`（Task 7 / Task 10 替换）。
+For now, put one line `<p>{t("在本机构建里还没有的功能")}</p>` in each of `ui/src/pages/Keymap.svelte` and `Settings.svelte` (replaced in Task 7 / Task 10).
 
-`ui/src/App.svelte`：
+`ui/src/App.svelte`:
 
 ```svelte
 <script lang="ts">
@@ -1094,25 +1094,25 @@ export function setLang(l: "zh" | "en") {
 {/key}
 ```
 
-- [ ] **Step 5: 运行** `npm test && npm run check && npm run build`，再 `cargo build -p halokey-app` 并启动，确认顶栏显示连接状态、两个页签可切换。
-- [ ] **Step 6: 提交** `git add ui && git commit -m "feat(ui): top bar, page switching and i18n table"`。
+- [ ] **Step 5: Run** `npm test && npm run check && npm run build`, then `cargo build -p halokey-app` and start it; confirm that the top bar shows the connection status and that the two tabs can be switched.
+- [ ] **Step 6: Commit** `git add ui && git commit -m "feat(ui): top bar, page switching and i18n table"`.
 
 ---
 
-### Task 7: 键位页舞台：Layer 条、设备渲染图、手势卡片
+### Task 7: Keymap page stage: Layer bar, device render, gesture cards
 
 **Files:**
 - Create: `ui/src/components/LayerBar.svelte`, `ui/src/components/DeviceView.svelte`, `ui/src/components/GestureCard.svelte`, `ui/src/components/KnobLabel.svelte`
 - Modify: `ui/src/pages/Keymap.svelte`
 
 **Interfaces:**
-- `LayerBar` props：`{ layer: number; onSelect: (l: number) => void }`；右侧留一个 `<slot name="right">`（第 2 期放背光条）。
-- `DeviceView` props：`{ lights: ("off"|"solid"|"breathe")[]; selectedIndex: number | null; onPick: (index: number) => void }`；四盏灯顺序：键 1、键 2、键 3、旋钮。
-- `GestureCard` props：`{ index: number; control: ControlActionMap; selected: Gesture | null; halos: Halo[]; onPick: (g: Gesture) => void; layer: number; override?: ControlActionMap }`；非基础层且 `override` 缺少该手势或标记继承时显示 ▽。
-- `KnobLabel` props：`{ index: 4 | 5; label: string; selected: boolean; onPick: () => void }`。
-- `Keymap.svelte` props：`{ draft: Draft (bindable); snapshot: UiSnapshot | null }`。
+- `LayerBar` props: `{ layer: number; onSelect: (l: number) => void }`; leave a `<slot name="right">` on the right (for the backlight strip in phase 2).
+- `DeviceView` props: `{ lights: ("off"|"solid"|"breathe")[]; selectedIndex: number | null; onPick: (index: number) => void }`; order of the four lights: key 1, key 2, key 3, knob.
+- `GestureCard` props: `{ index: number; control: ControlActionMap; selected: Gesture | null; halos: Halo[]; onPick: (g: Gesture) => void; layer: number; override?: ControlActionMap }`; on a non-base layer, shows ▽ when `override` lacks the gesture or marks it as inherited.
+- `KnobLabel` props: `{ index: 4 | 5; label: string; selected: boolean; onPick: () => void }`.
+- `Keymap.svelte` props: `{ draft: Draft (bindable); snapshot: UiSnapshot | null }`.
 
-- [ ] **Step 1: DeviceView.svelte（自绘 SVG）**
+- [ ] **Step 1: DeviceView.svelte (hand-drawn SVG)**
 
 ```svelte
 <script lang="ts">
@@ -1148,7 +1148,7 @@ export function setLang(l: "zh" | "en") {
 </style>
 ```
 
-- [ ] **Step 2: GestureCard.svelte 与 KnobLabel.svelte**
+- [ ] **Step 2: GestureCard.svelte and KnobLabel.svelte**
 
 ```svelte
 <!-- GestureCard.svelte -->
@@ -1228,7 +1228,7 @@ export function setLang(l: "zh" | "en") {
 </style>
 ```
 
-- [ ] **Step 4: Keymap.svelte 舞台（面板在 Task 8 接入）**
+- [ ] **Step 4: Keymap.svelte stage (the palette is wired in during Task 8)**
 
 ```svelte
 <script lang="ts">
@@ -1248,7 +1248,7 @@ export function setLang(l: "zh" | "en") {
   const halos = $derived(map?.halos ?? []);
   const ctl = (i: number) => resolvedControl(map!, sel.layer, i);
   const pick = (index: number, gesture: Gesture) => { draft = select(draft, { layer: sel.layer, index, gesture }); };
-  const lights = $derived(["off", "off", "off", "off"] as ("off" | "solid" | "breathe")[]); // 第 2 期接本层背光
+  const lights = $derived(["off", "off", "off", "off"] as ("off" | "solid" | "breathe")[]); // phase 2 connects this layer's backlight
 </script>
 
 {#if !map}
@@ -1280,21 +1280,21 @@ export function setLang(l: "zh" | "en") {
 </style>
 ```
 
-- [ ] **Step 5: 运行** `npm run check && npm run build`，`cargo build -p halokey-app`，启动：Layer 切换、点卡片 / 设备图 / 旋钮标签能高亮，各卡片文字与 `docs/examples/halo-menu.json` 的内容一致。
-- [ ] **Step 6: 提交** `git add ui && git commit -m "feat(ui): keymap stage with layer bar, device view and gesture cards"`。
+- [ ] **Step 5: Run** `npm run check && npm run build`, `cargo build -p halokey-app`, and start it: switching Layers works, clicking a card / the device image / a knob label highlights it, and the text on each card matches the content of `docs/examples/halo-menu.json`.
+- [ ] **Step 6: Commit** `git add ui && git commit -m "feat(ui): keymap stage with layer bar, device view and gesture cards"`.
 
 ---
 
-### Task 8: 键码面板与分配
+### Task 8: Keycode palette and assignment
 
 **Files:**
 - Create: `ui/src/components/Palette.svelte`, `ui/src/components/KeyGrid.svelte`, `ui/src/components/OutputModeSegment.svelte`
 - Modify: `ui/src/pages/Keymap.svelte`
 
 **Interfaces:**
-- `Palette` props：`{ draft: Draft (bindable); halos: Halo[]; apps: NamedHostAction[]; macros: NamedHostAction[] }`；内部用 Task 4 的 reducer 写回 `draft`。
-- `KeyGrid` props：`{ keycaps: Keycap[]; current: KeyEntry[] | null; showTransparent: boolean; onPick: (entries: KeyEntry[]) => void; onClear: () => void; onTransparent: () => void }`。
-- `OutputModeSegment` props：`{ behavior: Behavior; count: number; allowHold: boolean; onBehavior: (b) => void; onCount: (n) => void }`。
+- `Palette` props: `{ draft: Draft (bindable); halos: Halo[]; apps: NamedHostAction[]; macros: NamedHostAction[] }`; internally uses the reducer from Task 4 to write back to `draft`.
+- `KeyGrid` props: `{ keycaps: Keycap[]; current: KeyEntry[] | null; showTransparent: boolean; onPick: (entries: KeyEntry[]) => void; onClear: () => void; onTransparent: () => void }`.
+- `OutputModeSegment` props: `{ behavior: Behavior; count: number; allowHold: boolean; onBehavior: (b) => void; onCount: (n) => void }`.
 
 - [ ] **Step 1: OutputModeSegment.svelte**
 
@@ -1431,48 +1431,48 @@ export function setLang(l: "zh" | "en") {
 </style>
 ```
 
-- [ ] **Step 4: 接进 Keymap.svelte**
+- [ ] **Step 4: Wire into Keymap.svelte**
 
-在舞台 `</section>` 后加：
+After the stage's `</section>` add:
 
 ```svelte
   <Palette bind:draft {halos} apps={(map.actionLibrary ?? []).filter((a) => "application" in a.action)} macros={(map.actionLibrary ?? []).filter((a) => "macro" in a.action)} />
 ```
 
-并 `import Palette from "../components/Palette.svelte";`。
+and `import Palette from "../components/Palette.svelte";`.
 
-- [ ] **Step 5: 运行** `npm run check && npm test && npm run build`，启动应用：选"顶部按键 › 单击"后点 `Enter`，卡片立即显示 Enter、顶栏出现未保存圆点；旋转手势只显示单击，组合键 / Layer 的 hold 按钮按规则禁用；指针分类能分配步长。
-- [ ] **Step 6: 提交** `git add ui && git commit -m "feat(ui): palette with keycap grid, layer, pointer and output modes"`。
+- [ ] **Step 5: Run** `npm run check && npm test && npm run build`, and start the app: select "Top key › Press" and click `Enter`: the card immediately shows Enter and the unsaved dot appears in the top bar; rotation gestures show only the single press, and the hold button for combos / Layer is disabled according to the rules; the pointer category can assign a step.
+- [ ] **Step 6: Commit** `git add ui && git commit -m "feat(ui): palette with keycap grid, layer, pointer and output modes"`.
 
 ---
 
-### Task 9: 保存 / 撤销 + Rust `validate_keymap` + `activeLayers`
+### Task 9: Save / discard + Rust `validate_keymap` + `activeLayers`
 
 **Files:**
 - Create: `ui/src/components/BottomBar.svelte`
 - Modify: `ui/src/pages/Keymap.svelte`, `apps/halokey/src/main.rs`, `crates/runtime/src/lib.rs`
-- Test: `crates/runtime` 无新测试（`active_layers` 由 host 的已有测试覆盖）；前端 `ui/src/lib/__tests__/tauri.test.ts` 已覆盖 mock 校验。
+- Test: no new tests in `crates/runtime` (`active_layers` is covered by existing host tests); on the frontend `ui/src/lib/__tests__/tauri.test.ts` already covers the mock validation.
 
 **Interfaces:**
-- Rust 命令 `validate_keymap(keymap: serde_json::Value) -> Result<(), String>`：只调 `HostKeymap::from_json`，不写文件。
-- `Snapshot.active_layers: Vec<u8>`；`UiSnapshot.active_layers`（serde camelCase → `activeLayers`）。
-- `BottomBar` props：`{ dirty: boolean; saving: boolean; message: string; error: boolean; onSave: () => void; onRevert: () => void }`。
+- Rust command `validate_keymap(keymap: serde_json::Value) -> Result<(), String>`: only calls `HostKeymap::from_json` and does not write the file.
+- `Snapshot.active_layers: Vec<u8>`; `UiSnapshot.active_layers` (serde camelCase → `activeLayers`).
+- `BottomBar` props: `{ dirty: boolean; saving: boolean; message: string; error: boolean; onSave: () => void; onRevert: () => void }`.
 
-- [ ] **Step 1: Rust：validate_keymap 与 active_layers**
+- [ ] **Step 1: Rust: validate_keymap and active_layers**
 
-`crates/runtime/src/lib.rs`：`Snapshot` 加字段 `pub active_layers: Vec<u8>,`（`Default` 派生自动补空向量）；`apply()` 里有两处提前 `return`（空 transitions、没有 injector），所以要插在 `(self.on_event)(Event::Transitions(transitions.clone()));` 这一行之后、`let Some(mut injector)` 之前：
+`crates/runtime/src/lib.rs`: add the field `pub active_layers: Vec<u8>,` to `Snapshot` (the `Default` derive fills in an empty vector automatically); `apply()` has two early `return`s (empty transitions, no injector), so insert this after the line `(self.on_event)(Event::Transitions(transitions.clone()));` and before `let Some(mut injector)`:
 
 ```rust
         let layers = self.router.active_layers();
         self.update(|s| s.active_layers = layers);
 ```
 
-`Snapshot` 若没有派生 `Default` 而是手写初始化，就在那处加 `active_layers: Vec::new()`。
+If `Snapshot` does not derive `Default` but is initialized by hand, add `active_layers: Vec::new()` there.
 
-`apps/halokey/src/main.rs`：`UiSnapshot` 加 `active_layers: Vec<u8>`，`from` 里 `active_layers: s.active_layers,`；新增命令并注册到 `generate_handler!`：
+`apps/halokey/src/main.rs`: add `active_layers: Vec<u8>` to `UiSnapshot`, and `active_layers: s.active_layers,` in `from`; add a new command and register it in `generate_handler!`:
 
 ```rust
-/// 只校验不保存，供界面实时显示错误。
+/// Validate only, do not save; lets the interface show errors in real time.
 #[tauri::command]
 fn validate_keymap(keymap: serde_json::Value) -> Result<(), String> {
     let bytes = serde_json::to_vec(&keymap).map_err(|e| e.to_string())?;
@@ -1480,7 +1480,7 @@ fn validate_keymap(keymap: serde_json::Value) -> Result<(), String> {
 }
 ```
 
-Run: `cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` → 绿。
+Run: `cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` → green.
 
 - [ ] **Step 2: BottomBar.svelte**
 
@@ -1501,7 +1501,7 @@ Run: `cargo clippy --workspace --all-targets -- -D warnings && cargo test --work
 </style>
 ```
 
-- [ ] **Step 3: Keymap.svelte 接保存**
+- [ ] **Step 3: Wire saving into Keymap.svelte**
 
 ```svelte
   import BottomBar from "../components/BottomBar.svelte";
@@ -1517,24 +1517,24 @@ Run: `cargo clippy --workspace --all-targets -- -D warnings && cargo test --work
   }
 ```
 
-模板末尾：`<BottomBar dirty={draft.dirty} {saving} {message} {error} onSave={save} onRevert={() => { draft = revert(draft); message = ""; }} />`。
+At the end of the template: `<BottomBar dirty={draft.dirty} {saving} {message} {error} onSave={save} onRevert={() => { draft = revert(draft); message = ""; }} />`.
 
-- [ ] **Step 4: 真机验证**
+- [ ] **Step 4: Verify on hardware**
 
-启动应用：改键 1 单击为 `Tab` → 保存 → 按键 1 打出 Tab；把旋转的输出方式改错是不可能的（按钮被禁），但手动在 JSON 里把 `doublePressBehavior` 改成 `hold` 后导入（第 5 期）才会触发 Rust 错误；此处用 mock 测试 `validateKeymap` 的 reject 路径即可。拔掉接收器后点保存：底栏显示"已保存"，插回后新键位生效。
+Start the app: change the single press of key 1 to `Tab` → save → pressing key 1 types Tab; setting a wrong output mode for a rotation is impossible (the button is disabled), and the Rust error is only triggered by manually changing `doublePressBehavior` to `hold` in the JSON and importing it (phase 5); here it is enough to test the reject path of `validateKeymap` with the mock. Click save after unplugging the receiver: the bottom bar shows "Saved", and the new keymap takes effect after plugging it back in.
 
-- [ ] **Step 5: 提交** `git add -A && git commit -m "feat(ui,app,runtime): save and revert with Rust-side validation; expose active layers"`。
+- [ ] **Step 5: Commit** `git add -A && git commit -m "feat(ui,app,runtime): save and revert with Rust-side validation; expose active layers"`.
 
 ---
 
-### Task 10: 设置页（只读 + 已有的三个写入项）
+### Task 10: Settings page (read-only + the three existing writable items)
 
 **Files:**
 - Modify: `ui/src/pages/Settings.svelte`
 
-**Interfaces:** 使用 `api.deviceInfo / powerInfo / getSettings / setIdleMinutes / getAutostart / setAutostart`，以及 `setLang`。
+**Interfaces:** Uses `api.deviceInfo / powerInfo / getSettings / setIdleMinutes / getAutostart / setAutostart`, and `setLang`.
 
-- [ ] **Step 1: 实现**
+- [ ] **Step 1: Implement**
 
 ```svelte
 <script lang="ts">
@@ -1612,45 +1612,45 @@ Run: `cargo clippy --workspace --all-targets -- -D warnings && cargo test --work
 </style>
 ```
 
-`t("心跳")` / `t("回显")` 已在 Task 6 的 `EN` 表里；若再新增字符串，Task 6 的扫描测试会指出缺的那条。
+`t("心跳")` / `t("回显")` are already in the `EN` table from Task 6; if more strings are added, the scan test from Task 6 will point out the missing one.
 
-- [ ] **Step 2: 运行** `npm test && npm run check && npm run build`，启动应用：设置页显示固件、灯光模式、电源值，改空闲分钟数后 `~/.config/halokey/settings.json` 更新，切英文后两页都变英文。
-- [ ] **Step 3: 提交** `git add ui && git commit -m "feat(ui): read-only settings page with idle, autostart and language"`。
+- [ ] **Step 2: Run** `npm test && npm run check && npm run build`, and start the app: the settings page shows the firmware, lighting mode and power values; after changing the idle minutes `~/.config/halokey/settings.json` is updated; after switching to English both pages are in English.
+- [ ] **Step 3: Commit** `git add ui && git commit -m "feat(ui): read-only settings page with idle, autostart and language"`.
 
 ---
 
-### Task 11: 清理旧前端、CI、文档
+### Task 11: Clean up the old frontend, CI, documentation
 
 **Files:**
 - Delete: `ui/legacy/`
-- Modify: `README.md`, `README.zh.md`（"现在就能试"一节加 `cd ui && npm install` 前置说明；界面截图下一期补），`docs/01-architecture.md` + `.zh.md`（第 3 条里程碑追加"第 1 期前端重做完成：Svelte 5 + Vite"），`AGENTS.md` §3 技术栈加前端一行。
+- Modify: `README.md`, `README.zh.md` (add the prerequisite `cd ui && npm install` to the "Try it now" section; interface screenshots follow in the next phase), `docs/01-architecture.md` + `.zh.md` (append "Phase 1 frontend rewrite done: Svelte 5 + Vite" to milestone 3), `AGENTS.md` §3 tech stack gains a line for the frontend.
 
-- [ ] **Step 1: 删除并更新文档**
+- [ ] **Step 1: Delete and update the documentation**
 
 ```bash
 git rm -r ui/legacy
 ```
 
-README 两版在 `cargo run -p halokey-app` 之前各加一行，英文：`cd ui && npm install && cd ..   # once; the Tauri build runs the Vite build itself`，中文：`cd ui && npm install && cd ..   # 只需一次；Tauri 构建会自己跑 Vite`。
+Add one line before `cargo run -p halokey-app` in both README versions, English: `cd ui && npm install && cd ..   # once; the Tauri build runs the Vite build itself`, Chinese: `cd ui && npm install && cd ..   # 只需一次；Tauri 构建会自己跑 Vite`.
 
-- [ ] **Step 2: 全量检查**
+- [ ] **Step 2: Full check**
 
 Run: `python3 tools/check_docs.py && cd ui && npm test && npm run check && npm run build && cd .. && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo build --workspace`
-Expected: 全绿。
+Expected: all green.
 
-- [ ] **Step 3: 真机验收清单（在本机逐项做，记录到提交信息）**
+- [ ] **Step 3: Hardware acceptance checklist (go through it item by item on this machine and record it in the commit message)**
 
-1. 托盘图标 → 设置窗口打开，顶栏连接状态与电量正确。
-2. 键位页：四层切换；点设备图上的键 / 旋钮 / 卡片 / 旋钮标签都能选中；卡片文字与 JSON 一致。
-3. 把键 2 单击改成 `Tab`，保存，按键 2 打出 Tab；撤销后恢复。
-4. Layer 1 给键 3 长按分配 `Esc`：卡片显示 ▽ / 具体值正确；保存后 JSON 的 `layers` 出现覆盖记录；按住 MO 键再长按键 3（需要先在 Layer 0 配 MO(1)）输出 Esc。
-5. 指针分类：旋钮右旋分配 →20，保存，拧旋钮指针右移。
-6. 光环分类：旋钮按下分配 H0，保存，按旋钮出圆泡转盘，能选能确认。
-7. 设置页：固件、灯光模式、电源、麦克风值与 `halokey status` / 设备信息一致；空闲分钟数修改生效；英文切换无漏翻。
-8. 拔插接收器：顶栏状态变化；重连后键位不被草稿覆盖（先改一个键不保存，再拔插）。
-9. CI：推送后三平台绿。
+1. Tray icon → the settings window opens, and the connection status and battery level in the top bar are correct.
+2. Keymap page: switch between the four layers; clicking a key / the knob on the device image, a card or a knob label selects it; the card text matches the JSON.
+3. Change the single press of key 2 to `Tab`, save, and pressing key 2 types Tab; discarding restores it.
+4. On Layer 1, assign `Esc` to the long press of key 3: the card shows ▽ / the concrete value correctly; after saving, an override record appears in `layers` in the JSON; holding the MO key and then long-pressing key 3 (MO(1) must first be configured on Layer 0) outputs Esc.
+5. Pointer category: assign →20 to turning the knob right, save, and turning the knob moves the pointer right.
+6. Halo category: assign H0 to the knob press, save, and pressing the knob brings up the bubble wheel, where you can choose and confirm.
+7. Settings page: the firmware, lighting mode, power and microphone values match `halokey status` / the device information; changing the idle minutes takes effect; switching to English leaves nothing untranslated.
+8. Unplug and replug the receiver: the top bar status changes; after reconnecting, the keymap is not overwritten over the draft (first change a key without saving, then unplug and replug).
+9. CI: green on all three platforms after pushing.
 
-- [ ] **Step 4: 提交并推送**
+- [ ] **Step 4: Commit and push**
 
 ```bash
 git add -A && git commit -m "chore(ui): remove the legacy settings page; phase 1 of the redesign complete
@@ -1660,9 +1660,9 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>" && git push origin mai
 
 ---
 
-## 自检记录
+## Self-check record
 
-- 规格覆盖：§2 技术栈（Task 1）、§3 信息架构与顶栏（Task 6）、§4.1 Layer 条（Task 7；背光条留第 2 期）、§4.2 设备图（Task 7）、§4.3 卡片（Task 7）、§4.4 面板（Task 8；组合键录制 / APP / 宏 / 光环的新建编辑器属第 3–4 期，本期只做"选已有项"）、§4.5 保存撤销（Task 9）、§6 设置页只读（Task 10）、§8 `validate_keymap` 与 `activeLayers`（Task 9）、§11 清理（Task 11）。
-- 类型一致性：`Draft` / `Selection` / `Gesture` / `Behavior` 在 Task 2、4、7、8 中同名；`api.validateKeymap` / `saveKeymap` 在 Task 5、9 中同名；`UiSnapshot.activeLayers` 在 Task 5、9 对应 Rust 的 `active_layers`。
-- 执行后回填（2026-10-17）：本计划三处缺陷已在实施中纠正，后续各期不要沿用——(1) Task 11 的 README 行写错：调试版 `cargo run` 加载 Vite 开发服务器，要先 `npm run dev`，只有 `cargo tauri build` 会自己跑 Vite；(2) Task 2 的 `labels.ts` 模板没有经 `t()`，英文界面卡片内容全是中文；(3) `devCsp: null` 在 Tauri 2.12 里是空操作。另外两条实施中才暴露的事实：等设备回复的 Tauri 命令必须是 `async fn` 且等待时不持服务锁，否则主线程冻结；只改前端时 cargo 不会重编，`build.rs` 已加 `rerun-if-changed=../../ui/dist`。
-- Review Focus 五项分别落在 Task 2（未知动作往返）、Task 4（dirty 不覆盖）、Task 4 + 8（旋转限制）、Task 9（断开时保存）、Task 6（i18n 扫描）。
+- Spec coverage: §2 tech stack (Task 1), §3 information architecture and top bar (Task 6), §4.1 Layer bar (Task 7; the backlight strip is left for phase 2), §4.2 device image (Task 7), §4.3 cards (Task 7), §4.4 palette (Task 8; combo recording and the editors for creating APPs / macros / halos belong to phases 3–4, and this phase only does "choose an existing item"), §4.5 save and discard (Task 9), §6 read-only settings page (Task 10), §8 `validate_keymap` and `activeLayers` (Task 9), §11 cleanup (Task 11).
+- Type consistency: `Draft` / `Selection` / `Gesture` / `Behavior` have the same names in Tasks 2, 4, 7, 8; `api.validateKeymap` / `saveKeymap` have the same names in Tasks 5, 9; `UiSnapshot.activeLayers` in Tasks 5, 9 corresponds to Rust's `active_layers`.
+- Filled in after execution (2026-10-17): three defects of this plan were corrected during implementation and must not be carried into later phases — (1) the README line in Task 11 is wrong: the debug build `cargo run` loads the Vite dev server, so `npm run dev` has to be started first, and only `cargo tauri build` runs Vite by itself; (2) the `labels.ts` templates in Task 2 do not go through `t()`, so the card content was all Chinese in the English interface; (3) `devCsp: null` is a no-op in Tauri 2.12. Two more facts only came to light during implementation: Tauri commands that wait for a device reply must be `async fn` and must not hold the service lock while waiting, otherwise the main thread freezes; cargo does not recompile when only the frontend changes, so `build.rs` now has `rerun-if-changed=../../ui/dist`.
+- The five Review Focus items are covered by Task 2 (round trip of unknown actions), Task 4 (no overwrite when dirty), Tasks 4 + 8 (rotation restrictions), Task 9 (saving while disconnected) and Task 6 (i18n scan), respectively.

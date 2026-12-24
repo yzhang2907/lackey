@@ -102,10 +102,10 @@
   "halos": [
     {
       "id": "main",
-      "name": "主菜单",
+      "name": "Main menu",
       "options": [
         {
-          "label": "文本编辑器",
+          "label": "Text editor",
           "action": {
             "application": {
               "_0": {
@@ -129,7 +129,7 @@
           }
         },
         {
-          "label": "回车",
+          "label": "Enter",
           "action": {
             "keyboard": {
               "_0": [
@@ -142,7 +142,7 @@
           }
         },
         {
-          "label": "指针右移",
+          "label": "Pointer right",
           "action": {
             "pointerMove": {
               "_0": {
@@ -153,7 +153,7 @@
           }
         },
         {
-          "label": "滚轮↓",
+          "label": "Wheel ↓",
           "action": {
             "keyboard": {
               "_0": [
@@ -179,7 +179,7 @@
           }
         },
         {
-          "label": "更多…",
+          "label": "More…",
           "action": {
             "halo": {
               "_0": "more"
@@ -190,7 +190,7 @@
     },
     {
       "id": "more",
-      "name": "更多",
+      "name": "More",
       "options": [
         {
           "label": "Esc",
@@ -206,7 +206,7 @@
           }
         },
         {
-          "label": "返回",
+          "label": "Back",
           "action": {
             "halo": {
               "_0": "main"

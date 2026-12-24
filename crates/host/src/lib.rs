@@ -1,9 +1,10 @@
-//! halokey 主机侧的纯逻辑：动作模型、带层的键位表、手势状态机。
+//! Pure logic of the halokey host side: action model, layered keymap, gesture state machine.
 //!
-//! 这里不碰设备、不读时钟、不发事件。时间由调用者注入，输出是一串 [`Transition`]，
-//! 由平台适配层翻译成真实的键盘 / 鼠标事件或动作执行。
-//! JSON 格式与 olanzi 的 `HostKeymap` / `HostProfile` 兼容（Swift Codable 的
-//! `{"variant": {"_0": …}}` 枚举编码），olanzi 导出的配置可以直接导入。
+//! Nothing here touches the device, reads a clock or emits events. Time is injected by the caller,
+//! and the output is a sequence of [`Transition`]s that the platform adapter layer turns into real
+//! keyboard / mouse events or action execution. The JSON format is compatible with olanzi's
+//! `HostKeymap` / `HostProfile` (Swift Codable's `{"variant": {"_0": …}}` enum encoding), so
+//! configs exported from olanzi can be imported directly.
 
 #![forbid(unsafe_code)]
 

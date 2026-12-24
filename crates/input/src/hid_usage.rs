@@ -1,9 +1,10 @@
-//! HID 键盘页 Usage ID 到各平台键码的映射。
+//! Mapping from HID keyboard page usage IDs to each platform's keycodes.
 //!
-//! Linux 列来自内核 `hid-input.c` 的 `hid_keyboard[]` 表；`0x01`（ErrorRollOver，
-//! olanzi 用作 Fn）映射到 `KEY_FN`。`0x00` 表示不执行动作，没有映射。
+//! The Linux column comes from the `hid_keyboard[]` table in the kernel's `hid-input.c`; `0x01`
+//! (ErrorRollOver, used by olanzi as Fn) maps to `KEY_FN`. `0x00` means no action and has no
+//! mapping.
 
-/// HID Usage ID → Linux evdev 键码（`KEY_*`）。
+/// HID usage ID → Linux evdev keycode (`KEY_*`).
 pub fn linux_keycode(usage: u8) -> Option<u16> {
     Some(match usage {
         0x01 => 0x1d0, // KEY_FN
@@ -137,8 +138,12 @@ mod tests {
         for code in 0u8..=255 {
             let allowed = halokey_proto::keyconfig::is_allowed_keyboard_code(code);
             match (allowed, linux_keycode(code)) {
-                (true, None) => assert_eq!(code, 0, "允许的键码 0x{code:02X} 缺少 Linux 映射"),
-                (false, Some(_)) => panic!("未允许的键码 0x{code:02X} 不该有映射"),
+                (true, None) => {
+                    assert_eq!(code, 0, "allowed keycode 0x{code:02X} has no Linux mapping")
+                }
+                (false, Some(_)) => {
+                    panic!("keycode 0x{code:02X} is not allowed and should have no mapping")
+                }
                 _ => {}
             }
         }
@@ -148,8 +153,8 @@ mod tests {
     }
 }
 
-/// HID Usage ID → macOS 虚拟键码（`CGKeyCode`）。来自 olanzi `MacKeyEmitter.virtualKey`；
-/// `0x01` 映射为 Fn（0x3F），F21–F24 没有对应键。
+/// HID usage ID → macOS virtual keycode (`CGKeyCode`). From olanzi's `MacKeyEmitter.virtualKey`;
+/// `0x01` maps to Fn (0x3F), and F21–F24 have no corresponding key.
 pub fn macos_keycode(usage: u8) -> Option<u16> {
     const LETTERS: [u16; 26] = [
         0x00, 0x0B, 0x08, 0x02, 0x0E, 0x03, 0x05, 0x04, 0x22, 0x26, 0x28, 0x25, 0x2E, 0x2D, 0x1F,
@@ -187,7 +192,8 @@ pub fn macos_keycode(usage: u8) -> Option<u16> {
     })
 }
 
-/// HID Usage ID → Windows 虚拟键码与"扩展键"标志。`0x01`（Fn）没有对应键。
+/// HID usage ID → Windows virtual keycode and "extended key" flag. `0x01` (Fn) has no corresponding
+/// key.
 pub fn windows_vk(usage: u8) -> Option<(u16, bool)> {
     Some(match usage {
         0x04..=0x1D => (0x41 + u16::from(usage - 0x04), false),

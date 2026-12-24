@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- macOS 菜单栏模板图标：只看透明度，颜色由系统按明暗主题着色。用 `cargo tauri icon apps/halokey/icons/tray-template.svg --png 64 -o <临时目录>` 生成 64x64.png，改名为 tray-template.png。 -->
+  <!-- macOS menu bar template icon: only the opacity matters, and the system tints it for light and dark themes. Generate 64x64.png with `cargo tauri icon apps/halokey/icons/tray-template.svg --png 64 -o <temp dir>` and rename it to tray-template.png. -->
   <mask id="dot">
     <rect width="64" height="64" fill="#fff"/>
     <circle cx="32" cy="21" r="4" fill="#000"/>

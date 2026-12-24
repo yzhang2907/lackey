@@ -1,5 +1,6 @@
 import type { Behavior, ControlActionMap, Gesture, Halo, HostAction, HostKeymap, KeyEntry, LayerLighting, LightEffect, NamedHostAction } from "./keymap";
 import { CONTROL_NAMES } from "./labels";
+import { t, type Key } from "../lib/i18n";
 import { isLayerAction, isRotation } from "./keymap";
 
 export type Selection = { layer: number; index: number; gesture: Gesture };
@@ -13,7 +14,7 @@ const CKEY = { press: "pressTapCount", double: "doublePressTapCount", long: "lon
 
 export const initialDraft = (): Draft => ({ saved: null, map: null, selection: { layer: 0, index: 0, gesture: "press" }, dirty: false });
 
-/** 收到新的已保存配置：有未保存改动时只更新 saved，不覆盖草稿。 */
+/** A new saved config arrived: with unsaved changes, only update `saved` and leave the draft alone. */
 export function loadSaved(d: Draft, map: HostKeymap): Draft {
   return { ...d, saved: clone(map), map: d.dirty && d.map ? d.map : clone(map) };
 }
@@ -26,7 +27,7 @@ export function controlAt(map: HostKeymap, layer: number, index: number): Contro
   return map.layers?.find((l) => l.id === layer)?.controls.find((c) => c.index === index);
 }
 
-/** 基础层加该层覆盖的叠加结果，只用于显示。 */
+/** The base layer with this layer's overrides applied; for display only. */
 export function resolvedControl(map: HostKeymap, layer: number, index: number): ControlActionMap {
   const base = clone(map.controls.find((c) => c.index === index)!);
   const over = layer === 0 ? undefined : controlAt(map, layer, index);
@@ -38,7 +39,7 @@ export function resolvedControl(map: HostKeymap, layer: number, index: number): 
   return base;
 }
 
-/** 取得可写的控件记录；非基础层缺记录时创建一条全透明的覆盖记录。 */
+/** Get the writable control record; on a non-base layer without one, create a fully transparent override. */
 function writable(map: HostKeymap, layer: number, index: number): ControlActionMap {
   if (layer === 0) return map.controls.find((c) => c.index === index)!;
   map.layers ??= [];
@@ -64,7 +65,7 @@ export const assignEntries = (d: Draft, entries: KeyEntry[]) => mutate(d, (_m, c
   uninherit(c, g); (c as any)[GKEY[g]] = entries; delete (c as any)[AKEY[g]]; return true;
 });
 export const assignAction = (d: Draft, action: HostAction) => mutate(d, (_m, c, g) => {
-  // 切层只能放在按键与旋钮按下上；MO 还不能放在双击（与 Rust 校验一致）。
+  // Layer switches can only go on keys and the knob press; MO also cannot go on a double press (same as Rust's validation).
   if (isLayerAction(action) && isRotation(d.selection.index)) return false;
   if ("momentaryLayer" in action && g === "double") return false;
   uninherit(c, g); (c as any)[AKEY[g]] = action; if (g !== "press") delete (c as any)[GKEY[g]]; return true;
@@ -82,7 +83,7 @@ export const setTransparent = (d: Draft) => mutate(d, (_m, c, g) => {
   return true;
 });
 export const setBehavior = (d: Draft, b: Behavior) => mutate(d, (_m, c, g) => {
-  // 旋转没有松开事件，也没有"下一次按下"：保持按住和切换按住都不行（与 Rust 校验一致）。
+  // Rotation has no release event and no "next press": neither hold nor toggle hold works (same as Rust's validation).
   if (isRotation(d.selection.index) && (b === "hold" || b === "toggle")) return false;
   if (g === "double" && b === "hold") return false;
   (c as any)[BKEY[g]] = b; return true;
@@ -91,11 +92,11 @@ export const setTapCount = (d: Draft, n: number) => mutate(d, (_m, c, g) => {
   (c as any)[CKEY[g]] = Math.min(20, Math.max(2, Math.round(n))); return true;
 });
 
-// ---- 分层背光 ----
+// ---- Per-layer backlight ----
 
 export const DEFAULT_LIGHTING: LayerLighting = { lights: Array.from({ length: 4 }, () => ({ mode: "off" as const, brightness: 0 })) };
 
-/** 该层自己的记录，否则 Layer 0 的记录，否则 null（不管灯）。 */
+/** The layer's own record, else Layer 0's record, else null (lights untouched). */
 export function effectiveLighting(map: HostKeymap, layer: number): LayerLighting | null {
   const own = layer === 0 ? map.lighting : map.layers?.find((l) => l.id === layer)?.lighting;
   return own ?? map.lighting ?? null;
@@ -103,7 +104,7 @@ export function effectiveLighting(map: HostKeymap, layer: number): LayerLighting
 export const hasOwnLighting = (map: HostKeymap, layer: number): boolean =>
   !!(layer === 0 ? map.lighting : map.layers?.find((l) => l.id === layer)?.lighting);
 
-/** 修改当前层某盏灯；层没有记录时先用有效背光（或全关）建一条。 */
+/** Change one light on the current layer; if the layer has no record, first create one from the effective backlight (or all off). */
 export function setLightEffect(d: Draft, light: number, patch: Partial<LightEffect>): Draft {
   if (!d.map || light < 0 || light > 3) return d;
   const map = clone(d.map);
@@ -115,7 +116,7 @@ export function setLightEffect(d: Draft, light: number, patch: Partial<LightEffe
   return { ...d, map, dirty: true };
 }
 
-/** 非基础层：跟随 Layer 0 = 删除本层记录；不跟随 = 以有效背光建一条。 */
+/** Non-base layers: follow Layer 0 = delete this layer's record; don't follow = create one from the effective backlight. */
 export function setFollowBase(d: Draft, follow: boolean): Draft {
   if (!d.map || d.selection.layer === 0) return d;
   const map = clone(d.map);
@@ -133,7 +134,7 @@ export function setFollowBase(d: Draft, follow: boolean): Draft {
   return { ...d, map, dirty: true };
 }
 
-/** 基础层：删除记录 = 不管灯。 */
+/** Base layer: deleting the record = lights untouched. */
 export function clearBaseLighting(d: Draft): Draft {
   if (!d.map || d.selection.layer !== 0 || !d.map.lighting) return d;
   const map = clone(d.map);
@@ -149,7 +150,7 @@ function writeLighting(map: HostKeymap, layer: number, record: LayerLighting) {
   l.lighting = record;
 }
 
-// ---- 光环 ----
+// ---- Halos ----
 
 export function newHaloId(map: HostKeymap): string {
   const used = new Set((map.halos ?? []).map((h) => h.id));
@@ -165,26 +166,27 @@ export function upsertHalo(d: Draft, halo: Halo): Draft {
   return { ...d, map, dirty: true };
 }
 
-const GESTURE_NAME = { press: "单击", double: "双击", long: "长按" } as const;
+const GESTURE_NAME = { press: "Press", double: "Double", long: "Long press" } as const satisfies Record<Gesture, Key>;
 
-/** 哪些手势动作满足 isRef：基础层在前，各层在后；includeHalos 时也扫光环槽位。 */
+/** Which gesture actions satisfy isRef: base layer first, then the other layers; with includeHalos, halo slots are scanned too. Labels are in the current language. */
 function actionReferences(map: HostKeymap, isRef: (a: HostAction | null | undefined) => boolean, includeHalos: boolean): string[] {
   const refs: string[] = [];
   const scan = (controls: ControlActionMap[], prefix: string) => {
     for (const c of controls) {
-      const name = CONTROL_NAMES[c.index] ?? `控件 ${c.index}`;
-      if (isRef(c.pressAction)) refs.push(`${prefix}${name} › ${GESTURE_NAME.press}`);
-      if (isRef(c.doublePressAction)) refs.push(`${prefix}${name} › ${GESTURE_NAME.double}`);
-      if (isRef(c.longPressAction)) refs.push(`${prefix}${name} › ${GESTURE_NAME.long}`);
+      const known = CONTROL_NAMES[c.index];
+      const name = known ? t(known) : t("Control {n}", { n: c.index });
+      if (isRef(c.pressAction)) refs.push(`${prefix}${name} › ${t(GESTURE_NAME.press)}`);
+      if (isRef(c.doublePressAction)) refs.push(`${prefix}${name} › ${t(GESTURE_NAME.double)}`);
+      if (isRef(c.longPressAction)) refs.push(`${prefix}${name} › ${t(GESTURE_NAME.long)}`);
     }
   };
   scan(map.controls, "");
-  if (includeHalos) for (const h of map.halos ?? []) h.options.forEach((o, i) => { if (isRef(o.action)) refs.push(`光环「${h.name}」槽位 ${i + 1}`); });
+  if (includeHalos) for (const h of map.halos ?? []) h.options.forEach((o, i) => { if (isRef(o.action)) refs.push(t("Halo “{name}” slot {n}", { name: h.name, n: i + 1 })); });
   for (const l of map.layers ?? []) scan(l.controls, `Layer ${l.id} · `);
   return refs;
 }
 
-/** 谁在用这个光环：基础层的手势动作、其它光环的槽位、各层的手势动作。 */
+/** What uses this halo: base-layer gesture actions, other halos' slots, and each layer's gesture actions. */
 export function haloReferences(map: HostKeymap, id: string): string[] {
   return actionReferences(map, (a) => !!a && "halo" in a && (a as { halo: { _0: string } }).halo._0 === id, true);
 }
@@ -199,25 +201,25 @@ export function deleteHalo(d: Draft, id: string): { draft: Draft; blockedBy: str
   return { draft: { ...d, map, dirty: true }, blockedBy: [] };
 }
 
-/** 光环选项允许的动作：不能引用功能库、不能切层、不能套自己（与 Rust Halo::validate 一致）。 */
+/** Actions allowed in a halo option: no library references, no layer switches, not this halo itself (same as Rust's Halo::validate). */
 export function haloActionAllowed(action: HostAction, editingId: string | null): boolean {
   if ("library" in action || isLayerAction(action)) return false;
   if ("halo" in action && (action as { halo: { _0: string } }).halo._0 === editingId) return false;
   return true;
 }
 
-// ---- 功能库（应用 / 宏）----
+// ---- Action library (apps / macros) ----
 
 export const newUuid = (): string => crypto.randomUUID();
 
 const kindOf = (item: NamedHostAction): "application" | "macro" | null => ("application" in item.action ? "application" : "macro" in item.action ? "macro" : null);
 
-/** 某一类的功能库项，按 slot 排序。 */
+/** Library items of one kind, sorted by slot. */
 export function libraryItems(map: HostKeymap, kind: "application" | "macro"): NamedHostAction[] {
   return (map.actionLibrary ?? []).filter((i) => kindOf(i) === kind).sort((a, b) => a.slot - b.slot);
 }
 
-/** 同类动作内最小的空编号 0–15；满了返回 null。 */
+/** The lowest free slot 0–15 among items of the same kind; null when full. */
 export function nextSlot(map: HostKeymap, kind: "application" | "macro"): number | null {
   const used = new Set(libraryItems(map, kind).map((i) => i.slot));
   for (let s = 0; s < 16; s++) if (!used.has(s)) return s;
@@ -234,7 +236,7 @@ export function upsertLibraryItem(d: Draft, item: NamedHostAction): Draft {
   return { ...d, map, dirty: true };
 }
 
-/** 谁在用这个功能库项：基础层与各层的手势动作（光环选项不能引用功能库，不扫）。 */
+/** What uses this library item: gesture actions on the base and other layers (halo options cannot reference the library, so they are not scanned). */
 export function libraryReferences(map: HostKeymap, id: string): string[] {
   return actionReferences(map, (a) => !!a && "library" in a && (a as { library: { _0: string } }).library._0 === id, false);
 }

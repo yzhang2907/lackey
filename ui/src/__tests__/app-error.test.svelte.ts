@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { mount, unmount, flushSync } from "svelte";
 import type { UiEvent, UiSnapshot } from "../lib/tauri";
 
-// 拿到 App 订阅的事件回调，测试里手动发错误事件。
+// Capture the event callback App subscribes with, so tests can emit error events by hand.
 let emit: ((e: UiEvent) => void) | undefined;
 vi.mock("../lib/tauri", async (importOriginal) => {
   const mod = await importOriginal<typeof import("../lib/tauri")>();
@@ -20,32 +20,32 @@ const bar = () => document.querySelector('[data-role="backend-error"]')?.textCon
 
 describe("App backend error bar", () => {
   it("keeps an error event that arrives while an older snapshot request is in flight", async () => {
-    setLang("zh");
+    setLang("en");
     let resolve: ((s: UiSnapshot) => void) | undefined;
     vi.spyOn(api, "snapshot").mockImplementation(() => new Promise((r) => { resolve = r; }));
     app = mount(App, { target: document.body });
     await tick();
-    // 第一份快照还没回来就来了错误事件：马上显示。
-    emit?.({ kind: "error", text: "新错误" });
+    // An error event arrives before the first snapshot returns: shown at once.
+    emit?.({ kind: "error", text: "new error" });
     flushSync();
-    expect(bar()).toContain("新错误");
-    // 事件之前发出的请求晚回来，带的是旧状态：不能盖掉事件。
-    resolve?.(snap("旧错误"));
+    expect(bar()).toContain("new error");
+    // A request sent before the event returns late with old state: it must not overwrite the event.
+    resolve?.(snap("old error"));
     await tick(); flushSync();
-    expect(bar()).toContain("新错误");
+    expect(bar()).toContain("new error");
   });
 
   it("lets a snapshot requested after the event clear the error", async () => {
-    setLang("zh");
+    setLang("en");
     const spy = vi.spyOn(api, "snapshot").mockResolvedValue(snap(null));
-    // 只假 setInterval（2 秒一次的轮询），tick 用的 setTimeout 照常。
+    // Fake only setInterval (the 2 s poll); the setTimeout used by tick stays real.
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     app = mount(App, { target: document.body });
     await tick(); await tick();
-    emit?.({ kind: "error", text: "注入器" });
+    emit?.({ kind: "error", text: "injector" });
     flushSync();
-    expect(bar()).toContain("注入器");
-    // 后端恢复后，下一份快照没有错误：提示消失。
+    expect(bar()).toContain("injector");
+    // After the backend recovers, the next snapshot has no error: the message disappears.
     vi.advanceTimersByTime(2000);
     await tick(); flushSync();
     expect(spy).toHaveBeenCalledTimes(2);
@@ -53,7 +53,7 @@ describe("App backend error bar", () => {
   });
 
   it("ignores an older snapshot that resolves after a newer one", async () => {
-    setLang("zh");
+    setLang("en");
     const pending: ((s: UiSnapshot) => void)[] = [];
     vi.spyOn(api, "snapshot").mockImplementation(() => new Promise((r) => { pending.push(r); }));
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -62,12 +62,12 @@ describe("App backend error bar", () => {
     vi.advanceTimersByTime(2000);
     await tick();
     expect(pending.length).toBe(2);
-    // 新请求先回来：后端已经没有错误。
+    // The newer request returns first: the backend no longer has an error.
     pending[1]!(snap(null));
     await tick(); flushSync();
     expect(bar()).toBeNull();
-    // 旧请求晚回来，带着旧错误：丢掉。
-    pending[0]!(snap("旧错误"));
+    // The old request returns late with the old error: dropped.
+    pending[0]!(snap("old error"));
     await tick(); flushSync();
     expect(bar()).toBeNull();
   });

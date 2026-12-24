@@ -1,7 +1,9 @@
-//! Windows：枚举顶层窗口按进程可执行文件匹配，`SetForegroundWindow` 激活。
+//! Windows: enumerates top-level windows, matches them by process executable, and activates with
+//! `SetForegroundWindow`.
 //!
-//! `ApplicationTarget` 字段含义：`bundle_identifier` = 可执行文件名（不含 `.exe`，不区分大小写），
-//! `path` = 完整路径，`name` = 显示名。只经编译检查，未在真机验证。
+//! Meaning of the `ApplicationTarget` fields: `bundle_identifier` = executable file name (without
+//! `.exe`, case-insensitive), `path` = full path, `name` = display name. Only checked by compiling,
+//! not verified on a real machine.
 
 #![allow(unsafe_code)]
 
@@ -20,14 +22,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetForegroundWindow, ShowWindow, SW_RESTORE,
 };
 
-/// Win32 启动器。
+/// Win32 launcher.
 #[derive(Debug, Default)]
 pub struct Win32Launcher {
     pending: Vec<(ApplicationTarget, Activation, Instant)>,
 }
 
 unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
-    // SAFETY: lparam 是我们传入的 Vec<HWND> 指针，枚举期间一直有效。
+    // SAFETY: lparam is the Vec<HWND> pointer we passed in, valid throughout the enumeration.
     let list = unsafe { &mut *(lparam.0 as *mut Vec<HWND>) };
     if unsafe { IsWindowVisible(hwnd) }.as_bool() {
         list.push(hwnd);
@@ -37,7 +39,7 @@ unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
 
 fn exe_path(hwnd: HWND) -> Option<String> {
     let mut pid = 0u32;
-    // SAFETY: 标准 Win32 调用；hwnd 来自 EnumWindows。
+    // SAFETY: standard Win32 calls; hwnd comes from EnumWindows.
     unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
     if pid == 0 {
         return None;
@@ -75,14 +77,14 @@ fn matches(exe: &str, target: &ApplicationTarget) -> bool {
 }
 
 impl Win32Launcher {
-    /// 新建。
+    /// Create.
     pub fn new() -> Win32Launcher {
         Win32Launcher::default()
     }
 
     fn windows() -> Vec<HWND> {
         let mut list: Vec<HWND> = Vec::new();
-        // SAFETY: 回调只在 EnumWindows 返回前使用 list。
+        // SAFETY: the callback uses list only before EnumWindows returns.
         let _ = unsafe { EnumWindows(Some(collect), LPARAM(&mut list as *mut Vec<HWND> as isize)) };
         list
     }
@@ -94,7 +96,7 @@ impl Win32Launcher {
     }
 
     fn activate(hwnd: HWND) -> bool {
-        // SAFETY: 标准 Win32 调用。
+        // SAFETY: standard Win32 call.
         unsafe {
             if IsIconic(hwnd).as_bool() {
                 let _ = ShowWindow(hwnd, SW_RESTORE);
@@ -134,7 +136,7 @@ impl Launcher for Win32Launcher {
     }
 
     fn is_frontmost(&mut self, target: &ApplicationTarget) -> bool {
-        // SAFETY: 标准 Win32 调用。
+        // SAFETY: standard Win32 call.
         let hwnd = unsafe { GetForegroundWindow() };
         exe_path(hwnd).is_some_and(|exe| matches(&exe, target))
     }

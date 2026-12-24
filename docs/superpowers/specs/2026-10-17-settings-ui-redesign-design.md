@@ -1,190 +1,190 @@
-# halokey 设置界面重做 · 设计文档
+# halokey settings UI redesign · Design document
 
-> 2026-10-17 · 已与 jiangzhuo 逐节确认（线框见 `.superpowers/brainstorm/31689-1792191710/content/`）。
-> 本文是实施计划的依据；内部工作文档，只有中文版。
+> 2026-10-17 · Confirmed with jiangzhuo section by section (wireframes in `.superpowers/brainstorm/31689-1792191710/content/`).
+> This document is the basis for the implementation plans; an internal working document, in English only.
 
-## 1. 目标与范围
+## 1. Goals and scope
 
-**目标**：把现在的调试面板换成一个与 olanzi（macOS 原生应用）同等完成度、VIA 式操作习惯的桌面设置界面，并补上 halokey 独有的三样东西：每层背光、光环菜单、指针移动。
+**Goal**: Replace the current debug panel with a desktop settings interface as complete as olanzi (a native macOS app) and with VIA-style interaction, and add the three things unique to halokey: per-layer backlight, halo menus and pointer movement.
 
-**成功标准**
+**Success criteria**
 
-- 用户不看 JSON 也能完成全部配置：键位（四层 × 三手势）、组合键录制、APP、宏、光环、指针移动、每层背光、设备设置。
-- 视觉与信息架构对得上 olanzi 的截图（深色、设备居中、手势卡片、分类键码面板、底部撤销 / 保存）。
-- 光环转盘是 Surface Dial 式扇形环，出现在鼠标指针周围。
-- 全部在这台 Linux（GNOME / X11）机器上真机验证。
+- Users can complete all configuration without looking at JSON: keymap (four layers × three gestures), combo recording, APPs, macros, halos, pointer movement, per-layer backlight, device settings.
+- The visuals and information architecture match olanzi's screenshots (dark, device in the center, gesture cards, categorized keycode palette, discard / save at the bottom).
+- The halo wheel is a Surface Dial style segmented ring that appears around the mouse pointer.
+- Everything is verified on hardware on this Linux (GNOME / X11) machine.
 
-**非目标（本期不做）**
+**Non-goals (not in this effort)**
 
-- 多套预设与按应用自动切换（已决定：单套配置）。
-- 固件 OTA（需要复刻 Studio 的升级协议）。
-- Wayland、macOS、Windows 的真机验证。
-- 插件市场、云服务。
+- Multiple presets and automatic switching per application (decided: a single configuration).
+- Firmware OTA (would require reproducing Studio's update protocol).
+- Hardware verification on Wayland, macOS and Windows.
+- Plugin marketplace, cloud services.
 
-## 2. 技术栈
+## 2. Tech stack
 
-- 前端：**Svelte 5 + Vite + TypeScript**，无 UI 框架依赖；样式用 CSS 变量，深色默认，浅色主题为变量替换。
-- 两个入口页：`index.html`（主窗口）、`halo.html`（转盘悬浮窗），Vite 多页构建到 `ui/dist`。
-- Tauri 2 配置：`build.beforeBuildCommand = "npm run build"`、`beforeDevCommand = "npm run dev"`、`devUrl = http://localhost:5173`、`frontendDist = ../../ui/dist`。CI 在 cargo 之前 `npm ci && npm run build`。
-- 类型：`ui/src/model/keymap.ts` 手写 `HostKeymap` 等类型，与 Rust 的 JSON 形状一一对应；用 vitest 对示例 JSON 做往返测试。
-- 后端不换：`crates/runtime` 的命令 / 快照 / 事件接口在此基础上扩展（见 §8）。
+- Frontend: **Svelte 5 + Vite + TypeScript**, no UI framework dependency; styles use CSS variables, dark by default, with the light theme as a variable replacement.
+- Two entry pages: `index.html` (main window) and `halo.html` (wheel overlay window), built by Vite's multi-page build into `ui/dist`.
+- Tauri 2 configuration: `build.beforeBuildCommand = "npm run build"`, `beforeDevCommand = "npm run dev"`, `devUrl = http://localhost:5173`, `frontendDist = ../../ui/dist`. CI runs `npm ci && npm run build` before cargo.
+- Types: `ui/src/model/keymap.ts` has hand-written types such as `HostKeymap`, corresponding one-to-one to Rust's JSON shape; vitest runs round-trip tests on the example JSON.
+- The backend does not change: the command / snapshot / event interface of `crates/runtime` is extended on this basis (see §8).
 
-## 3. 信息架构
+## 3. Information architecture
 
 ```
-顶栏：☰ HALOKEY ｜ 键位 · 设置 ｜ 右侧常驻：● 已连接 · 🔋 60% · 固件 4.4.2
-键位页
-  Layer 条：Layer [0][1][2][3]        本层背光：●键1 呼吸 ●键2 常亮 ○键3 关 ●旋钮 常亮 · 亮度 14 · 编辑…
-  舞台：左列（旋钮按下卡片、左旋标签） · 设备渲染图（灯圈同步背光） · 右列（右旋标签、键 1/2/3 卡片）
-  键码面板：左侧分类 ｜ 面包屑「顶部按键 › 单击」· 输出方式 [保持按住][短按一次][连按 ×N] ｜ 键码网格 / 卡片
-  底栏：撤销更改 · 保存到本机
-  整页编辑器（从面板进入，返回箭头）：宏编辑器、光环编辑器、APP 编辑器、组合键录制
-设置页（右上角：界面语言）
-  Vibe Key ｜ 灯光 · 麦克风 ｜ 电源 · 光环转盘 ｜ 键位配置 ｜ 通用
-转盘悬浮窗（独立窗口，不可聚焦）
+Top bar: ☰ HALOKEY | Keymap · Settings | always on the right: ● Connected · 🔋 60% · Firmware 4.4.2
+Keymap page
+  Layer bar: Layer [0][1][2][3]        This layer's backlight: ●Key 1 breathe ●Key 2 solid ○Key 3 off ●Knob solid · Brightness 14 · Edit…
+  Stage: left column (knob press card, turn left label) · device render (light rings follow the backlight) · right column (turn right label, key 1/2/3 cards)
+  Keycode palette: categories on the left | breadcrumb "Top key › Press" · output mode [Hold][Tap once][Burst ×N] | keycode grid / cards
+  Bottom bar: Discard changes · Save locally
+  Full-page editors (entered from the palette, back arrow): macro editor, halo editor, APP editor, combo recording
+Settings page (top right: interface language)
+  Vibe Key | Lighting · Microphone | Power · Halo wheel | Keymap file | General
+Wheel overlay window (separate window, not focusable)
 ```
 
-窗口最小 960×640；默认 1100×760。
+Minimum window size 960×640; default 1100×760.
 
-## 4. 键位页
+## 4. Keymap page
 
-### 4.1 Layer 条
+### 4.1 Layer bar
 
-- 四个层按钮，等宽等高，当前层高亮；非基础层的手势若为透明继承，卡片显示 ▽。
-- **本层背光条**（新）：四盏灯各一个状态圆点（关 = 灰、常亮 = 暖色、呼吸 = 闪烁动画）+ 名称 + 模式文字，右侧"亮度 N"和"编辑…"。
-  - 点"编辑…"在条下方展开：每盏灯一行 [关][常亮][呼吸] 分段按钮 + 亮度滑块 0–20；最右一个"跟随 Layer 0"开关（Layer 0 本身没有这个开关）。
-  - 关闭"跟随 Layer 0"即为本层创建背光记录；打开即删除记录。
-- 设备渲染图上的灯圈实时反映当前编辑层的背光（呼吸用 CSS 动画）。
+- Four layer buttons of equal width and height, with the current layer highlighted; if a gesture on a non-base layer is inherited transparently, the card shows ▽.
+- **Backlight strip for this layer** (new): each of the four lights has a status dot (off = gray, solid = warm color, breathe = blinking animation) + name + mode text, with "Brightness N" and "Edit…" on the right.
+  - Clicking "Edit…" expands below the strip: one row per light with [Off][Solid][Breathe] segments + a brightness slider 0–20; at the far right a "Follow Layer 0" switch (Layer 0 itself does not have this switch).
+  - Turning off "Follow Layer 0" creates a backlight record for this layer; turning it on deletes the record.
+- The light rings on the device render reflect the backlight of the layer being edited in real time (breathe uses a CSS animation).
 
-### 4.2 设备渲染图
+### 4.2 Device render
 
-- 自绘 SVG（不用任何第三方素材）：浅色机身、顶部麦克风格栅、大旋钮、三个圆形按键，按键周围一圈可着色的灯环。
-- 旋钮两侧挂"左旋 / 右旋"标签，显示当前动作，点击即选中该手势。
-- 点设备上的键 / 旋钮 = 选中该控件的单击手势（与点卡片等价）。
+- Hand-drawn SVG (no third-party assets): light-colored body, microphone grille at the top, large knob, three round keys, and a colorable light ring around each key.
+- "Turn left / Turn right" labels on both sides of the knob show the current action; clicking one selects that gesture.
+- Clicking a key / the knob on the device = selecting that control's single press gesture (equivalent to clicking the card).
 
-### 4.3 手势卡片
+### 4.3 Gesture cards
 
-- 键 1 / 2 / 3 / 旋钮按下各一张，三列：单击 · 双击 · 长按；每列显示动作简名（`Fn`、`切换到 Chrome`、`光环「主菜单」`、`指针 ↓40`），关闭显示 ⊠，透明继承显示 ▽。
-- 选中列高亮；键码面板面包屑随之变为「控件 › 手势」。
-- 旋转手势只有单击，卡片只有一列。
+- One card each for key 1 / 2 / 3 / knob press, with three columns: press · double press · long press; each column shows the short action name (`Fn`, `Switch to Chrome`, `Halo "Main menu"`, `Pointer ↓40`), ⊠ for disabled and ▽ for transparent inheritance.
+- The selected column is highlighted; the breadcrumb of the keycode palette changes with it to "control › gesture".
+- Rotation gestures have only a single press, so the card has only one column.
 
-### 4.4 键码面板
+### 4.4 Keycode palette
 
-分类（左栏，顺序固定）：常用 · 字母 · 功能键 · 数字键盘 · 鼠标 ｜ 组合键 · Layer · APP · 宏 · 光环 · 指针。
+Categories (left column, fixed order): Common · Letters · F keys · Keypad · Mouse | Combo · Layer · APP · Macro · Halo · Pointer.
 
-- 键帽分类（常用 / 字母 / 功能键 / 数字键盘 / 鼠标）：网格键帽，点击即分配；首格固定两个特殊键帽：▽ 透明继承（非基础层）、⊠ 不执行 / 关闭手势。鼠标分类含左 / 右 / 中 / 键 4 / 键 5 / 滚轮↑ / 滚轮↓。
-- 组合键：录制框（抓真实键盘按键，最多 4 个修饰键 + 1 个主键）+ "分配组合键"；也可手动勾修饰键 + 选主键。
-- Layer：▽、⊠、MO(1)、MO(2)、MO(3)；仅按键与旋钮按下的单击 / 长按可用。
-- APP：卡片 A0 A1 A2…（名称 + WM_CLASS），"添加 APP"打开 APP 编辑器（名称、WM_CLASS、可执行文件路径、从当前打开的窗口列表里挑）。
-- 宏：卡片 M0 M1…，"新建宏"打开宏编辑器（与 olanzi 相同：APP / 等待 / 组合键三种步骤，上下移、删除，录制模式）。
-- 光环：卡片 H0 H1…，"新建光环"打开光环编辑器（§5）。
-- 指针：方向 ↑↓←→ 四个键帽 + 步长输入（像素，默认 20），组合成 `pointerMove`。
-- 输出方式分段按钮：保持按住 / 短按一次 / 连按（带 − N + 步进器，2–20）；规则与 olanzi 相同（旋转和双击不能保持按住）。
+- Keycap categories (Common / Letters / F keys / Keypad / Mouse): a grid of keycaps, click to assign; the first cells always hold two special keycaps: ▽ transparent inheritance (non-base layers) and ⊠ no action / disable gesture. The Mouse category contains left / right / middle / button 4 / button 5 / wheel ↑ / wheel ↓.
+- Combo: a recorder (captures real keyboard input, at most 4 modifiers + 1 main key) + "Assign combo"; modifiers can also be checked by hand + a main key selected.
+- Layer: ▽, ⊠, MO(1), MO(2), MO(3); available only for the single / long press of keys and the knob press.
+- APP: cards A0 A1 A2… (name + WM_CLASS); "Add app" opens the APP editor (name, WM_CLASS, executable path, pick from the list of currently open windows).
+- Macro: cards M0 M1…; "New macro" opens the macro editor (same as olanzi: three kinds of steps, APP / wait / combo, move up and down, delete, recording mode).
+- Halo: cards H0 H1…; "New halo" opens the halo editor (§5).
+- Pointer: four direction keycaps ↑↓←→ + a step input (pixels, default 20), combined into `pointerMove`.
+- Output mode segments: Hold / Tap once / Burst (with a − N + stepper, 2–20); the rules are the same as olanzi's (rotation and double press cannot hold).
 
-### 4.5 保存与撤销
+### 4.5 Save and discard
 
-- 所有改动先进内存草稿；底栏"保存到本机"校验（调用 Rust 的 `validate`）后写文件并下发 `SetKeymap`；"撤销更改"回到上次保存。
-- 有未保存改动时顶栏页签旁显示一个小圆点；关闭窗口不丢草稿（窗口只是隐藏）。
+- All changes go into the in-memory draft first; "Save locally" in the bottom bar validates (calling Rust's `validate`), then writes the file and sends `SetKeymap`; "Discard changes" goes back to the last save.
+- When there are unsaved changes, a small dot appears next to the tab in the top bar; closing the window does not lose the draft (the window is only hidden).
 
-## 5. 光环菜单
+## 5. Halo menu
 
-### 5.1 编辑器
+### 5.1 Editor
 
-整页打开（返回箭头 + 标题 + 名称输入框）。
+Opens as a full page (back arrow + title + name input).
 
-- 左：环形预览，8 个扇形槽位（SVG），有动作的槽位显示名称 + 动作简名，空槽显示 ＋；点扇形选中槽位。
-- 右：槽位列表 1–8：名称输入、动作简名、上移 / 下移 / 删除。
-- 下：复用键码面板（去掉 Layer 分类），给选中槽位选动作；动作可以是另一个光环。
-- 底栏：取消 · 保存光环。空槽位不写进配置（配置里 options 只含有效项，顺序即槽位顺序）。
+- Left: ring preview with 8 wedge slots (SVG); slots with an action show the name + short action name, empty slots show ＋; clicking a wedge selects the slot.
+- Right: slot list 1–8: name input, short action name, move up / move down / delete.
+- Below: the reused keycode palette (without the Layer category) chooses the action for the selected slot; the action can be another halo.
+- Bottom bar: Cancel · Save halo. Empty slots are not written to the config (options in the config contains only valid items, in slot order).
 
-### 5.2 转盘悬浮窗
+### 5.2 Wheel overlay window
 
-- 扇形环：外径按"大小"设置（小 / 中 / 大 = 280 / 360 / 440 px），内径约 60%，N 个等分扇形从 12 点钟方向顺时针排；高亮扇形用强调色填充，其余半透明深色；中心圆显示高亮项名称；底部一行提示"拧旋钮选择 · 按下确认 · 按任意键取消"。
-- 出现位置：鼠标指针周围（默认）或屏幕中央；超时 4 秒（可设）。
-- 行为不变：转动选择、按下确认、任意键取消、超时关闭；事件由 runtime 推送。
-- 窗口：透明、无边框、置顶、不进任务栏、不可聚焦；Wayland 下退化为普通置顶失败时仍可见（记录为已知限制）。
+- Segmented ring: outer diameter set by "Size" (small / medium / large = 280 / 360 / 440 px), inner diameter about 60%, N equal wedges arranged clockwise starting from 12 o'clock; the highlighted wedge is filled with the accent color, the others are translucent dark; the center circle shows the name of the highlighted item; a hint line at the bottom says "Turn the knob to choose · press to confirm · any key to cancel".
+- Position: around the mouse pointer (default) or screen center; timeout 4 seconds (configurable).
+- Behavior does not change: turn to choose, press to confirm, any key to cancel, close on timeout; the runtime pushes the events.
+- Window: transparent, borderless, always on top, not in the taskbar, not focusable; under Wayland it degrades to an ordinary window that stays visible when always-on-top fails (recorded as a known limitation).
 
-## 6. 设置页
+## 6. Settings page
 
-七张卡，每项改动立即写入设备并读回核对，失败在该行右侧红字提示；没有保存按钮。
+Seven cards; every change is written to the device immediately and verified by reading back, and failures show red text on the right of the row; there is no save button.
 
-| 卡 | 内容 |
+| Card | Content |
 |---|---|
-| Vibe Key | 状态行（连接 · 本体在线 · 电量 · 电压 · 心跳 / 回显计数）；固件（本体 / 接收器）；空闲后交还控制（永不 / 1 / 5 / 10 / 15 / 30 / 60 分钟）；设备自身键位（写入设备、从设备读取）；连接帮助（折叠：udev 规则、插拔、待机唤醒）；按钮：刷新状态、断开连接 |
-| 灯光 | 灯光模式 [全灭][全亮][工作]；全亮亮度滑块 0–20；提示"各灯效果在键位页按 Layer 设置" |
-| 麦克风 | 收音开关；硬件降噪 [关][开]；设为系统默认输入（Linux：PipeWire / PulseAudio） |
-| 电源 | 休眠 / 自动关机 [关闭][1][2][3][4 小时]；待机延时（秒，下拉） |
-| 光环转盘 | 出现位置 [指针周围][屏幕中央]；自动关闭（2 / 4 / 6 / 10 秒）；大小 [小][中][大] |
-| 键位配置 | 当前文件摘要；导入… / 导出…（文件对话框）；载入默认键位；从设备键位导入 |
-| 通用 | 登录时启动；关闭窗口时 [留在托盘][退出]；主题 [跟随系统][深色][浅色]；关于 + 打开日志 |
+| Vibe Key | Status row (connection · key unit online · battery level · voltage · heartbeat / echo counts); firmware (key unit / receiver); hand back control when idle (never / 1 / 5 / 10 / 15 / 30 / 60 minutes); the device's own keymap (write to device, read from device); connection help (collapsed: udev rules, replugging, waking from standby); buttons: refresh status, disconnect |
+| Lighting | Lighting mode [Off][All on][Work]; all-on brightness slider 0–20; hint "Per-light effects are set per layer on the Keymap page" |
+| Microphone | Capture switch; hardware noise reduction [Off][On]; set as the system default input (Linux: PipeWire / PulseAudio) |
+| Power | Sleep / auto power-off [Off][1][2][3][4 hours]; standby delay (seconds, dropdown) |
+| Halo wheel | Position [Around the pointer][Screen center]; auto close (2 / 4 / 6 / 10 seconds); size [Small][Medium][Large] |
+| Keymap file | Summary of the current file; Import… / Export… (file dialogs); load default keymap; import from device keys |
+| General | Launch at login; on window close [Stay in tray][Quit]; theme [Follow system][Dark][Light]; about + open log |
 
-界面语言下拉在页面右上角（简体中文 / English），保存在 `settings.json`。序列号不显示。
+The interface language dropdown is at the top right of the page (Simplified Chinese / English) and is saved in `settings.json`. The serial number is not shown.
 
-## 7. 数据模型变更（配置版本 6）
+## 7. Data model changes (config version 6)
 
 ```jsonc
 // keymap.json
 {
   "version": 6,
-  "lighting": { "lights": [ { "mode": "breathe", "brightness": 14 }, … ×4 ] },   // Layer 0 背光（可缺省 = 不管灯）
-  "layers": [ { "id": 1, "controls": [ … ], "lighting": { "lights": [ … ] } } ],   // 可缺省 = 跟随 Layer 0
-  "halos": [ … ]   // 不变
+  "lighting": { "lights": [ { "mode": "breathe", "brightness": 14 }, … ×4 ] },   // Layer 0 backlight (optional = leave the lights alone)
+  "layers": [ { "id": 1, "controls": [ … ], "lighting": { "lights": [ … ] } } ],   // optional = follow Layer 0
+  "halos": [ … ]   // unchanged
 }
-// settings.json（应用偏好，不进键位文件）
+// settings.json (app preferences, not part of the keymap file)
 { "idleMinutes": 5, "language": "zh", "theme": "system", "closeToTray": true,
   "halo": { "position": "pointer", "timeoutSeconds": 4, "size": "medium" } }
 ```
 
-- `LightEffect { mode: off|solid|breathe, brightness: 0–20 }` 映射到设备记录：`kind` = 0/1/2，`brightness` 同时写入 `always_on_brightness` 与 `breathe_brightness`；`work_time`、`breathe_level` 保持设备现值。
-- Rust 侧：`HostKeymap.lighting: Option<LayerLighting>`、`HostLayer.lighting: Option<LayerLighting>`，参与 `required_version`（存在即 6）。
-- 运行时：活动层集合变化时，取编号最高且带背光的活动层，否则 Layer 0；与上次写入的有效背光比较，不同才写设备；写入经 100 ms 防抖，走现有 `set_lighting` 的最小差异序列。所有层都没有背光时不碰灯。
-- 灯光模式 / 全亮亮度不在键位文件里，由设置页直接写设备。
-- 第 2 期实测补充（2026-10-18）：工作模式下灯效只显示 `work_time` 秒，运行时把亮着的灯的 `work_time` 写成 255；全局模式 0 / 1 都忽略单灯设置，所以只要层有背光记录，运行时就把全局模式写成 2（工作）。**第 5 期待决**：键位文件带背光时，设置页的"灯光模式"会在下一次切层被运行时覆盖——设置页应把它显示为只读并提示"由分层背光接管"，或只在没有任何背光记录时可写。设置页直接写灯之后，运行时已作废自己的缓存，下一次切层会重写。
+- `LightEffect { mode: off|solid|breathe, brightness: 0–20 }` maps to the device record: `kind` = 0/1/2, `brightness` is written to both `always_on_brightness` and `breathe_brightness`; `work_time` and `breathe_level` keep the device's current values.
+- Rust side: `HostKeymap.lighting: Option<LayerLighting>` and `HostLayer.lighting: Option<LayerLighting>` take part in `required_version` (6 if present).
+- Runtime: when the set of active layers changes, take the highest-numbered active layer that has a backlight, otherwise Layer 0; compare with the last effective backlight written and write to the device only if it differs; writes go through a 100 ms debounce and use the existing minimal-difference sequence of `set_lighting`. When no layer has a backlight, do not touch the lights.
+- The lighting mode / all-on brightness are not in the keymap file; the settings page writes them to the device directly.
+- Added from phase 2 measurements (2026-10-18): in work mode a light effect shows for only `work_time` seconds, so the runtime writes 255 as the `work_time` of lit lights; global modes 0 / 1 both ignore the per-light settings, so whenever a layer has a backlight record the runtime writes the global mode as 2 (work). **To be decided in phase 5**: when the keymap file has a backlight, the "Lighting mode" on the settings page is overwritten by the runtime at the next layer switch — the settings page should show it as read-only with the hint "Owned by layer backlight", or make it writable only when there is no backlight record at all. After the settings page writes the lights directly, the runtime already invalidates its own cache, and the next layer switch rewrites them.
 
-## 8. 前后端接口
+## 8. Frontend/backend interface
 
-Tauri 命令（在现有基础上增删）：
+Tauri commands (additions and removals on top of the existing ones):
 
-| 命令 | 说明 |
+| Command | Description |
 |---|---|
-| `snapshot` | 增加 `paused / standby / link / activeLayers / effectiveLighting` |
-| `get_keymap` / `save_keymap` | 不变；`save_keymap` 先校验再写文件再下发 |
-| `validate_keymap(json)` | 新增：只校验不保存，供前端实时显示错误 |
-| `read_device_keys` / `write_device_keys` | 不变 |
-| `device_info` / `power_info` / `set_lighting_mode(mode, brightness)` / `set_sleep_delay` / `set_standby_delay` / `set_mic_enabled` / `set_noise_reduction` | 灯光拆成全局（模式 + 亮度）一条；四灯由运行时按层写 |
-| `get_settings` / `set_settings(partial)` | 取代 `get_autostart / set_autostart / set_idle_minutes`，一次写 `settings.json` 并即时生效 |
-| `list_windows` | 新增：返回当前 X11 顶层窗口的 WM_CLASS 与标题，供 APP 编辑器挑选 |
-| `set_default_audio_input` | 新增：Linux 用 `pactl set-default-source` |
-| `open_log_dir` / `import_keymap(path)` / `export_keymap(path)` | 新增；文件对话框用 `tauri-plugin-dialog` |
+| `snapshot` | Adds `paused / standby / link / activeLayers / effectiveLighting` |
+| `get_keymap` / `save_keymap` | Unchanged; `save_keymap` validates first, then writes the file, then sends it |
+| `validate_keymap(json)` | New: validates without saving, so that the frontend can show errors in real time |
+| `read_device_keys` / `write_device_keys` | Unchanged |
+| `device_info` / `power_info` / `set_lighting_mode(mode, brightness)` / `set_sleep_delay` / `set_standby_delay` / `set_mic_enabled` / `set_noise_reduction` | Lighting is split into one global command (mode + brightness); the four lights are written per layer by the runtime |
+| `get_settings` / `set_settings(partial)` | Replaces `get_autostart / set_autostart / set_idle_minutes`; writes `settings.json` in one go and takes effect immediately |
+| `list_windows` | New: returns the WM_CLASS and title of the current X11 top-level windows, for the APP editor to pick from |
+| `set_default_audio_input` | New: Linux uses `pactl set-default-source` |
+| `open_log_dir` / `import_keymap(path)` / `export_keymap(path)` | New; file dialogs use `tauri-plugin-dialog` |
 
-事件 `halokey`（不变 + 新增）：`connected / disconnected / key / battery / error / paused / resumed / haloShow / haloSelect / haloHide / layers { active: [1] }`。
+Event `halokey` (existing + new): `connected / disconnected / key / battery / error / paused / resumed / haloShow / haloSelect / haloHide / layers { active: [1] }`.
 
-## 9. 错误处理
+## 9. Error handling
 
-- 设备写入失败：行内红字 + 事件日志；不弹窗。
-- 保存校验失败：底栏红字显示 Rust 返回的中文错误，并高亮出错的卡片 / 槽位（错误里带 `index` / `halo` 字段）。
-- 接收器断开：顶栏状态变灰，键位页可继续编辑，设备写入类按钮禁用。
-- 转盘窗口创建失败（Wayland 等）：光环动作退化为"仅日志"，设置页显示一次性提示。
+- Device write failure: red text in the row + event log; no popup.
+- Validation failure on save: the bottom bar shows the error returned by Rust in red, and the card / slot with the error is highlighted (the error carries an `index` / `halo` field).
+- Receiver disconnected: the status in the top bar turns gray, the keymap page can still be edited, and buttons that write to the device are disabled.
+- Wheel window creation failure (Wayland etc.): the halo action degrades to "log only", and the settings page shows a one-time hint.
 
-## 10. 测试
+## 10. Tests
 
-- Rust：每层背光解析（活动层集合 → 有效背光）、版本 6 字段往返、运行时防抖写入（用假时钟）。
-- TypeScript（vitest）：键位编辑 reducer（分配、清除、透明继承、组合键录制结果）、键码表、示例 JSON 往返、i18n 表完整性。
-- 真机清单（本机）：四层切换时灯光变化；光环扇形环出现 / 选择 / 确认 / 取消 / 超时；组合键录制；APP 从窗口列表选取后切换；宏；指针；设置页每一项写入读回；导入导出；浅色主题；英文界面。
+- Rust: per-layer backlight resolution (set of active layers → effective backlight), round trip of the version 6 fields, debounced runtime writes (with a fake clock).
+- TypeScript (vitest): the keymap editing reducer (assign, clear, transparent inheritance, combo recording results), the keycode table, example JSON round trip, completeness of the i18n tables.
+- Hardware checklist (this machine): lights change when switching between the four layers; the halo's segmented ring appears / chooses / confirms / cancels / times out; combo recording; switching to an APP after picking it from the window list; macros; pointer; write and read-back of every item on the settings page; import and export; light theme; English interface.
 
-## 11. 迁移与清理
+## 11. Migration and cleanup
 
-- 删除 `ui/*.js`、`ui/*.html`、`ui/*.css` 旧实现；`docs/examples/*.json` 保留并升级到含 `lighting` 的示例。
-- `docs/03-config-format` 补 `lighting` 字段；README 截图换成新界面（中英各一张）。
-- `tools/check_docs.py` 跳过 `docs/superpowers/`（内部工作文档，仅中文）。
+- Delete the old implementation `ui/*.js`, `ui/*.html`, `ui/*.css`; keep `docs/examples/*.json` and upgrade them to examples with `lighting`.
+- Add the `lighting` field to `docs/03-config-format`; replace the README screenshots with the new interface (one each in Chinese and English).
+- `tools/check_docs.py` skips `docs/superpowers/` (internal working documents, in one language only).
 
-## 12. 分期
+## 12. Phases
 
-1. 前端骨架 + 键位页（Layer 条、设备图、手势卡、键码面板、保存 / 撤销）+ 设置页读显示。
-2. 每层背光（模型、运行时、UI）。
-3. 光环编辑器 + 扇形环转盘。
-4. 组合键录制、APP 编辑器（含窗口列表）、宏编辑器。
-5. 设置页全部写入项、导入导出、主题、英文、系统麦克风。
-6. 清理旧 UI、文档与截图、`.deb` 重打包。
+1. Frontend skeleton + keymap page (Layer bar, device image, gesture cards, keycode palette, save / discard) + settings page read-only display.
+2. Per-layer backlight (model, runtime, UI).
+3. Halo editor + segmented ring wheel.
+4. Combo recording, APP editor (with window list), macro editor.
+5. All writable items on the settings page, import and export, themes, English, system microphone.
+6. Clean up the old UI, documentation and screenshots, repackage the `.deb`.
 
-每期结束在本机真机验证后再进下一期。
+After each phase, verify on hardware on this machine before moving on to the next.

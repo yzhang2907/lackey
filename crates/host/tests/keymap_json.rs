@@ -1,4 +1,4 @@
-//! 与 olanzi 导出格式的兼容性，以及 `HostKeymap` 校验。
+//! Compatibility with olanzi's export format, and `HostKeymap` validation.
 
 use halokey_host::{
     ApplicationTarget, ControlActionMap, Error, HostAction, HostKeymap, HostLayer, HostProfile,
@@ -114,7 +114,8 @@ fn rotation_has_no_gestures_and_entries_are_validated() {
     assert_eq!(map.validate(), Err(Error::UnsupportedGesture));
     map = keymap();
     map.controls[0].double_press_behavior = LongPressBehavior::Hold;
-    // 字段直接改动后要先对齐版本号，校验才会报内容错误而不是版本错误。
+    // After changing fields directly, align the version number first so validation reports the
+    // content error rather than a version error.
     assert_eq!(map.validate(), Err(Error::InvalidDoublePressBehavior));
     map = keymap();
     map.controls[0].long_press_tap_count = 21;
@@ -149,7 +150,7 @@ fn toggle_round_trips_on_keys_and_is_rejected_on_rotation() {
                 _ => control.long_press_behavior = TOGGLE,
             }
             assert_eq!(map.validate(), Err(Error::ToggleOnRotation));
-            // 附加层里的旋转同样拒绝。
+            // Turns on additional layers are rejected too.
             let mut layered = keymap();
             layered.layers.push(HostLayer {
                 id: 1,
@@ -217,7 +218,7 @@ fn swift_exported_json_imports_and_round_trips() {
         {"index":5,"press":[{"type":2,"code":42}]}
       ],
       "layers": [{"id":1,"controls":[{"index":1,"press":[{"type":2,"code":4}],"inheritedGestures":["doublePress"]}]}],
-      "actionLibrary": [{"id":"123E4567-E89B-12D3-A456-426614174000","name":"编辑器","slot":0,
+      "actionLibrary": [{"id":"123E4567-E89B-12D3-A456-426614174000","name":"Editor","slot":0,
                          "action":{"macro":{"_0":[{"application":{"_0":{"bundleIdentifier":"com.example.editor","path":"","name":"Editor"}}},{"delay":{"_0":0.2}},{"keyboard":{"_0":[{"type":2,"code":227},{"type":2,"code":4}]}}]}}}],
       "doublePressWindow": 0.3,
       "longPressThreshold": 0.6
@@ -261,7 +262,7 @@ fn tap_counts_are_validated_and_extensions_round_trip() {
     }));
     map.action_library.push(NamedHostAction {
         id: "123e4567-e89b-12d3-a456-426614174000".into(),
-        name: "宏".into(),
+        name: "Macro".into(),
         slot: 0,
         action: HostAction::Macro(vec![MacroStep::Delay(0.5)]),
     });
@@ -276,11 +277,11 @@ fn tap_counts_are_validated_and_extensions_round_trip() {
     assert_eq!(map.validate(), Err(Error::InvalidPressTapCount));
     map.controls[1].press_tap_count = 5;
     assert!(map.validate().is_ok());
-    // 版本号只认 6。
+    // Only version 6 is accepted.
     let mut stale = map.clone();
     stale.version = 5;
     assert_eq!(stale.validate(), Err(Error::UnsupportedVersion));
-    // 指针移动与鼠标页条目照常往返。
+    // Pointer movement and mouse page entries round-trip as usual.
     let mut extended = keymap();
     extended.controls[4].press_action = Some(HostAction::PointerMove(halokey_host::PointerDelta {
         dx: 20,
@@ -293,7 +294,8 @@ fn tap_counts_are_validated_and_extensions_round_trip() {
             && text.contains(r#""pointerMove":{"_0":{"dx":20,"dy":0}}"#)
     );
     assert_eq!(HostKeymap::from_json(text.as_bytes()).unwrap(), extended);
-    // 滚动：旋钮每格一次发 N 格，也可以放进光环选项。
+    // Scrolling: the knob sends N notches at once per notch turned; it can also go in a halo
+    // option.
     let mut fast = keymap();
     fast.controls[4].press_action = Some(HostAction::Scroll(halokey_host::ScrollDelta {
         dx: 0,
@@ -331,20 +333,24 @@ fn tap_counts_are_validated_and_extensions_round_trip() {
     ));
 }
 
-/// 2026-11 一台 Linux 上的真实键位文件（带光环、动作库、一层）。HaloKey 保存时写成带缩进的格式，
-/// 文件 34 KB，去掉缩进后的内容只有 8.6 KB；以前按文件大小卡 32 KiB，重启后读不回来，
-/// 软件就悄悄改用了设备里的出厂键位。
+/// A real keymap file from a Linux machine in 2026-11 (with a halo, an action library and one
+/// layer). HaloKey saves in an indented format: the file is 34 KB, but only 8.6 KB of content
+/// without the indentation. The 32 KiB limit used to apply to the file size, so it could not be
+/// read back after a restart and the app silently switched to the factory keymap on the device.
 const PRETTY_34K: &[u8] = include_bytes!("fixtures/keymap-pretty-34k.json");
 
 #[test]
 fn size_limit_counts_content_not_indentation() {
-    assert!(PRETTY_34K.len() > 32 * 1024, "夹具应当比 32 KiB 大");
+    assert!(
+        PRETTY_34K.len() > 32 * 1024,
+        "the fixture should be larger than 32 KiB"
+    );
     let map = HostKeymap::from_json(PRETTY_34K).unwrap();
     assert_eq!(map.halos.len(), 1);
     assert_eq!(map.halos[0].options.len(), 6);
     assert_eq!(map.action_library.len(), 6);
     assert_eq!(map.layers.len(), 1);
-    // 读回来的内容与紧凑写出的一致。
+    // What is read back matches what is written compactly.
     assert_eq!(HostKeymap::from_json(&map.to_json().unwrap()).unwrap(), map);
 }
 
@@ -354,7 +360,7 @@ fn profile_size_limit_counts_content_not_indentation() {
     let profile = serde_json::json!({
         "id": "123e4567-e89b-12d3-a456-426614174000",
         "version": 2,
-        "name": "日常",
+        "name": "Daily",
         "keymap": keymap,
     });
     let pretty = serde_json::to_vec_pretty(&profile).unwrap();
@@ -365,7 +371,8 @@ fn profile_size_limit_counts_content_not_indentation() {
 
 #[test]
 fn content_over_32_kib_is_still_too_large() {
-    // 去掉空白后仍超过 32 KiB：照旧拒绝（先于版本与结构检查）。
+    // Still over 32 KiB without whitespace: rejected as before (ahead of the version and structure
+    // checks).
     let padding = "a".repeat(32 * 1024);
     let compact = format!(r#"{{"version":6,"controls":[],"x":"{padding}"}}"#);
     assert_eq!(
@@ -381,7 +388,7 @@ fn content_over_32_kib_is_still_too_large() {
 
 #[test]
 fn huge_file_is_rejected_before_parsing() {
-    // 文件本身超过 1 MiB：不解析，直接拒绝。
+    // The file itself is over 1 MiB: rejected without parsing.
     let huge = vec![b' '; 1024 * 1024 + 1];
     assert_eq!(HostKeymap::from_json(&huge), Err(Error::TooLarge));
     assert_eq!(HostProfile::from_json(&huge), Err(Error::TooLarge));
@@ -391,12 +398,12 @@ fn huge_file_is_rejected_before_parsing() {
 fn profile_round_trip_and_legacy_codes_migration() {
     let profile = HostProfile {
         id: "123e4567-e89b-12d3-a456-426614174000".into(),
-        name: "日常".into(),
+        name: "Daily".into(),
         keymap: keymap(),
     };
     let bytes = profile.to_json().unwrap();
     assert_eq!(HostProfile::from_json(&bytes).unwrap(), profile);
-    let legacy = r#"{"id":"123E4567-E89B-12D3-A456-426614174000","version":1,"name":"旧","codes":[1,40,41,70,79,42]}"#;
+    let legacy = r#"{"id":"123E4567-E89B-12D3-A456-426614174000","version":1,"name":"Old","codes":[1,40,41,70,79,42]}"#;
     let migrated = HostProfile::from_json(legacy.as_bytes()).unwrap();
     assert_eq!(migrated.keymap.controls[3].press, vec![KeyEntry::new(70)]);
     assert_eq!(migrated.keymap.version, 6);
@@ -418,10 +425,10 @@ fn halos_are_validated_and_referenced_by_id() {
     let mut map = keymap();
     map.halos.push(Halo {
         id: "apps".into(),
-        name: "应用".into(),
+        name: "Apps".into(),
         options: vec![
             HaloOption {
-                label: "编辑器".into(),
+                label: "Editor".into(),
                 action: HostAction::Application(ApplicationTarget {
                     bundle_identifier: "gnome-text-editor".into(),
                     path: String::new(),
@@ -429,7 +436,7 @@ fn halos_are_validated_and_referenced_by_id() {
                 }),
             },
             HaloOption {
-                label: "回车".into(),
+                label: "Enter".into(),
                 action: HostAction::Keyboard(vec![KeyEntry::new(0x28)]),
             },
         ],

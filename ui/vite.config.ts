@@ -2,11 +2,11 @@ import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { resolve } from "node:path";
 
-// 两个入口：主窗口与转盘悬浮窗。Tauri 用 ui/dist 作为 frontendDist。
+// Two entry points: the main window and the floating wheel window. Tauri uses ui/dist as frontendDist.
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
-  server: { port: 5177, strictPort: true, fs: { allow: [".."] } }, // lib/tauri.ts 的 mock 会 import ../docs/examples
+  server: { port: 5177, strictPort: true, fs: { allow: [".."] } }, // the mock in lib/tauri.ts imports ../docs/examples
   build: {
     outDir: "dist",
     emptyOutDir: true,

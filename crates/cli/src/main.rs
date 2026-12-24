@@ -1,6 +1,8 @@
-//! `halokey` 命令行：枚举接收器、查状态、读写按键表、监听厂商通道。
+//! `halokey` command line: enumerate receivers, query status, read and write the key table, monitor
+//! the vendor channel.
 //!
-//! 读命令随时安全；`set-key` 会持久化写入设备，写后自动读回核对。
+//! Read commands are always safe; `set-key` writes persistently to the device and automatically
+//! verifies by reading back.
 
 mod run;
 
@@ -17,9 +19,13 @@ use halokey_proto::{
 const REPLY_TIMEOUT: Duration = Duration::from_millis(1500);
 
 #[derive(Parser)]
-#[command(name = "halokey", version, about = "Ulanzi Vibe Key (AU05) 命令行工具")]
+#[command(
+    name = "halokey",
+    version,
+    about = "Command-line tool for the Ulanzi Vibe Key (AU05)"
+)]
 struct Cli {
-    /// 接收器有多个时，用 USB 序列号选择。
+    /// Select a receiver by USB serial number when there is more than one.
     #[arg(long, global = true)]
     serial: Option<String>,
     #[command(subcommand)]
@@ -28,83 +34,90 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// 列出找到的厂商通道接口。
+    /// List the vendor-channel interfaces found.
     List,
-    /// 查询本体在线状态与电量。
+    /// Query the key unit's online state and battery.
     Status,
-    /// 读出六个控件的设备端按键配置。
+    /// Read the on-device key configuration of all six controls.
     Keys,
-    /// 写一个控件的按键配置并读回核对（持久化到设备）。
+    /// Write one control's key configuration and verify by reading back (persists on the device).
     SetKey {
-        /// 控件 index：0 键 1、1 键 2、2 键 3、3 旋钮按下、4 右拧、5 左拧。
+        /// Control index: 0 key 1, 1 key 2, 2 key 3, 3 knob press, 4 knob right, 5 knob left.
         index: u8,
-        /// 条目类型。
+        /// Entry type.
         kind: Kind,
-        /// 键码：键盘页为 HID Usage ID（如 0x28），鼠标页为 button1–button5 / wheel-up / wheel-down 或数字。
+        /// Keycode: a HID usage ID for the keyboard page (such as 0x28); button1–button5 / wheel-up
+        /// / wheel-down or a number for the mouse page.
         code: String,
     },
-    /// 监听厂商通道并解码打印；可选同时发心跳让设备切到厂商事件模式。
+    /// Monitor the vendor channel and print decoded frames; optionally send heartbeats to switch
+    /// the device to vendor-event mode.
     Monitor {
-        /// 每 800 ms 发一次 Studio 专用心跳。
+        /// Send the Studio-specific heartbeat every 800 ms.
         #[arg(long)]
         heartbeat: bool,
-        /// 监听秒数，0 表示直到 Ctrl-C。
+        /// Seconds to listen; 0 means until Ctrl-C.
         #[arg(long, default_value_t = 30)]
         seconds: u64,
     },
-    /// 读 / 写指示灯记录（不带参数只读；带参数写入后读回核对）。
+    /// Read / write the light record (read-only without options; with options, writes and verifies
+    /// by reading back).
     Lighting {
-        /// 全局模式：0 全灭、1 全亮、2 工作。
+        /// Global mode: 0 all off, 1 all on, 2 working.
         #[arg(long)]
         mode: Option<u8>,
-        /// 全亮亮度 0–20。
+        /// All-on brightness, 0–20.
         #[arg(long)]
         brightness: Option<u8>,
-        /// 要改的灯：0 键 1、1 键 2、2 键 3、3 旋钮。
+        /// Light to change: 0 key 1, 1 key 2, 2 key 3, 3 knob.
         #[arg(long)]
         light: Option<u8>,
-        /// 该灯的灯效：0 关、1 常亮、2 呼吸。
+        /// Effect of that light: 0 off, 1 solid, 2 breathe.
         #[arg(long)]
         kind: Option<u8>,
-        /// 该灯的亮度 0–20（同时写常亮与呼吸亮度）。
+        /// Brightness of that light, 0–20 (writes both solid and breathe brightness).
         #[arg(long)]
         light_brightness: Option<u8>,
-        /// 该灯的工作时长（工作模式下灯效显示多久；255 约等于常显）。
+        /// Work time of that light (how long the effect shows in working mode; 255 is roughly
+        /// always on).
         #[arg(long)]
         work_time: Option<u8>,
     },
-    /// 读 / 写麦克风收音开关。
+    /// Read / write the microphone capture switch.
     Mic {
-        /// 写入：true 开、false 关；不带则只读。
+        /// Write: true on, false off; read-only when omitted.
         #[arg(long)]
         enable: Option<bool>,
-        /// 实验用：写命令的访问字节（默认用 proto 里的编码）。
+        /// Experimental: access byte of the write command (defaults to the encoding in proto).
         #[arg(long)]
         access: Option<u8>,
     },
-    /// 把设备里的六格表导出为主机键位 JSON（可编辑后用 `run --config` 加载）。
+    /// Export the device's six-slot table as host keymap JSON (edit it, then load it with `run
+    /// --config`).
     ExportKeymap,
-    /// 实验用：发一帧明文（十六进制字节），打印 1 秒内收到的所有回复。只用于读命令。
+    /// Experimental: send one plaintext frame (hex bytes) and print all replies received within 1
+    /// second. Use only for read commands.
     Raw {
-        /// 明文字节，如 `01 06 37 01`。
+        /// Plaintext bytes, such as `01 06 37 01`.
         bytes: Vec<String>,
     },
-    /// 无界面守护进程：心跳 + 厂商事件 → 手势 → 注入（Linux uinput）。
+    /// Headless daemon: heartbeat + vendor events → gestures → injection (Linux uinput).
     Run {
-        /// HostProfile 或 HostKeymap JSON；缺省用设备里的六格表。
+        /// HostProfile or HostKeymap JSON; defaults to the device's six-slot table.
         #[arg(long)]
         config: Option<PathBuf>,
-        /// 只打印转换，不注入。
+        /// Only print transitions, do not inject.
         #[arg(long)]
         dry_run: bool,
-        /// 打印每个事件与转换。
+        /// Print every event and transition.
         #[arg(long, short)]
         verbose: bool,
-        /// 空闲多少分钟后交还控制让设备待机；0 永不。
+        /// Minutes of idling before handing control back so the device can enter standby; 0 means
+        /// never.
         #[arg(long, default_value_t = 5)]
         idle: u64,
     },
-    /// 发送主机接管（on）或交还（off）命令。
+    /// Send the host take-control (on) or hand-back (off) command.
     Online {
         #[arg(value_enum)]
         state: OnOff,
@@ -113,11 +126,11 @@ enum Command {
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Kind {
-    /// 键盘页（0x02）。
+    /// Keyboard page (0x02).
     Kb,
-    /// 鼠标页（0x07）。
+    /// Mouse page (0x07).
     Mouse,
-    /// 系统 / 多媒体页（0x03），取值范围未验证。
+    /// System / multimedia page (0x03); value range not verified.
     Sys,
 }
 
@@ -128,7 +141,8 @@ enum OnOff {
 }
 
 fn main() {
-    // 命令行工具自己的输出只有中文，库里的文案（报错等）也用中文，保持一致
+    // The command-line tool's own output is English only, so library messages (errors and so on)
+    // use English too
     halokey_i18n::set(halokey_i18n::Lang::Zh);
     let cli = Cli::parse();
     if let Err(e) = run(cli) {
@@ -143,13 +157,13 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         let devices = enumerate(&api);
         if devices.is_empty() {
             println!(
-                "没有找到 Vibe Key 接收器的厂商通道（VID fff1 / PID 00dd，usage page fffc）。"
+                "No Vibe Key receiver vendor channel found (VID fff1 / PID 00dd, usage page fffc)."
             );
-            println!("Linux 上请确认 /dev/hidraw* 可读写，见 packaging/linux/70-halokey.rules。");
+            println!("On Linux, make sure /dev/hidraw* is readable and writable; see packaging/linux/70-halokey.rules.");
         }
         for d in devices {
             println!(
-                "{}  接口 {}  usage page {:#06x}  序列号 {}",
+                "{}  interface {}  usage page {:#06x}  serial {}",
                 d.path.to_string_lossy(),
                 d.interface,
                 d.usage_page,
@@ -168,37 +182,40 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         .ok_or(halokey_hid::Error::NoDevice)?;
     let mut transport = Transport::open(&api, &id)?;
     transport.set_sink(Some(Box::new(|frame: &Plaintext| {
-        println!("  (其他帧) {}", describe(frame));
+        println!("  (other frame) {}", describe(frame));
     })));
     match cli.command {
         Command::List => unreachable!(),
         Command::Status => {
             let online = transport.query_online(REPLY_TIMEOUT)?;
             println!(
-                "本体在线：{}",
+                "Key unit online: {}",
                 if online {
-                    "是"
+                    "yes"
                 } else {
-                    "否（接收器已应答，status=0）"
+                    "no (the receiver answered, status=0)"
                 }
             );
             match transport.query_battery(REPLY_TIMEOUT) {
                 Ok(b) => println!(
-                    "电量：{}  电压 {} mV  充电 {}",
-                    b.percent.map_or("未知".to_string(), |p| format!("{p}%")),
+                    "Battery: {}  voltage {} mV  charging {}",
+                    b.percent.map_or("unknown".to_string(), |p| format!("{p}%")),
                     b.millivolts,
-                    b.charging.map_or("未知", |c| if c { "是" } else { "否" })
+                    b.charging
+                        .map_or("unknown", |c| if c { "yes" } else { "no" })
                 ),
-                Err(halokey_hid::Error::Timeout) => println!("电量：无回复（本体关机时正常）"),
+                Err(halokey_hid::Error::Timeout) => {
+                    println!("Battery: no reply (normal when the key unit is off)")
+                }
                 Err(e) => return Err(e.into()),
             }
         }
         Command::Keys => {
-            println!("{:<6} {:<10} 条目", "index", "控件");
+            println!("{:<6} {:<10} entries", "index", "control");
             for control in Control::ALL {
                 let line = match transport.read_key(control.index(), REPLY_TIMEOUT) {
                     Ok(reply) => entries_text(&reply),
-                    Err(halokey_hid::Error::Timeout) => "(无回复)".to_string(),
+                    Err(halokey_hid::Error::Timeout) => "(no reply)".to_string(),
                     Err(e) => return Err(e.into()),
                 };
                 println!("{:<6} {:<10} {}", control.index(), control.name(), line);
@@ -221,7 +238,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                     Ok(settings::parse_lighting(&f)?)
                 };
             let current = read(&mut transport)?;
-            println!("当前：{current:?}");
+            println!("Current: {current:?}");
             let mut desired = current.clone();
             if let Some(m) = mode {
                 desired.mode = m;
@@ -230,7 +247,10 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 desired.brightness = b;
             }
             if let Some(i) = light {
-                let slot = desired.lights.get_mut(usize::from(i)).ok_or("灯序号 0–3")?;
+                let slot = desired
+                    .lights
+                    .get_mut(usize::from(i))
+                    .ok_or("light index must be 0–3")?;
                 if let Some(k) = kind {
                     slot.kind = k;
                 }
@@ -243,7 +263,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             if desired == current {
-                println!("没有改动。");
+                println!("Nothing to change.");
             } else {
                 let writes = settings::lighting_writes(&desired, &current)?;
                 for request in &writes {
@@ -253,12 +273,12 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 }
                 let after = read(&mut transport)?;
                 println!(
-                    "写入 {} 条，读回：{after:?}  {}",
+                    "Wrote {} commands, read back: {after:?}  {}",
                     writes.len(),
                     if after == desired {
-                        "✓ 一致"
+                        "✓ matches"
                     } else {
-                        "✗ 与期望不一致"
+                        "✗ differs from what was expected"
                     }
                 );
             }
@@ -269,17 +289,17 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 let f = t.transact(&settings::MIC_ENABLE_REQUEST, REPLY_TIMEOUT, |f| {
                     settings::is_mic_enable_reply(f)
                 })?;
-                println!("  (收音读回原始帧) {}", describe(&f));
+                println!("  (raw capture read-back frame) {}", describe(&f));
                 Ok(settings::parse_bool_reply(&f)?)
             };
-            println!("当前收音：{}", read(&mut transport)?);
+            println!("Current capture: {}", read(&mut transport)?);
             if let Some(on) = enable {
                 let mut frame = settings::mic_enable_write(on);
                 if let Some(a) = access {
                     frame[3] = a;
                 }
                 println!(
-                    "写入帧：{}",
+                    "Write frame: {}",
                     frame
                         .iter()
                         .map(|b| format!("{b:02x}"))
@@ -287,31 +307,38 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                         .join(" ")
                 );
                 match transport.transact(&frame, REPLY_TIMEOUT, |f| f.len() >= 4 && f[2] == 0x2A) {
-                    Ok(f) => println!("  (写入应答原始帧) {}", describe(&f)),
-                    Err(e) => println!("  (写入无应答：{e})"),
+                    Ok(f) => println!("  (raw write reply frame) {}", describe(&f)),
+                    Err(e) => println!("  (no reply to the write: {e})"),
                 }
                 std::thread::sleep(std::time::Duration::from_millis(150));
-                println!("写入后收音：{}", read(&mut transport)?);
+                println!("Capture after writing: {}", read(&mut transport)?);
             }
         }
         Command::SetKey { index, kind, code } => {
             let entry = parse_entry(kind, &code)?;
             let before = transport.read_key(index, REPLY_TIMEOUT)?;
-            println!("写入前：{}", entries_text(&before));
+            println!("Before: {}", entries_text(&before));
             let after = transport.write_key(index, &[entry], REPLY_TIMEOUT)?;
-            println!("写入后：{}  ✓ 已读回核对", entries_text(&after));
+            println!(
+                "After: {}  ✓ verified by reading back",
+                entries_text(&after)
+            );
         }
         Command::Monitor { heartbeat, seconds } => {
             let start = Instant::now();
             let mut last_heartbeat: Option<Instant> = None;
             println!(
-                "监听 {}{}…",
+                "Listening {}{}…",
                 if seconds == 0 {
-                    "直到 Ctrl-C".to_string()
+                    "until Ctrl-C".to_string()
                 } else {
                     format!("{seconds} s")
                 },
-                if heartbeat { "，并发送心跳" } else { "" }
+                if heartbeat {
+                    ", sending heartbeats"
+                } else {
+                    ""
+                }
             );
             transport.set_sink(Some(Box::new(move |frame: &Plaintext| {
                 println!(
@@ -330,7 +357,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 transport.pump(Duration::from_millis(200))?;
             }
             if heartbeat {
-                println!("共发送心跳 {} 次", transport.heartbeats_sent());
+                println!("Heartbeats sent: {}", transport.heartbeats_sent());
             }
         }
         Command::Raw { bytes } => {
@@ -339,7 +366,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 .map(|b| u8::from_str_radix(b.trim_start_matches("0x"), 16))
                 .collect::<Result<_, _>>()?;
             println!(
-                "发送：{}",
+                "Sent: {}",
                 frame
                     .iter()
                     .map(|b| format!("{b:02x}"))
@@ -348,8 +375,8 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             );
             let cmd = frame.get(2).copied().unwrap_or(0);
             match transport.transact(&frame, REPLY_TIMEOUT, |f| f.len() >= 3 && f[2] == cmd) {
-                Ok(f) => println!("回复：{}", describe(&f)),
-                Err(e) => println!("无匹配回复：{e}"),
+                Ok(f) => println!("Reply: {}", describe(&f)),
+                Err(e) => println!("No matching reply: {e}"),
             }
         }
         Command::ExportKeymap => {
@@ -364,7 +391,8 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             verbose,
             idle,
         } => {
-            // 服务自己打开接收器；先释放这里为其他命令打开的句柄。
+            // The service opens the receiver itself; release the handle opened here for the other
+            // commands first.
             drop(transport);
             run::run(run::Options {
                 config,
@@ -377,11 +405,11 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         Command::Online { state } => {
             transport.set_software_online(matches!(state, OnOff::On))?;
             println!(
-                "已发送软件{}命令",
+                "Sent the software {} command",
                 if matches!(state, OnOff::On) {
-                    "在线"
+                    "online"
                 } else {
-                    "离线"
+                    "offline"
                 }
             );
         }
@@ -395,7 +423,7 @@ fn parse_entry(kind: Kind, code: &str) -> Result<KeyEntry, String> {
             Some(hex) => u8::from_str_radix(hex, 16),
             None => text.parse::<u8>(),
         };
-        parsed.map_err(|_| format!("无法解析键码：{text}"))
+        parsed.map_err(|_| format!("cannot parse keycode: {text}"))
     };
     Ok(match kind {
         Kind::Kb => KeyEntry::keyboard(number(code)?),
@@ -410,10 +438,11 @@ fn parse_entry(kind: Kind, code: &str) -> Result<KeyEntry, String> {
                 "wheel-down" | "wheeldown" => MouseCode::WheelDown,
                 other => match other.strip_prefix("button") {
                     Some(n) => MouseCode::Button(
-                        n.parse().map_err(|_| format!("无法解析鼠标按键：{code}"))?,
+                        n.parse()
+                            .map_err(|_| format!("cannot parse mouse button: {code}"))?,
                     ),
                     None => MouseCode::from_code(number(code)?)
-                        .ok_or(format!("鼠标页没有键码 {code}"))?,
+                        .ok_or(format!("the mouse page has no keycode {code}"))?,
                 },
             };
             KeyEntry::mouse(mouse)
@@ -423,7 +452,7 @@ fn parse_entry(kind: Kind, code: &str) -> Result<KeyEntry, String> {
 
 fn entries_text(reply: &KeyConfigReply) -> String {
     if reply.entries.is_empty() {
-        return "未配置".to_string();
+        return "not configured".to_string();
     }
     reply
         .entries
@@ -436,15 +465,15 @@ fn entries_text(reply: &KeyConfigReply) -> String {
 fn entry_text(entry: &KeyEntry) -> String {
     let sign = if entry.sign { " sign" } else { "" };
     match entry.kind {
-        EntryKind::Keyboard => format!("键盘 {:#04x}{sign}", entry.code),
-        EntryKind::System => format!("系统/多媒体 {:#04x}{sign}", entry.code),
+        EntryKind::Keyboard => format!("keyboard {:#04x}{sign}", entry.code),
+        EntryKind::System => format!("system/multimedia {:#04x}{sign}", entry.code),
         EntryKind::Mouse => match entry.mouse_code() {
-            Some(MouseCode::Button(n)) => format!("鼠标按键 {n}{sign}"),
-            Some(MouseCode::WheelUp) => format!("滚轮↑{sign}"),
-            Some(MouseCode::WheelDown) => format!("滚轮↓{sign}"),
-            None => format!("鼠标 {:#04x}{sign}", entry.code),
+            Some(MouseCode::Button(n)) => format!("mouse button {n}{sign}"),
+            Some(MouseCode::WheelUp) => format!("wheel ↑{sign}"),
+            Some(MouseCode::WheelDown) => format!("wheel ↓{sign}"),
+            None => format!("mouse {:#04x}{sign}", entry.code),
         },
-        EntryKind::Other(kind) => format!("类型 {kind:#04x} 键码 {:#04x}{sign}", entry.code),
+        EntryKind::Other(kind) => format!("type {kind:#04x} keycode {:#04x}{sign}", entry.code),
     }
 }
 
@@ -456,19 +485,19 @@ fn describe(frame: &Plaintext) -> String {
         .join(" ");
     if let Some(event) = VendorKeyEvent::decode(frame) {
         return format!(
-            "按键事件 {} {}  [{hex}]",
+            "key event {} {}  [{hex}]",
             event.control.name(),
-            if event.pressed { "按下" } else { "松开" }
+            if event.pressed { "down" } else { "up" }
         );
     }
     if status::is_online_reply(frame) {
-        return format!("在线状态 {:?}  [{hex}]", status::parse_online(frame));
+        return format!("online state {:?}  [{hex}]", status::parse_online(frame));
     }
     if status::is_battery_reply(frame) {
-        return format!("电量 {:?}  [{hex}]", status::parse_battery(frame));
+        return format!("battery {:?}  [{hex}]", status::parse_battery(frame));
     }
     if frame[0] & 0x1F == 0x0B {
-        return format!("通知 子类型 {:#04x}  [{hex}]", frame[1]);
+        return format!("notice subtype {:#04x}  [{hex}]", frame[1]);
     }
     format!("cmd {:#04x}  [{hex}]", frame[0] & 0x1F)
 }

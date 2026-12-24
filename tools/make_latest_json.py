@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""根据已签名的发布产物生成 Tauri updater 清单 latest.json。
+"""Generate the Tauri updater manifest latest.json from signed release artifacts.
 
-updater 会先校验整个文件再比较版本，任何一个平台缺失都会让所有平台无法更新，
-所以缺平台或缺签名一律失败。签名用的密钥与 tauri.conf.json 里的公钥对不上时，
-tauri-cli 只打一行警告，但所有客户端都会拒绝这个更新，所以这里也直接失败。
-只依赖标准库（Python >= 3.11）。
+The updater validates the whole file before comparing versions, so one missing platform would block updates on
+every platform; a missing platform or signature is therefore always an error. When the signing key does not match
+the public key in tauri.conf.json, tauri-cli only prints a warning, but every client would reject the update, so that fails here too.
+Uses only the standard library (Python >= 3.11).
 """
 import argparse
 import base64
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REPO_URL = "https://github.com/jiangzhuo/halokey"
 PRODUCT_NAMES = ("HaloKey", "halokey")
 
-# 平台键 -> 产物文件名正则（键为 updater 的 {os}-{arch}-{installer}）
+# Platform key -> artifact file name regex (keys are the updater's {os}-{arch}-{installer})
 PLATFORMS = {
     "linux-x86_64-deb": r"_amd64\.deb$",
     "linux-aarch64-deb": r"_arm64\.deb$",
@@ -31,63 +31,63 @@ PLATFORMS = {
 
 
 def check_version(requested: str, conf_version: str, cargo_version: str) -> str:
-    """去掉前导 v 后，要求请求版本、tauri.conf.json、Cargo.toml 三者一致。"""
+    """Require the requested version (without a leading v), tauri.conf.json and Cargo.toml to agree."""
     version = requested.removeprefix("v")
     if not (version == conf_version == cargo_version):
         raise ValueError(
-            f"版本不一致: 请求 {version!r}, tauri.conf.json {conf_version!r}, "
+            f"version mismatch: requested {version!r}, tauri.conf.json {conf_version!r}, "
             f"Cargo.toml {cargo_version!r}"
         )
     return version
 
 
 def _minisign_line2(encoded: str, size: int) -> bytes:
-    """Tauri 的公钥和 .sig 都是"minisign 文本再整体 base64 一次"。
-    解开外层得到文本，第 2 行又是 base64，解出的二进制必须是 `size` 字节：
-    公钥 42 = 算法 2 + 密钥 ID 8 + 公钥 32；签名 74 = 算法 2 + 密钥 ID 8 + 签名 64。
-    格式与 minisign-verify 的 `PublicKey::decode` / `Signature::decode` 一致。"""
+    """Tauri's public key and .sig files are both minisign text, base64-encoded once more as a whole.
+    Decoding the outer layer gives the text; its line 2 is base64 again and must decode to `size` bytes:
+    public key 42 = algorithm 2 + key ID 8 + public key 32; signature 74 = algorithm 2 + key ID 8 + signature 64.
+    Same format as minisign-verify's `PublicKey::decode` / `Signature::decode`."""
     try:
         lines = base64.b64decode(encoded.strip(), validate=True).decode("utf-8").splitlines()
         if len(lines) < 2:
-            raise ValueError(f"只有 {len(lines)} 行")
+            raise ValueError(f"only {len(lines)} line(s)")
         raw = base64.b64decode(lines[1].strip(), validate=True)
     except (binascii.Error, UnicodeDecodeError) as e:
-        raise ValueError(f"不是 base64 编码的 minisign 文本 ({e})") from e
+        raise ValueError(f"not base64-encoded minisign text ({e})") from e
     if len(raw) != size:
-        raise ValueError(f"第 2 行应为 {size} 字节, 实际 {len(raw)} 字节")
+        raise ValueError(f"line 2 should be {size} bytes, got {len(raw)}")
     return raw
 
 
 def format_key_id(key_id: bytes) -> str:
-    """与 minisign 一致：8 字节小端整数的 16 位大写十六进制。"""
+    """Same as minisign: an 8-byte little-endian integer as 16 uppercase hex digits."""
     return f"{int.from_bytes(key_id, 'little'):016X}"
 
 
 def pubkey_key_id(pubkey: str) -> bytes:
-    """tauri.conf.json 里 plugins.updater.pubkey 的密钥 ID（第 2 行二进制的第 2..10 字节）。"""
+    """Key ID of plugins.updater.pubkey in tauri.conf.json (bytes 2..10 of the binary in line 2)."""
     try:
         raw = _minisign_line2(pubkey, 42)
     except ValueError as e:
-        raise ValueError(f"tauri.conf.json 的 plugins.updater.pubkey 无法解析: {e}") from e
+        raise ValueError(f"cannot parse plugins.updater.pubkey in tauri.conf.json: {e}") from e
     if raw[:2] != b"Ed":
-        raise ValueError(f"tauri.conf.json 的公钥算法不支持: {raw[:2]!r}")
+        raise ValueError(f"unsupported public key algorithm in tauri.conf.json: {raw[:2]!r}")
     return raw[2:10]
 
 
 def signature_key_id(signature: str) -> bytes:
-    """.sig 内容里签名所用密钥的 ID（第 2 行二进制的第 2..10 字节）。"""
+    """ID of the key that made the signature in a .sig file (bytes 2..10 of the binary in line 2)."""
     raw = _minisign_line2(signature, 74)
     if raw[:2] not in (b"Ed", b"ED"):
-        raise ValueError(f"签名算法不支持: {raw[:2]!r}")
+        raise ValueError(f"unsupported signature algorithm: {raw[:2]!r}")
     return raw[2:10]
 
 
 def build_manifest(version: str, artifacts: Path, pubkey: str) -> dict:
-    """为每个平台找到唯一产物及其 .sig，并确认每个签名都出自 `pubkey` 对应的密钥；
-    任何缺失、歧义或密钥不符都汇总后抛 ValueError。"""
+    """Find the single artifact and its .sig for each platform, and check that every signature was made by the key matching `pubkey`;
+    anything missing, ambiguous or signed with another key is collected and raised as one ValueError."""
     expected = pubkey_key_id(pubkey)
-    # 只认文件名以当前版本开头的产物，旧版本残留不会被误用。
-    # 文件名前缀跟着 productName：macOS / Windows 是 HaloKey，Linux 的 deb 包名必须小写，是 halokey
+    # Only accept artifacts whose file name starts with the current version, so leftovers of old versions are not used by mistake.
+    # The file name prefix follows productName: HaloKey on macOS / Windows; Linux deb package names must be lowercase, so halokey there.
     prefixes = tuple(f"{name}_{version}_" for name in PRODUCT_NAMES)
     names = sorted(
         p.name for p in artifacts.iterdir() if p.is_file() and p.name.startswith(prefixes)
@@ -97,23 +97,23 @@ def build_manifest(version: str, artifacts: Path, pubkey: str) -> dict:
     for key, pattern in PLATFORMS.items():
         matches = [n for n in names if re.search(pattern, n)]
         if len(matches) != 1:
-            problems.append(f"{key}: 需要恰好 1 个匹配 {pattern!r} 的文件, 实际 {matches}")
+            problems.append(f"{key}: expected exactly 1 file matching {pattern!r}, got {matches}")
             continue
         name = matches[0]
         sig = artifacts / f"{name}.sig"
         if not sig.is_file():
-            problems.append(f"{key}: 缺少签名文件 {name}.sig")
+            problems.append(f"{key}: missing signature file {name}.sig")
             continue
         signature = sig.read_text()
         try:
             key_id = signature_key_id(signature)
         except ValueError as e:
-            problems.append(f"{key}: 签名文件 {name}.sig 无法解析: {e}")
+            problems.append(f"{key}: cannot parse signature file {name}.sig: {e}")
             continue
         if key_id != expected:
             problems.append(
-                f"{key}: {name}.sig 的签名密钥 {format_key_id(key_id)} 与 tauri.conf.json "
-                f"的公钥 {format_key_id(expected)} 不一致（客户端会拒绝这个更新）"
+                f"{key}: {name}.sig was signed with key {format_key_id(key_id)}, which does not match "
+                f"the public key {format_key_id(expected)} in tauri.conf.json (clients would reject this update)"
             )
             continue
         platforms[key] = {
@@ -121,7 +121,7 @@ def build_manifest(version: str, artifacts: Path, pubkey: str) -> dict:
             "signature": signature,
         }
     if problems:
-        raise ValueError("无法生成 latest.json:\n  " + "\n  ".join(problems))
+        raise ValueError("cannot generate latest.json:\n  " + "\n  ".join(problems))
     return {"version": version, "platforms": platforms}
 
 
@@ -137,7 +137,7 @@ def read_versions() -> tuple[str, str]:
 
 
 def read_pubkey() -> str:
-    """应用内置的更新公钥（客户端用它验签）。"""
+    """The update public key built into the app (clients verify signatures with it)."""
     return read_tauri_conf()["plugins"]["updater"]["pubkey"]
 
 
@@ -146,7 +146,7 @@ def main() -> int:
     ap.add_argument("--artifacts", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     group = ap.add_mutually_exclusive_group(required=True)
-    group.add_argument("--tag", help="发布标签, 如 v0.2.0")
+    group.add_argument("--tag", help="release tag, e.g. v0.2.0")
     group.add_argument("--version-from-conf", action="store_true")
     args = ap.parse_args()
     try:
@@ -155,7 +155,7 @@ def main() -> int:
         version = check_version(requested, conf, cargo)
         manifest = build_manifest(version, args.artifacts, read_pubkey())
     except (ValueError, OSError, KeyError) as e:
-        print(f"错误: {e}", file=sys.stderr)
+        print(f"error: {e}", file=sys.stderr)
         return 1
     args.out.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     return 0

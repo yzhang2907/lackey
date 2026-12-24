@@ -1,27 +1,33 @@
-//! 厂商按键事件：持续发送心跳后，设备不再直出 HID 键码，而是按物理控件上报。
+//! Vendor key events: once heartbeats are sent continuously, the device no longer emits HID
+//! keycodes directly but reports by physical control.
 //!
-//! [CONFIRMED] 帧为 `8b 10 <action> <pressed> <index>`：`frame[2]` 是逻辑动作号，
-//! 不能当作 HID 键码；`frame[3]` 为按下（1）/ 松开（0）；`frame[4]` 为控件 index。
+//! [CONFIRMED] The frame is `8b 10 <action> <pressed> <index>`: `frame[2]` is a logical action
+//! number and must not be treated as a HID keycode; `frame[3]` is pressed (1) / released (0);
+//! `frame[4]` is the control index.
 //!
-//! [CONFIRMED 2026-10-16 Linux] 三个键与旋钮按下各产生一对按下 / 松开帧；旋钮转动
-//! **每格只有一帧 `pressed = 1`，没有松开帧**。观察到的动作号：键 1–3 为 `0x6f`–`0x71`，
-//! 旋钮按下 `0x6e`，右拧 `0x72`，左拧 `0x73`；主机只按 index 路由，动作号仅供诊断。
+//! [CONFIRMED 2026-10-16 Linux] The three keys and the knob press each produce a press / release
+//! pair of frames; turning the knob gives **only one `pressed = 1` frame per notch and no release
+//! frame**. Action numbers observed: `0x6f`–`0x71` for keys 1–3, `0x6e` for the knob press, `0x72`
+//! for turning right, `0x73` for turning left; the host routes by index only, and the action number
+//! is just for diagnostics.
 
 use crate::Control;
 
-/// 一次物理控件事件。
+/// One physical control event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct VendorKeyEvent {
-    /// 哪个控件。
+    /// Which control.
     pub control: Control,
-    /// 按下为 `true`，松开为 `false`。旋钮转动每格一帧，只有按下没有松开。
+    /// `true` for a press, `false` for a release. Knob turning gives one frame per notch, with
+    /// presses only and no releases.
     pub pressed: bool,
-    /// 设备的逻辑动作号（`frame[2]`），仅供诊断，不参与路由。
+    /// The device's logical action number (`frame[2]`), for diagnostics only; not used for routing.
     pub action: u8,
 }
 
 impl VendorKeyEvent {
-    /// 解析厂商按键事件；不是该帧或字段越界时返回 `None`。
+    /// Parse a vendor key event; returns `None` if it is not such a frame or a field is out of
+    /// range.
     pub fn decode(frame: &[u8]) -> Option<VendorKeyEvent> {
         if frame.len() < 5 || frame[0] & 0x1F != 0x0B || frame[1] != 0x10 || frame[3] > 1 {
             return None;

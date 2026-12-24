@@ -4,12 +4,12 @@
   let { behavior, count, allowHold, allowToggle, onBehavior, onCount }: { behavior: Behavior; count: number; allowHold: boolean; allowToggle: boolean; onBehavior: (b: Behavior) => void; onCount: (n: number) => void } = $props();
 </script>
 <div class="seg">
-  {#if allowHold}<button class:on={behavior === "hold"} onclick={() => onBehavior("hold")}>{t("保持按住")}</button>{/if}
-  {#if allowToggle}<button class:on={behavior === "toggle"} onclick={() => onBehavior("toggle")}>{t("切换按住")}</button>{/if}
-  <button class:on={behavior === "tap"} onclick={() => onBehavior("tap")}>{t("短按一次")}</button>
-  <button class:on={behavior === "burst"} onclick={() => onBehavior("burst")}>{t("连按")}</button>
+  {#if allowHold}<button class:on={behavior === "hold"} onclick={() => onBehavior("hold")}>{t("Hold")}</button>{/if}
+  {#if allowToggle}<button class:on={behavior === "toggle"} onclick={() => onBehavior("toggle")}>{t("Toggle hold")}</button>{/if}
+  <button class:on={behavior === "tap"} onclick={() => onBehavior("tap")}>{t("Tap once")}</button>
+  <button class:on={behavior === "burst"} onclick={() => onBehavior("burst")}>{t("Burst")}</button>
   {#if behavior === "burst"}
-    <span class="count"><button onclick={() => onCount(count - 1)}>−</button>{count} {t("次")}<button onclick={() => onCount(count + 1)}>+</button></span>
+    <span class="count"><button onclick={() => onCount(count - 1)}>−</button>{count} {t("×")}<button onclick={() => onCount(count + 1)}>+</button></span>
   {/if}
 </div>
 <style>

@@ -1,10 +1,12 @@
-//! 切换 / 启动应用的平台后端，实现 `halokey-host` 的 [`Launcher`]。
+//! Platform backends for switching to / launching apps, implementing `halokey-host`'s [`Launcher`].
 //!
-//! Linux：X11 EWMH（`_NET_CLIENT_LIST` / `WM_CLASS` / `_NET_ACTIVE_WINDOW`）；Wayland 没有
-//! 通用协议，之后按合成器适配。macOS（NSWorkspace + `open`）与 Windows（Win32）后端只经编译检查。
+//! Linux: X11 EWMH (`_NET_CLIENT_LIST` / `WM_CLASS` / `_NET_ACTIVE_WINDOW`); Wayland has no common
+//! protocol and will be adapted per compositor later. The macOS (NSWorkspace + `open`) and Windows
+//! (Win32) backends have only been checked by compiling.
 //!
-//! Linux 上 [`ApplicationTarget`] 的字段含义：`bundle_identifier` = WM_CLASS 的 class 或 instance
-//! （不区分大小写），也用作 `gtk-launch` 的桌面文件 ID；`path` = 可执行文件路径；`name` 只做显示。
+//! Meaning of the [`ApplicationTarget`] fields on Linux: `bundle_identifier` = class or instance of
+//! WM_CLASS (case-insensitive), also used as the desktop file ID for `gtk-launch`; `path` = path to
+//! the executable; `name` is for display only.
 
 #![deny(unsafe_code)]
 
@@ -19,10 +21,11 @@ pub mod windows;
 #[cfg(target_os = "linux")]
 pub mod x11;
 
-/// 任何启动都立即失败、永远不在前台的启动器，用于没有窗口管理后端的环境。
+/// A launcher whose launches all fail immediately and whose targets are never in the foreground,
+/// for environments without a window management backend.
 #[derive(Debug, Default)]
 pub struct Unavailable {
-    /// 原因，用于日志。
+    /// Reason, for logging.
     pub reason: String,
 }
 
@@ -37,7 +40,8 @@ impl Launcher for Unavailable {
     }
 }
 
-/// 打开当前平台的默认后端；失败时返回 [`Unavailable`] 并带原因，不让守护进程起不来。
+/// Open the default backend for the current platform; on failure return [`Unavailable`] with the
+/// reason, rather than keeping the daemon from starting.
 pub fn open_default() -> Box<dyn Launcher> {
     #[cfg(target_os = "linux")]
     {
@@ -60,22 +64,23 @@ pub fn open_default() -> Box<dyn Launcher> {
     }
 }
 
-/// 当前打开的一个顶层窗口，供 APP 编辑器挑选。
+/// A top-level window currently open, for the APP editor to pick from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowInfo {
-    /// WM_CLASS 的 class（Linux 上写进 `bundleIdentifier`）。
+    /// Class of WM_CLASS (written to `bundleIdentifier` on Linux).
     pub class: String,
-    /// WM_CLASS 的 instance。
+    /// Instance of WM_CLASS.
     pub instance: String,
-    /// `_NET_WM_NAME`，退化到 `WM_NAME`；拿不到为空。
+    /// `_NET_WM_NAME`, falling back to `WM_NAME`; empty when unavailable.
     pub title: String,
-    /// `/proc/<pid>/exe`，拿不到为空。
+    /// `/proc/<pid>/exe`; empty when unavailable.
     pub exe: String,
 }
 
 impl WindowInfo {
-    /// 去掉没有 class 的，按 class 去重（保留先出现的标题），按 class 不区分大小写排序。
+    /// Drop windows without a class, deduplicate by class (keeping the title seen first), and sort
+    /// by class case-insensitively.
     pub fn dedup_sorted(items: Vec<WindowInfo>) -> Vec<WindowInfo> {
         let mut seen = std::collections::HashSet::new();
         let mut out: Vec<WindowInfo> = items
@@ -88,7 +93,8 @@ impl WindowInfo {
     }
 }
 
-/// `list_windows` 的结果：能列出的窗口，加上"为什么可能不全 / 为空"的原因。
+/// Result of `list_windows`: the windows that can be listed, plus the reason why the list may be
+/// incomplete / empty.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowList {
@@ -96,7 +102,8 @@ pub struct WindowList {
     pub error: Option<String>,
 }
 
-/// Wayland 会话里 X11 只看得到 XWayland 客户端，原生 Wayland 应用不在列表里；给用户一句原因。
+/// In a Wayland session X11 only sees XWayland clients, and native Wayland apps are not in the
+/// list; give the user a one-line reason.
 #[cfg(target_os = "linux")]
 fn session_note(wayland_display: Option<&str>, session_type: Option<&str>) -> Option<String> {
     let wayland = wayland_display.is_some_and(|d| !d.is_empty())
@@ -110,7 +117,8 @@ fn session_note(wayland_display: Option<&str>, session_type: Option<&str>) -> Op
     })
 }
 
-/// 列出当前顶层窗口；拿不到或可能不全时附上原因（Wayland、无 X 连接、非 Linux）。
+/// List the current top-level windows; when unavailable or possibly incomplete, include the reason
+/// (Wayland, no X connection, not Linux).
 pub fn list_windows() -> WindowList {
     #[cfg(target_os = "linux")]
     {

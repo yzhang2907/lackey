@@ -1,9 +1,10 @@
-//! 托盘菜单与系统通知的三语文案（与界面语言 `en` / `zh` / `ja` 一致）。
-//! 这里按调用方给的语言出文案；报错等其余后端文案用 `halokey_i18n::tr!` 跟随全局语言。
+//! Tray menu and system notification text in three languages (matching the UI languages `en` / `zh`
+//! / `ja`). The text here is in the language given by the caller; other backend messages such as
+//! errors follow the global language through `halokey_i18n::tr!`.
 
 pub use halokey_i18n::Lang;
 
-/// 未知取值一律按英文处理（与 UI 的 `resolveLang` 一致）。
+/// Unknown values are always treated as English (same as the UI's `resolveLang`).
 pub fn resolve_lang(s: &str) -> Lang {
     halokey_i18n::resolve(s)
 }
@@ -38,7 +39,7 @@ pub fn install_update_label(lang: Lang, version: &str) -> String {
     }
 }
 
-/// 发现新版本时的系统通知：（标题，正文）。
+/// System notification for a new version: (title, body).
 pub fn update_notification(lang: Lang, version: &str) -> (String, String) {
     match lang {
         Lang::En => (
@@ -56,7 +57,8 @@ pub fn update_notification(lang: Lang, version: &str) -> (String, String) {
     }
 }
 
-/// 安装更新时用户取消了系统授权：设置页错误行显示这一句，而不是插件的英文错误。
+/// The user cancelled the system authorization while installing an update: the settings page's
+/// error line shows this sentence instead of the plugin's English error.
 pub fn install_cancelled(lang: Lang) -> &'static str {
     match lang {
         Lang::En => "Authorization cancelled; you can try again later",
@@ -65,7 +67,8 @@ pub fn install_cancelled(lang: Lang) -> &'static str {
     }
 }
 
-/// 点了安装但已经没有可安装的更新（例如状态刚被别的操作改掉）。
+/// Install was clicked but there is no longer an update to install (for example, another operation
+/// just changed the state).
 pub fn nothing_to_install(lang: Lang) -> &'static str {
     match lang {
         Lang::En => "No update to install",
@@ -74,7 +77,8 @@ pub fn nothing_to_install(lang: Lang) -> &'static str {
     }
 }
 
-/// 打开发布说明时版本号不合法（只允许数字、字母、`.`、`-`、`+`）。
+/// The version number is invalid when opening the release notes (only digits, letters, `.`, `-` and
+/// `+` are allowed).
 pub fn invalid_version(lang: Lang) -> &'static str {
     match lang {
         Lang::En => "Invalid version number",

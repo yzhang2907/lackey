@@ -1,11 +1,11 @@
 <script lang="ts">
-  // 实物渲染图来自 Open VibeKey（MIT）的 landing/device.png，328×968；热区与灯圈按百分比叠在图上。
+  // The device rendering is landing/device.png from Open VibeKey (MIT), 328×968; hot spots and light rings are overlaid by percentage.
   import type { LightEffect } from "../model/keymap";
   let { lights, selectedIndex, onPick }: { lights: LightEffect[] | null; selectedIndex: number | null; onPick: (index: number) => void } = $props();
-  // 键 1（index 0）的灯在 AU05 上不可见，渲染图上也不画它的灯圈。
+  // Key 1's light (index 0) is not visible on the AU05, so its ring is not drawn on the rendering either.
   const ring = (i: number) => (i === 0 ? "off" : lights?.[i]?.mode ?? "off");
   const glow = (i: number) => String(0.3 + 0.7 * ((lights?.[i]?.brightness ?? 0) / 20));
-  // [index, 中心 x%, 中心 y%, 直径占宽度的百分比]
+  // [index, centre x%, centre y%, diameter as a percentage of the width]
   const SPOTS: [number, number, number, number][] = [[3, 49.7, 28.4, 70], [0, 49.7, 51.9, 37], [1, 49.7, 68.2, 37], [2, 49.7, 84.5, 37]];
   const pct = (v: number) => `${v}%`;
 </script>
@@ -18,7 +18,7 @@
 </div>
 
 <style>
-  .device { position: relative; width: 100px; margin: 0 auto; } /* 高 295px；舞台布局按这个高度算 */
+  .device { position: relative; width: 100px; margin: 0 auto; } /* 295px high; the stage layout is based on this height */
   .device img { display: block; width: 100%; height: auto; user-select: none; }
   .spot { position: absolute; padding: 0; background: transparent; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
   .spot:hover { border-color: var(--accent-glow); background: transparent; }

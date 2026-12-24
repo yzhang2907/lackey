@@ -38,7 +38,7 @@ The action byte is stable per control but is not a key code; hosts route by `ind
 
 ## 5. Mouse page (type `0x07`)
 
-[CONFIRMED] See olanzi docs 02 §6 and 05 §10: key code N is mouse button N+1, `0x05` / `0x06` are wheel up / down, and there is no pointer-movement entry. `halokey keys` renders these as `鼠标按键 N` / `滚轮↑` / `滚轮↓`.
+[CONFIRMED] See olanzi docs 02 §6 and 05 §10: key code N is mouse button N+1, `0x05` / `0x06` are wheel up / down, and there is no pointer-movement entry. `halokey keys` renders these as `mouse button N` / `wheel ↑` / `wheel ↓`.
 
 ## 6. Lighting: breathing on every channel
 

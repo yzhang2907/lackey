@@ -12,7 +12,7 @@ describe("tauri bridge (mock mode in jsdom)", () => {
   });
   it("validates and saves in memory", async () => {
     const map = await api.getKeymap();
-    await expect(api.validateKeymap({ ...map, controls: map.controls.slice(0, 5) })).rejects.toMatch(/六个控件/);
+    await expect(api.validateKeymap({ ...map, controls: map.controls.slice(0, 5) })).rejects.toMatch(/six controls/);
     map.doublePressWindow = 0.3;
     await api.saveKeymap(map);
     expect((await api.getKeymap()).doublePressWindow).toBe(0.3);
@@ -23,8 +23,8 @@ describe("tauri bridge (mock mode in jsdom)", () => {
   });
   it("mock validation rejects bad lighting like Rust does", async () => {
     const map = await api.getKeymap();
-    await expect(api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 21 }, { mode: "off", brightness: 0 }, { mode: "off", brightness: 0 }, { mode: "off", brightness: 0 }] } })).rejects.toMatch(/0–20/);
-    await expect(api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 1 }] } })).rejects.toMatch(/四盏/);
+    await expect(api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 21 }, { mode: "off", brightness: 0 }, { mode: "off", brightness: 0 }, { mode: "off", brightness: 0 }] } })).rejects.toMatch(/between 0 and 20/);
+    await expect(api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 1 }] } })).rejects.toMatch(/four lights/);
   });
   it("mock window list has classes", async () => {
     const r = await api.listWindows();
@@ -45,7 +45,7 @@ describe("tauri bridge (mock mode in jsdom)", () => {
   });
   it("mock keymap file actions replace the stored keymap", async () => {
     const def = await api.loadDefaultKeymap();
-    expect(def.controls.map((c) => c.press[0]!.code)).toEqual([0x00, 0x28, 0x29, 0x46, 0x4f, 0x2a]); // 键 1 = 无动作，不是固件的无效码
+    expect(def.controls.map((c) => c.press[0]!.code)).toEqual([0x00, 0x28, 0x29, 0x46, 0x4f, 0x2a]); // key 1 = no action, not the firmware's invalid code
     expect((await api.getKeymap()).halos).toBeUndefined();
     const fromDev = await api.keymapFromDevice();
     expect(fromDev.controls).toHaveLength(6);

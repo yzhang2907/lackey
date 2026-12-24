@@ -1,4 +1,5 @@
-//! 应用内更新：状态与纯逻辑、后台检查循环、系统通知、下载安装，以及给设置页的命令。
+//! In-app updates: state and pure logic, the background check loop, system notifications, download
+//! and install, and the commands for the settings page.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,7 +15,8 @@ use tauri_plugin_updater::UpdaterExt;
 
 use crate::{text, App};
 
-/// 更新状态；序列化后直接给前端（`state` 字段区分）。
+/// Update state; serialized and passed straight to the front end (distinguished by the `state`
+/// field).
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum UpdateState {
@@ -28,32 +30,33 @@ pub enum UpdateState {
     Error { message: String },
 }
 
-/// 不支持应用内更新的原因。
+/// Why in-app updates are unsupported.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum UnsupportedReason {
-    /// 从源码直接运行（不是安装包）。
+    /// Running directly from source (not from an installer package).
     FromSource,
-    /// 安装包类型不支持（AppImage、Rpm 等）。
+    /// Unsupported package type (AppImage, Rpm and so on).
     Bundle,
 }
 
-/// 启动后首次检查前的等待时间。
+/// Wait after startup before the first check.
 pub const FIRST_CHECK_DELAY: Duration = Duration::from_secs(30);
-/// 两次后台检查的间隔。
+/// Interval between background checks.
 pub const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-/// 一次检查（取 `latest.json`）最多等多久。插件默认不设超时，对端卡住时检查会一直占着
-/// `checking`，之后的手动、后台检查都开始不了。只用于检查，下载不受它限制。
+/// How long one check (fetching `latest.json`) may take. The plugin has no timeout by default, so a
+/// stalled peer would keep the check holding `checking`, and no later manual or background check
+/// could start. Used only for checks; downloads are not limited by it.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// 状态变化时发给设置窗口的事件，载荷是 `UpdateState` 的 JSON。
+/// Event sent to the settings window on a state change; the payload is `UpdateState` as JSON.
 const UPDATE_EVENT: &str = "halokey-update";
 
-/// 下载总大小未知时，进度每多少字节报一次。
+/// When the total download size is unknown, report progress every this many bytes.
 const UNKNOWN_TOTAL_STEP: u64 = 256 * 1024;
 
-/// 当前运行方式是否支持更新；`None` 表示支持。
-/// macOS 的 `bundle_type()` 恒为 `App`，所以还要看可执行文件是否真在 `.app` 里。
+/// Whether the current way of running supports updates; `None` means supported. `bundle_type()` is
+/// always `App` on macOS, so also check that the executable is really inside an `.app`.
 pub fn unsupported_reason(bundle: Option<BundleType>, exe: &Path) -> Option<UnsupportedReason> {
     match bundle {
         Some(BundleType::Deb | BundleType::Msi | BundleType::Nsis) => None,
@@ -73,18 +76,21 @@ pub fn unsupported_reason(bundle: Option<BundleType>, exe: &Path) -> Option<Unsu
     }
 }
 
-/// 同一个版本只通知一次：还没记下的版本才需要处理（记进设置文件，后台检查时还要弹通知）。
+/// Notify only once per version: only a version not yet recorded needs handling (record it in the
+/// settings file, and for a background check also show a notification).
 pub fn should_notify(available: &str, notified: Option<&str>) -> bool {
     notified != Some(available)
 }
 
-/// 是否弹系统通知：只有后台检查才弹。手动检查时用户就在设置页上看结果，
-/// 只把版本号记下（见 `should_notify`），之后的后台检查也不再为这个版本弹通知。
+/// Whether to show a system notification: only for background checks. During a manual check the
+/// user is looking at the result on the settings page, so the version is only recorded (see
+/// `should_notify`), and later background checks do not notify about it either.
 pub fn should_show_notification(manual: bool, available: &str, notified: Option<&str>) -> bool {
     !manual && should_notify(available, notified)
 }
 
-/// 检查失败后的状态：后台检查静默回到 `Idle`，手动检查才报错。
+/// State after a failed check: a background check silently returns to `Idle`; only a manual check
+/// reports the error.
 pub fn after_check_error(manual: bool, message: String) -> UpdateState {
     if manual {
         UpdateState::Error { message }
@@ -93,8 +99,9 @@ pub fn after_check_error(manual: bool, message: String) -> UpdateState {
     }
 }
 
-/// 一次检查失败后的状态。之前已经发现的新版本保留（托盘项、安装按钮和 pending 都还在），
-/// 后台、手动检查都一样；其余照 `after_check_error`。
+/// State after one failed check. A new version found earlier is kept (the tray item, install button
+/// and pending all remain), for background and manual checks alike; everything else follows
+/// `after_check_error`.
 pub fn state_after_check_error(
     previous: &UpdateState,
     manual: bool,
@@ -106,38 +113,43 @@ pub fn state_after_check_error(
     }
 }
 
-/// 点"下载并安装"时的判断结果（见 `Updates::begin_install`）。
+/// The decision when "Download and install" is clicked (see `Updates::begin_install`).
 #[derive(Debug, PartialEq)]
 enum InstallStart {
-    /// 已从 `Available` 换成下载中；下载或安装失败后回到这个版本的 `Available`。
+    /// Switched from `Available` to downloading; if the download or install fails, return to
+    /// `Available` for this version.
     Started { version: String },
-    /// 已经在下载或安装（连点两次）：这次什么也不做，也不算错误。
+    /// Already downloading or installing (double click): do nothing this time, and it is not an
+    /// error.
     AlreadyRunning,
-    /// 没有可安装的更新。
+    /// No update to install.
     NothingToInstall,
 }
 
-/// 下载或安装失败后的状态：回到发现新版本时的 `Available`。pending 一直没被取走，
-/// 安装按钮和托盘项都还在，直接再点一次就能重试，不用先手动检查。
+/// State after a failed download or install: back to the `Available` from when the new version was
+/// found. pending was never taken, and the install button and tray item are still there, so
+/// clicking again retries without a manual check first.
 fn state_after_install_error(version: &str) -> UpdateState {
     UpdateState::Available {
         version: version.to_string(),
     }
 }
 
-/// 下载或安装失败时交给设置页的错误文字（只在错误行显示一次）。
-/// 用户取消系统授权时给一句按界面语言的说明，其余用插件的错误原文。
+/// Error text given to the settings page when a download or install fails (shown once, in the error
+/// line only). If the user cancelled the system authorization, give a sentence in the UI language;
+/// otherwise use the plugin's original error.
 fn install_error_message(err: &tauri_plugin_updater::Error, lang: text::Lang) -> String {
     match err {
         tauri_plugin_updater::Error::AuthenticationFailed => text::install_cancelled(lang).into(),
-        // 枚举是 non_exhaustive，其余一律照原文
+        // The enum is non_exhaustive; everything else keeps its original text
         other => other.to_string(),
     }
 }
 
-/// 该版本的发布说明页面。
-/// 版本号来自远端 latest.json 并经前端传回，只接受数字、字母、`.`、`-`、`+`（且不能含 `..`），
-/// 防止它把浏览器带到 GitHub 上别的路径；不合法时返回 `None`。
+/// Release notes page for this version. The version number comes from the remote latest.json and is
+/// passed back through the front end, so only digits, letters, `.`, `-` and `+` are accepted (and
+/// it must not contain `..`), to keep it from taking the browser to another path on GitHub; returns
+/// `None` when invalid.
 pub fn release_notes_url(version: &str) -> Option<String> {
     let ok = !version.is_empty()
         && !version.contains("..")
@@ -147,7 +159,8 @@ pub fn release_notes_url(version: &str) -> Option<String> {
     ok.then(|| format!("https://github.com/jiangzhuo/halokey/releases/tag/v{version}"))
 }
 
-/// 启动时的状态：不支持的运行方式一直是 `Unsupported`，其余从 `Idle` 开始。
+/// State at startup: unsupported ways of running are always `Unsupported`; the rest start at
+/// `Idle`.
 fn initial_state(reason: Option<UnsupportedReason>) -> UpdateState {
     match reason {
         Some(reason) => UpdateState::Unsupported { reason },
@@ -155,7 +168,8 @@ fn initial_state(reason: Option<UnsupportedReason>) -> UpdateState {
     }
 }
 
-/// 可以安装的版本号；托盘菜单有没有"安装更新"项只看它。
+/// The version that can be installed; this alone decides whether the tray menu has an "Install
+/// update" item.
 fn available_version(state: &UpdateState) -> Option<&str> {
     match state {
         UpdateState::Available { version } => Some(version),
@@ -163,12 +177,13 @@ fn available_version(state: &UpdateState) -> Option<&str> {
     }
 }
 
-/// 只有可安装的版本变了（进入、离开 `Available` 或换了版本）才重建托盘菜单，下载进度不重建。
+/// Rebuild the tray menu only when the installable version changes (entering or leaving
+/// `Available`, or a different version), not for download progress.
 fn tray_needs_refresh(old: &UpdateState, new: &UpdateState) -> bool {
     available_version(old) != available_version(new)
 }
 
-/// 正在下载或安装。
+/// Downloading or installing.
 fn install_running(state: &UpdateState) -> bool {
     matches!(
         state,
@@ -176,7 +191,8 @@ fn install_running(state: &UpdateState) -> bool {
     )
 }
 
-/// 能否开始一次检查：不支持时不联网；正在检查、下载、安装时不打断，免得覆盖进行中的状态。
+/// Whether a check may start: no network access when unsupported; do not interrupt a check,
+/// download or install in progress, so as not to overwrite its state.
 fn can_check(state: &UpdateState) -> bool {
     !matches!(
         state,
@@ -184,18 +200,21 @@ fn can_check(state: &UpdateState) -> bool {
     ) && !install_running(state)
 }
 
-/// 下载进度节流：总大小已知时百分比每变一个整数才报一次，未知时每 256 KiB 报一次。
+/// Download progress throttling: with a known total, report only when the integer percentage
+/// changes; otherwise report every 256 KiB.
 #[derive(Default)]
 struct Progress {
     downloaded: u64,
-    /// 上次报告时的刻度（百分比，或 256 KiB 的块数）；一次下载里总大小不变，两种刻度不会混用。
+    /// The mark at the last report (a percentage, or a count of 256 KiB blocks); the total does not
+    /// change within one download, so the two kinds never mix.
     last_mark: Option<u64>,
 }
 
 impl Progress {
-    /// 记下一块数据；需要刷新界面时返回新状态。
+    /// Record a chunk of data; returns the new state when the UI needs refreshing.
     fn advance(&mut self, chunk: usize, total: Option<u64>) -> Option<UpdateState> {
-        // 服务器给 0 当作不知道，免得除以零、界面显示 x / 0
+        // Treat a 0 from the server as unknown, to avoid dividing by zero and showing x / 0 in the
+        // UI
         let total = total.filter(|&t| t > 0);
         self.downloaded = self
             .downloaded
@@ -215,14 +234,16 @@ impl Progress {
     }
 }
 
-/// 应用里的更新状态；`checking` 为真时有一次检查在跑；`pending` 是检查到、还没安装的更新。
+/// Update state held by the app; `checking` is true while a check is running; `pending` is the
+/// update that was found but not yet installed.
 pub struct Updates {
     state: Mutex<UpdateState>,
     checking: AtomicBool,
     pending: tauri::async_runtime::Mutex<Option<tauri_plugin_updater::Update>>,
 }
 
-/// 一次检查进行中；丢掉时（检查结束、出错或 panic）放开，下一次检查才能开始。
+/// A check in progress; dropping it (check finished, failed or panicked) releases it so the next
+/// check can start.
 struct CheckRunning<'a>(&'a AtomicBool);
 
 impl Drop for CheckRunning<'_> {
@@ -232,10 +253,10 @@ impl Drop for CheckRunning<'_> {
 }
 
 impl Default for Updates {
-    /// 初始状态由运行方式决定（安装包类型和可执行文件位置）。
+    /// The initial state depends on how the app is run (package type and executable location).
     fn default() -> Self {
         let exe = tauri::utils::platform::current_exe().unwrap_or_else(|e| {
-            eprintln!("[halokey] 拿不到可执行文件路径，按路径判断的更新支持会失效：{e}");
+            eprintln!("[halokey] could not get the executable path, so path-based update support detection will not work: {e}");
             PathBuf::new()
         });
         let reason = unsupported_reason(tauri::utils::platform::bundle_type(), &exe);
@@ -249,7 +270,7 @@ impl Default for Updates {
 
 impl Updates {
     fn lock(&self) -> MutexGuard<'_, UpdateState> {
-        // 状态总是一个完整的值，锁中毒了也照常用
+        // The state is always one complete value, so keep using it even when the lock is poisoned
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -257,18 +278,19 @@ impl Updates {
         self.lock().clone()
     }
 
-    /// 当前可安装的版本号（重建托盘菜单时用）。
+    /// The version that can currently be installed (used when rebuilding the tray menu).
     pub fn available_version(&self) -> Option<String> {
         available_version(&self.lock()).map(str::to_string)
     }
 
-    /// 换上新状态，返回旧状态。
+    /// Set the new state and return the old one.
     fn replace(&self, state: UpdateState) -> UpdateState {
         std::mem::replace(&mut *self.lock(), state)
     }
 
-    /// `allowed(当前状态)` 为真时换成 `next` 并返回 `Ok(旧状态)`，否则不动并返回 `Err(当前状态)`。
-    /// 判断和替换在同一把锁里，中间不会被别的线程插进来。
+    /// If `allowed(current state)` is true, switch to `next` and return `Ok(old state)`; otherwise
+    /// change nothing and return `Err(current state)`. The test and the replacement happen under
+    /// the same lock, so no other thread can get in between.
     fn transition(
         &self,
         allowed: fn(&UpdateState) -> bool,
@@ -282,8 +304,10 @@ impl Updates {
         }
     }
 
-    /// 开始一次检查，返回检查前的状态；不支持、正在下载安装、已有检查在跑时不开始，返回 `Err(当前状态)`。
-    /// 手动检查把状态换成 `Checking`；后台检查不改状态，托盘项和安装按钮保持原样。
+    /// Start a check and return the state before it; if updates are unsupported, a download or
+    /// install is in progress, or a check is already running, do not start and return `Err(current
+    /// state)`. A manual check switches the state to `Checking`; a background check leaves the
+    /// state alone, so the tray item and install button stay as they are.
     fn begin_check(&self, manual: bool) -> Result<(UpdateState, CheckRunning<'_>), UpdateState> {
         let mut state = self.lock();
         if !can_check(&state) || self.checking.swap(true, Ordering::AcqRel) {
@@ -298,13 +322,16 @@ impl Updates {
         Ok((previous, running))
     }
 
-    /// 写入检查结果并返回旧状态。后台检查不占状态，期间用户可能已经开始安装：那时不覆盖，返回 `Err(当前状态)`。
+    /// Store the check result and return the old state. A background check does not occupy the
+    /// state, so the user may have started an install meanwhile: in that case do not overwrite it,
+    /// and return `Err(current state)`.
     fn finish_check(&self, result: UpdateState) -> Result<UpdateState, UpdateState> {
         self.transition(|state| !install_running(state), result)
     }
 
-    /// 开始安装：只有 `Available` 才换成下载中。判断和替换在同一把锁里，
-    /// 连点两次"下载并安装"也只会下载一份，第二次得到 `AlreadyRunning`。
+    /// Start installing: only `Available` switches to downloading. The test and the replacement
+    /// happen under the same lock, so double-clicking "Download and install" still downloads only
+    /// once; the second click gets `AlreadyRunning`.
     fn begin_install(&self) -> InstallStart {
         let mut state = self.lock();
         match &*state {
@@ -322,16 +349,17 @@ impl Updates {
     }
 }
 
-/// 换上新状态并通知设置窗口。
+/// Set the new state and notify the settings window.
 pub fn set_state(app: &AppHandle, state: UpdateState) {
     let old = app.state::<Updates>().replace(state.clone());
     publish(app, &old, &state);
 }
 
-/// 状态已经换好：发事件；可安装的版本变了才重建托盘菜单。
+/// The state has already been replaced: send the event, and rebuild the tray menu only if the
+/// installable version changed.
 fn publish(app: &AppHandle, old: &UpdateState, new: &UpdateState) {
     if let Err(e) = app.emit(UPDATE_EVENT, new) {
-        eprintln!("[halokey] 发送更新状态失败：{e}");
+        eprintln!("[halokey] could not send the update state: {e}");
     }
     if tray_needs_refresh(old, new) {
         crate::refresh_tray_menu(app, available_version(new));
@@ -348,9 +376,11 @@ async fn find_update(
         .await
 }
 
-/// 检查一次更新并返回检查后的状态。`manual` 为用户点了"检查更新"：显示"正在检查"，失败才报错；
-/// 后台检查不显示过程，失败只写日志。已经发现的新版本不会因为检查失败而丢掉（见 `state_after_check_error`）。
-/// 不支持或正在检查、下载、安装时什么也不做，直接返回当前状态。
+/// Check for updates once and return the state afterwards. `manual` means the user clicked "Check
+/// for updates": show "Checking" and report failures; a background check shows no progress and only
+/// logs failures. A new version already found is not lost when a check fails (see
+/// `state_after_check_error`). When unsupported, or while checking, downloading or installing, do
+/// nothing and return the current state.
 pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
     let updates = app.state::<Updates>();
     let (previous, _running) = match updates.begin_check(manual) {
@@ -369,14 +399,15 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
         ),
         Ok(None) => (UpdateState::UpToDate, None),
         Err(e) => {
-            eprintln!("[halokey] 检查更新失败：{e}");
+            eprintln!("[halokey] update check failed: {e}");
             (
                 state_after_check_error(&previous, manual, e.to_string()),
                 None,
             )
         }
     };
-    // 拿着 pending 的锁写结果：pending 与状态一致，安装要先拿到这把锁才能取走更新包
+    // Store the result while holding the pending lock: pending and the state stay consistent, and
+    // an install must take this lock before it can take the update package
     let mut pending = updates.pending.lock().await;
     let old = match updates.finish_check(result.clone()) {
         Ok(old) => old,
@@ -386,7 +417,8 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
         *pending = Some(update);
     }
     drop(pending);
-    // 状态真的变了才通知设置页、重建托盘；先设状态（托盘项、设置页提示），再发通知
+    // Notify the settings page and rebuild the tray only if the state really changed; set the state
+    // first (tray item, settings page hint), then send the notification
     if old != result {
         publish(app, &old, &result);
     }
@@ -396,9 +428,10 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
     result
 }
 
-/// 每个版本只处理一次：把版本号记进设置文件；后台检查发现的还要弹系统通知
-/// （手动检查不弹，见 `should_show_notification`）。
-/// 没有通知服务时发送会失败：只写日志，托盘项和设置页提示不受影响。
+/// Handle each version only once: record its number in the settings file; one found by a background
+/// check also shows a system notification (manual checks do not, see `should_show_notification`).
+/// Sending fails when there is no notification service: only log it; the tray item and the settings
+/// page hint are unaffected.
 fn notify_once(app: &AppHandle, version: &str, manual: bool) {
     let config_path = &app.state::<App>().config_path;
     let settings = crate::load_settings(config_path);
@@ -409,25 +442,27 @@ fn notify_once(app: &AppHandle, version: &str, manual: bool) {
     let show = should_show_notification(manual, version, notified);
     let patch = serde_json::json!({ "updates": { "notifiedVersion": version } });
     if let Err(e) = crate::patch_settings(config_path, &patch) {
-        eprintln!("[halokey] 记录已通知的版本失败：{e}");
+        eprintln!("[halokey] could not record the notified version: {e}");
     }
     if show {
         let (title, body) = text::update_notification(text::resolve_lang(&settings.lang), version);
         if let Err(e) = app.notification().builder().title(title).body(body).show() {
-            eprintln!("[halokey] 系统通知发送失败：{e}");
+            eprintln!("[halokey] could not send the system notification: {e}");
         }
     }
 }
 
-/// 设置里的界面语言（错误提示等按它显示）。
+/// UI language from the settings (used to display error messages and the like).
 fn ui_lang(app: &AppHandle) -> text::Lang {
     text::resolve_lang(&crate::load_settings(&app.state::<App>().config_path).lang)
 }
 
-/// 下载并安装当前可用的版本。成功后重启应用（Windows 由安装程序退出并重启应用），不会返回。
-/// 已经在下载或安装时直接返回 `Ok`，不再开始第二次。
-/// 下载或安装失败（含用户取消授权）时设备服务照常运行，状态回到 `Available`（可以直接重试），
-/// 原因作为 `Err` 交给设置页显示。
+/// Download and install the currently available version. On success the app restarts (on Windows
+/// the installer quits and restarts it) and this does not return. If a download or install is
+/// already running, return `Ok` immediately without starting a second one. If the download or
+/// install fails (including when the user cancels the authorization), the device service keeps
+/// running, the state returns to `Available` (ready to retry), and the reason is passed to the
+/// settings page as `Err`.
 pub async fn install(app: &AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
     let version = match updates.begin_install() {
@@ -437,7 +472,8 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
             return Err(text::nothing_to_install(ui_lang(app)).to_string())
         }
     };
-    // begin_install 已把 Available 换成下载中：通知设置页、拿掉托盘项
+    // begin_install has already switched Available to downloading: notify the settings page and
+    // remove the tray item
     publish(
         app,
         &UpdateState::Available {
@@ -448,15 +484,18 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
             total: None,
         },
     );
-    // 复制而不取走：安装失败后回到 `Available`，那时更新包还要在
+    // Clone rather than take: after a failed install the state returns to `Available`, and the
+    // update package must still be there
     let pending = updates.pending.lock().await.clone();
     let Some(mut update) = pending else {
-        // 不会发生：进入 Available 之前总是先存好 pending。回到 Idle，下次检查重新取
+        // Cannot happen: pending is always stored before entering Available. Return to Idle and
+        // fetch it again at the next check
         set_state(app, UpdateState::Idle);
         return Err(text::nothing_to_install(ui_lang(app)).to_string());
     };
-    // 检查的超时（CHECK_TIMEOUT）不能截断下载：插件 2.14 本来就不把它带进 `Update`，
-    // 这里再显式清掉，换插件版本也不会变成"大包下载 30 秒就断"。
+    // The check timeout (CHECK_TIMEOUT) must not cut off the download: plugin 2.14 does not carry
+    // it into `Update` anyway, but clear it explicitly here so that a different plugin version does
+    // not turn into "large packages fail after 30 seconds".
     update.timeout = None;
 
     let mut progress = Progress::default();
@@ -473,16 +512,18 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     let bytes = match downloaded {
         Ok(bytes) => bytes,
         Err(e) => {
-            // 设备服务还没停，只需回到可安装状态并报告
-            eprintln!("[halokey] 下载更新失败：{e}");
+            // The device service has not been stopped yet, so just return to the installable state
+            // and report
+            eprintln!("[halokey] could not download the update: {e}");
             set_state(app, state_after_install_error(&version));
             return Err(install_error_message(&e, ui_lang(app)));
         }
     };
 
     set_state(app, UpdateState::Installing);
-    // 先停设备服务（与托盘"退出"相同：停心跳、交还固件），再安装。
-    // 两步都会阻塞（等设备线程结束、等系统授权），放到阻塞线程池里。
+    // Stop the device service first (same as the tray's "Quit": stop the heartbeat, hand control
+    // back to the firmware), then install. Both steps block (waiting for the device thread to
+    // finish and for system authorization), so run them on the blocking thread pool.
     let handle = app.clone();
     let installed = tauri::async_runtime::spawn_blocking(move || {
         crate::stop_service(&handle);
@@ -492,11 +533,11 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     let message = match installed {
         Ok(Ok(())) => app.restart(),
         Ok(Err(e)) => {
-            eprintln!("[halokey] 安装更新失败：{e}");
+            eprintln!("[halokey] could not install the update: {e}");
             install_error_message(&e, ui_lang(app))
         }
         Err(e) => {
-            eprintln!("[halokey] 安装更新失败：{e}");
+            eprintln!("[halokey] could not install the update: {e}");
             e.to_string()
         }
     };
@@ -505,7 +546,8 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     Err(message)
 }
 
-/// 安装没成功：按当前配置重新启动设备服务，应用继续正常运行。
+/// The install did not succeed: restart the device service from the current config, and the app
+/// keeps running normally.
 fn restore_service(app: &AppHandle) {
     let state = app.state::<App>();
     let mut service = state.service.lock().unwrap_or_else(PoisonError::into_inner);
@@ -514,8 +556,9 @@ fn restore_service(app: &AppHandle) {
     }
 }
 
-/// 后台检查：启动 30 秒后一次，之后每 6 小时一次；每轮重新读设置里的"自动检查更新"。
-/// async 运行时没有暴露计时器，所以在单独的线程里睡，检查本身交给 Tauri 的 async 运行时。
+/// Background checks: once 30 seconds after startup, then every 6 hours; each round re-reads "Check
+/// for updates automatically" from the settings. The async runtime does not expose a timer, so
+/// sleep in a separate thread and leave the check itself to Tauri's async runtime.
 pub fn spawn_loop(app: AppHandle) {
     let spawned = std::thread::Builder::new()
         .name("halokey-update".into())
@@ -532,29 +575,30 @@ pub fn spawn_loop(app: AppHandle) {
             }
         });
     if let Err(e) = spawned {
-        eprintln!("[halokey] 无法启动后台更新检查：{e}");
+        eprintln!("[halokey] could not start the background update check: {e}");
     }
 }
 
-/// 当前更新状态；设置页打开时取一次，之后听 `halokey-update` 事件。
+/// Current update state; the settings page fetches it once when opened, then listens for the
+/// `halokey-update` event.
 #[tauri::command]
 pub fn update_status(updates: State<'_, Updates>) -> UpdateState {
     updates.current()
 }
 
-/// 手动检查更新。
+/// Check for updates manually.
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> UpdateState {
     check(&app, true).await
 }
 
-/// 下载并安装当前可用的版本。
+/// Download and install the currently available version.
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<(), String> {
     install(&app).await
 }
 
-/// 用系统浏览器打开该版本的发布说明。
+/// Open this version's release notes in the system browser.
 #[tauri::command]
 pub fn open_release_notes(app: AppHandle, version: String) -> Result<(), String> {
     let url = release_notes_url(&version).ok_or_else(|| text::invalid_version(ui_lang(&app)))?;
@@ -588,7 +632,7 @@ mod tests {
             unsupported_reason(Some(BundleType::Rpm), plain),
             Some(UnsupportedReason::Bundle)
         );
-        // macOS 的 bundle_type() 总是 App：要看路径是否在 .app 里
+        // bundle_type() is always App on macOS: check whether the path is inside an .app
         assert_eq!(unsupported_reason(Some(BundleType::App), app), None);
         assert_eq!(
             unsupported_reason(Some(BundleType::App), plain),
@@ -605,13 +649,14 @@ mod tests {
 
     #[test]
     fn only_background_checks_show_a_notification() {
-        // 后台检查发现没通知过的版本：弹通知
+        // A background check finds a version not notified about yet: show a notification
         assert!(should_show_notification(false, "0.2.0", None));
         assert!(should_show_notification(false, "0.2.0", Some("0.1.1")));
-        // 手动检查：用户就在设置页上，不弹，但版本号照样记下（should_notify 为真）
+        // Manual check: the user is on the settings page, so no notification, but the version is
+        // still recorded (should_notify is true)
         assert!(!should_show_notification(true, "0.2.0", None));
         assert!(should_notify("0.2.0", None));
-        // 记下之后，后台检查也不再为这个版本弹
+        // Once recorded, background checks do not notify about this version either
         assert!(!should_show_notification(false, "0.2.0", Some("0.2.0")));
     }
 
@@ -650,13 +695,18 @@ mod tests {
         ] {
             let updates = updates_in(s.clone());
             assert_eq!(updates.begin_install(), InstallStart::NothingToInstall);
-            assert_eq!(updates.current(), s, "没开始就不改状态");
+            assert_eq!(
+                updates.current(),
+                s,
+                "the state does not change unless a check starts"
+            );
         }
     }
 
     #[test]
     fn install_errors_are_shown_as_text_and_cancel_reads_naturally() {
-        // 取消系统授权：按界面语言给一句说明，而不是插件的英文错误
+        // System authorization cancelled: give a sentence in the UI language instead of the
+        // plugin's English error
         let cancelled = tauri_plugin_updater::Error::AuthenticationFailed;
         assert_eq!(
             install_error_message(&cancelled, text::Lang::En),
@@ -666,7 +716,7 @@ mod tests {
             install_error_message(&cancelled, text::Lang::Zh),
             "已取消授权，可以稍后再试"
         );
-        // 其余照插件原文
+        // Everything else keeps the plugin's original text
         assert_eq!(
             install_error_message(
                 &tauri_plugin_updater::Error::DebInstallFailed,
@@ -683,15 +733,16 @@ mod tests {
         };
         let updates = updates_in(available.clone());
         let InstallStart::Started { version } = updates.begin_install() else {
-            panic!("应当开始安装");
+            panic!("the install should have started");
         };
-        // 下载或安装失败（含取消授权）：回到同一版本的 Available，托盘项和安装按钮回来
+        // Failed download or install (including cancelled authorization): back to Available for the
+        // same version, and the tray item and install button return
         let old = updates.replace(state_after_install_error(&version));
         assert!(install_running(&old));
         assert_eq!(updates.current(), available);
         assert_eq!(updates.available_version().as_deref(), Some("0.2.0"));
         assert!(tray_needs_refresh(&old, &available));
-        // 不用先手动检查，直接再点一次就重新开始
+        // No manual check needed first: clicking again starts over
         assert_eq!(
             updates.begin_install(),
             InstallStart::Started {
@@ -720,14 +771,14 @@ mod tests {
         };
         assert_eq!(available_version(&available("0.2.0")), Some("0.2.0"));
         assert_eq!(available_version(&UpdateState::Checking), None);
-        // 进入、离开 Available、换了版本：重建
+        // Entering or leaving Available, or a different version: rebuild
         assert!(tray_needs_refresh(
             &UpdateState::Checking,
             &available("0.2.0")
         ));
         assert!(tray_needs_refresh(&available("0.2.0"), &downloading(0)));
         assert!(tray_needs_refresh(&available("0.2.0"), &available("0.2.1")));
-        // 下载进度、普通状态之间切换：不重建
+        // Download progress, or switching between ordinary states: do not rebuild
         assert!(!tray_needs_refresh(&downloading(1), &downloading(2)));
         assert!(!tray_needs_refresh(
             &UpdateState::Idle,
@@ -781,7 +832,8 @@ mod tests {
         let available = UpdateState::Available {
             version: "0.2.0".into(),
         };
-        // 已经发现的新版本：后台、手动检查失败都保留（托盘项和安装按钮不消失）
+        // A new version already found is kept when a background or manual check fails (the tray
+        // item and install button do not disappear)
         assert_eq!(
             state_after_check_error(&available, false, "offline".into()),
             available
@@ -790,7 +842,8 @@ mod tests {
             state_after_check_error(&available, true, "offline".into()),
             available
         );
-        // 其余照旧：后台静默回到 Idle，手动报错
+        // Everything else as before: background checks silently return to Idle, manual ones report
+        // the error
         assert_eq!(
             state_after_check_error(&UpdateState::Idle, false, "offline".into()),
             UpdateState::Idle
@@ -813,17 +866,22 @@ mod tests {
         let updates = updates_in(available.clone());
         let (previous, running) = updates.begin_check(false).unwrap();
         assert_eq!(previous, available);
-        assert_eq!(updates.current(), available, "后台检查不显示 Checking");
-        // 检查还在跑：再来一次（手动或后台）不开始，状态不变
+        assert_eq!(
+            updates.current(),
+            available,
+            "a background check does not show Checking"
+        );
+        // A check is still running: another one (manual or background) does not start, and the
+        // state is unchanged
         assert_eq!(updates.begin_check(true).err(), Some(available.clone()));
         assert_eq!(updates.begin_check(false).err(), Some(available.clone()));
         assert_eq!(updates.current(), available);
         drop(running);
-        // 上一次结束后，手动检查显示 Checking
+        // After the previous one has finished, a manual check shows Checking
         let (previous, _running) = updates.begin_check(true).unwrap();
         assert_eq!(previous, available);
         assert_eq!(updates.current(), UpdateState::Checking);
-        // 不支持、正在下载时不检查
+        // No check when unsupported or while downloading
         let downloading = UpdateState::Downloading {
             downloaded: 1,
             total: None,
@@ -836,7 +894,8 @@ mod tests {
 
     #[test]
     fn a_check_result_never_overwrites_a_running_install() {
-        // 后台检查期间用户点了安装：结果作废，下载状态不动
+        // The user clicked install during a background check: discard the result and leave the
+        // download state alone
         let downloading = UpdateState::Downloading {
             downloaded: 5,
             total: Some(9),
@@ -877,10 +936,11 @@ mod tests {
         );
         assert_eq!(updates.current(), starting);
         assert_eq!(updates.available_version(), None);
-        // 连点第二次：已经在下载，不再开始（install 返回 Ok，不报错、不下第二份），状态不变
+        // Second click of a double click: already downloading, so do not start again (install
+        // returns Ok, with no error and no second download), and the state is unchanged
         assert_eq!(updates.begin_install(), InstallStart::AlreadyRunning);
         assert_eq!(updates.current(), starting);
-        // 安装阶段也一样
+        // The same during the install phase
         let updates = updates_in(UpdateState::Installing);
         assert_eq!(updates.begin_install(), InstallStart::AlreadyRunning);
         assert_eq!(updates.current(), UpdateState::Installing);
@@ -892,7 +952,7 @@ mod tests {
         let reports: Vec<UpdateState> = (0..1000)
             .filter_map(|_| progress.advance(10, Some(10_000)))
             .collect();
-        // 第一块（0%）报一次，之后 1%..100% 各一次
+        // One report for the first chunk (0%), then one each for 1%..100%
         assert_eq!(reports.len(), 101);
         assert_eq!(
             reports[0],
@@ -923,7 +983,7 @@ mod tests {
         let reports: Vec<UpdateState> = (0..16)
             .filter_map(|_| progress.advance(64 * 1024, None))
             .collect();
-        // 第一块报一次，之后每满 256 KiB 一次（共 1 MiB）
+        // One report for the first chunk, then one per full 256 KiB (1 MiB in total)
         let downloaded: Vec<u64> = reports
             .iter()
             .map(|s| match s {
@@ -938,7 +998,8 @@ mod tests {
             downloaded,
             [64 * 1024, 256 * 1024, 512 * 1024, 768 * 1024, 1024 * 1024]
         );
-        // 总大小为 0（服务器给了个怪值）按未知处理，不除以零
+        // A total size of 0 (an odd value from the server) is treated as unknown, with no division
+        // by zero
         let mut zero = Progress::default();
         assert_eq!(
             zero.advance(1, Some(0)),
@@ -975,7 +1036,8 @@ mod tests {
 
     #[test]
     fn release_notes_url_rejects_versions_that_change_the_path() {
-        // 版本号来自远端 latest.json 和前端，不能让它把浏览器带到 GitHub 上别的路径
+        // The version number comes from the remote latest.json and the front end, and must not be
+        // able to take the browser to another path on GitHub
         assert_eq!(
             release_notes_url("1.2.3-rc.1+build.5").as_deref(),
             Some("https://github.com/jiangzhuo/halokey/releases/tag/v1.2.3-rc.1+build.5")

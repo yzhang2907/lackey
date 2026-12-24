@@ -1,4 +1,4 @@
-//! 移植自 olanzi `GestureRouterTests`，行为必须一致。
+//! Ported from olanzi's `GestureRouterTests`; the behavior must be identical.
 
 use halokey_host::gesture::event;
 use halokey_host::{
@@ -309,7 +309,7 @@ fn cancel_and_reconfigure_never_replay_completed_or_pending_tap_long_press() {
 
 #[test]
 fn burst_starts_at_threshold_holds_forty_milliseconds_and_waits_eighty_after_up() {
-    // 移植自 LongPressBurstTests：长按连按 2 次 = down/up, 80 ms, down/up。
+    // Ported from LongPressBurstTests: long-press burst of 2 = down/up, 80 ms, down/up.
     let mut m = map(false, true, LongPressBehavior::Burst);
     m.controls[0].long_press_tap_count = 2;
     let mut r = router(m);
@@ -343,7 +343,7 @@ fn momentary_layer_is_immediate_and_release_restores_base() {
     assert_eq!(r.receive(up(0), 0.3), vec![]);
     assert_eq!(r.active_layers(), Vec::<u8>::new());
     assert_eq!(r.receive(down(1), 0.4), vec![begin(1, single())]);
-    // 旋钮在层激活时也走该层。
+    // The knob also uses a layer while it is active.
     r.receive(up(1), 0.5);
     let mut m2 = map(false, false, HOLD);
     m2.controls[0].press_action = Some(HostAction::MomentaryLayer(2));
@@ -377,7 +377,7 @@ fn scroll_on_the_knob_executes_once_per_tick_even_with_burst() {
     assert_eq!(r.advance(1.0), vec![]);
 }
 
-// ---- 锁定层（TG / TO）与一次性层（OSL）：halokey 扩展，olanzi 没有 ----
+// ---- Locked layers (TG / TO) and one-shot layers (OSL): halokey extensions, not in olanzi ----
 
 fn with_layer(mut m: HostKeymap, id: u8, controls: Vec<ControlActionMap>) -> HostKeymap {
     m.layers.push(halokey_host::HostLayer {
@@ -402,7 +402,8 @@ fn toggle_layer_flips_on_each_press_and_survives_release() {
     assert_eq!(r.active_layers(), vec![1]);
     assert_eq!(r.receive(down(1), 0.2), vec![begin(1, double())]);
     assert_eq!(r.receive(up(1), 0.3), vec![end(1)]);
-    // 第二次按下关掉；Layer 1 没覆盖键 1，所以它继承基础层的 TG(1)。
+    // The second press turns it off; Layer 1 does not override key 1, so it inherits the base
+    // layer's TG(1).
     r.receive(down(0), 0.4);
     r.receive(up(0), 0.5);
     assert_eq!(r.active_layers(), Vec::<u8>::new());
@@ -424,7 +425,7 @@ fn to_layer_replaces_locked_layers_keeps_held_momentary_and_to_zero_returns_to_b
     r.receive(down(1), 0.2);
     r.receive(up(1), 0.3);
     assert_eq!(r.active_layers(), vec![2]);
-    // 按住中的 MO 归按住的键所有，TO 不收回它。
+    // A held MO belongs to the key holding it; TO does not take it back.
     r.receive(down(2), 0.4);
     r.receive(down(0), 0.5);
     assert_eq!(r.active_layers(), vec![1, 2, 3]);
@@ -471,7 +472,8 @@ fn one_shot_layer_covers_a_continuous_knob_turn_then_drops_after_a_pause() {
     assert_eq!(r.advance(2.9), vec![]);
     assert_eq!(r.active_layers(), Vec::<u8>::new());
     assert_eq!(r.receive(down(4), 3.0), pulse(single(), 4));
-    // 转动中按键：一次性层已被这段转动用掉，按键走基础层。
+    // A key press while turning: the one-shot layer is already used up by this run of turning, so
+    // the key uses the base layer.
     r.receive(down(0), 4.0);
     r.receive(up(0), 4.1);
     assert_eq!(r.receive(down(4), 4.2), pulse(long(), 4));
@@ -513,7 +515,7 @@ fn cancel_keeps_locked_layers_drops_one_shot_and_new_configuration_resets_both()
     assert_eq!(r.active_layers(), vec![1, 2]);
     r.cancel(false);
     assert_eq!(r.active_layers(), vec![1]);
-    // 同一份配置不算换配置。
+    // The same config does not count as a config change.
     assert_eq!(r.configure(Some(m.clone())), vec![]);
     assert_eq!(r.active_layers(), vec![1]);
     let mut changed = m;
@@ -547,7 +549,8 @@ fn example_knob_modes_cycles_with_knob_press_and_one_shot_tabs() {
         assert_eq!(r.active_layers(), layers);
         assert_eq!(r.receive(down(4), t + 0.2), pulse(turn, 4));
     }
-    // Layer 1 上按键 1：一次性 Layer 3 盖在上面，这段转动切标签，停转后回到 Layer 1。
+    // Press key 1 on Layer 1: one-shot Layer 3 goes on top, this run of turning switches tabs, and
+    // after it stops we are back on Layer 1.
     r.receive(down(3), 10.0);
     r.receive(up(3), 10.1);
     r.receive(down(0), 11.0);
@@ -568,11 +571,11 @@ fn example_knob_modes_cycles_with_knob_press_and_one_shot_tabs() {
     );
 }
 
-// ---- 切换按住（toggle）----
+// ---- Toggle hold (toggle) ----
 
 const TOGGLE: LongPressBehavior = LongPressBehavior::Toggle;
 
-/// 控件 0–3 三个手势都用切换按住。
+/// Controls 0–3 use toggle hold for all three gestures.
 fn toggle_map(with_double: bool, with_long: bool) -> HostKeymap {
     let mut m = map(with_double, with_long, TOGGLE);
     for c in m.controls.iter_mut().filter(|c| c.index < 4) {
@@ -589,7 +592,7 @@ fn toggle_press_latches_until_the_next_press_and_ignores_releases() {
         for round in 0..3 {
             let t = f64::from(round) * 1000.0;
             assert_eq!(r.receive(down(index), t), vec![begin(index, single())]);
-            // 没松开前的重复 down 不算第二次按下。
+            // A repeated down before release does not count as a second press.
             assert_eq!(r.receive(down(index), t + 0.05), vec![]);
             assert_eq!(r.receive(up(index), t + 0.1), vec![]);
             assert_eq!(r.advance(t + 900.0), vec![]);
@@ -608,7 +611,8 @@ fn toggle_double_press_latches_and_one_press_unlatches_without_a_new_gesture() {
     r.receive(down(0), 0.2);
     assert_eq!(r.receive(up(0), 0.3), vec![begin(0, double())]);
     assert_eq!(r.advance(50.0), vec![]);
-    // 解除的这一下按得再久也不触发长按，松开后也不等双击。
+    // However long the ending press is held, it does not trigger a long press, and its release does
+    // not wait for a double press.
     assert_eq!(r.receive(down(0), 51.0), vec![end(0)]);
     assert_eq!(r.advance(55.0), vec![]);
     assert_eq!(r.receive(up(0), 56.0), vec![]);
@@ -641,7 +645,8 @@ fn toggle_long_press_latches_at_threshold_and_survives_release() {
 #[test]
 fn latched_control_unlatches_whatever_the_active_layer_says() {
     use halokey_host::HostAction;
-    // Layer 1 把控件 0 改成长按连按、控件 2 改成 MO(2)；控件 1 用 TG(1) 切层，控件 3 是 OSL(3)。
+    // Layer 1 changes control 0 to a long-press burst and control 2 to MO(2); control 1 switches
+    // layers with TG(1), and control 3 is OSL(3).
     let mut base = toggle_map(false, false);
     base.controls[1].press_action = Some(HostAction::ToggleLayer(1));
     base.controls[3].press_action = Some(HostAction::OneShotLayer(3));
@@ -662,12 +667,12 @@ fn latched_control_unlatches_whatever_the_active_layer_says() {
     assert_eq!(r.active_layers(), vec![1, 3]);
     for index in [0, 2] {
         assert_eq!(r.receive(down(index), 2.0), vec![end(index)]);
-        // 被消费的按下既不切层，也不用掉一次性层。
+        // A consumed press neither switches layers nor uses up the one-shot layer.
         assert_eq!(r.active_layers(), vec![1, 3]);
         assert_eq!(r.advance(4.0), vec![]);
         assert_eq!(r.receive(up(index), 5.0), vec![]);
     }
-    // 之后才按当前层执行。
+    // Only after that does the current layer apply.
     assert_eq!(r.receive(down(2), 6.0), vec![]);
     assert_eq!(r.active_layers(), vec![1, 2]);
 }
@@ -723,7 +728,7 @@ fn toggle_without_anything_holdable_only_taps() {
         }
         assert_eq!(r.cancel(false), vec![]);
     }
-    // 鼠标左键的键码也是 0，但能按住。
+    // The left mouse button's code is also 0, but it can be held.
     let left = vec![KeyEntry::mouse(MouseCode::Button(1))];
     let mut m = toggle_map(false, false);
     m.controls[0].press = left.clone();
@@ -748,7 +753,7 @@ fn toggle_latches_on_two_controls_are_independent() {
 
 #[test]
 fn toggle_queued_behind_a_burst_starts_later_or_is_dropped_by_the_next_press() {
-    // 双击连按 20 次还没放完就又单击：切换按住先排队。
+    // Another press before a 20-tap double-press burst has finished: the toggle hold queues first.
     let mut m = toggle_map(true, false);
     m.controls[0].double_press_behavior = LongPressBehavior::Burst;
     m.controls[0].double_press_tap_count = 20;

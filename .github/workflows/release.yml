@@ -5,7 +5,7 @@ on:
   push:
     tags: ["v*"]
 
-# 顶层只读；需要写权限的 publish job 单独声明
+# Read-only at the top level; the publish job, which needs write access, declares it separately
 permissions:
   contents: read
 
@@ -15,10 +15,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
-      # 只能在 job 级 env 里读 secrets，步骤的 if: 不能直接引用
+      # Secrets can only be read in the job-level env; a step's if: cannot reference them directly
       HAS_MACOS_CERT: ${{ secrets.MACOS_SIGNING_CERT != '' }}
-      # macOS 签名证书的 SHA-1。已发布的版本把它写进了指定要求（designated requirement），
-      # 用户的辅助功能授权绑定在它上面：换证书会让所有用户的授权失效一次，所以这里钉死
+      # SHA-1 of the macOS signing certificate. Released versions have it in their designated requirement,
+      # and users' Accessibility grants are tied to it: changing the certificate would invalidate every user's grant once, so it is pinned here
       MACOS_SIGNING_CERT_SHA1: 458F11F754939C797825BF630156C96CF6AD187F
     strategy:
       fail-fast: false
@@ -41,7 +41,7 @@ jobs:
             args: "--bundles msi,nsis"
     steps:
       - uses: actions/checkout@v4
-      # 第三方 action 固定到提交（这个工作流要读签名私钥、发布更新清单，不能跟着可变的标签走）
+      # Third-party actions are pinned to commits (this workflow reads the signing key and publishes the update manifest, so it must not follow mutable tags)
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable
@@ -54,7 +54,7 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "=2.12.3" --locked
-      # beforeBuildCommand 会在 ui/ 跑 npm run build，需要先装前端依赖
+      # beforeBuildCommand runs npm run build in ui/, so the frontend dependencies must be installed first
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -64,11 +64,11 @@ jobs:
         shell: bash
         working-directory: ui
         run: npm ci
-      # 用固定的自签名证书签 macOS 应用：指定要求变成 `certificate root = H"…"`，
-      # 每次构建都一样，更新后 macOS 仍认之前给的辅助功能授权（ad-hoc 签名的指定要求是
-      # 每次都变的 cdhash）。不是 Developer ID，没有公证，首次打开照旧要「仍要打开」。
-      # 没配 secret（例如 fork）时跳过，沿用 tauri.conf.json 的 ad-hoc 签名
-      # 但本仓库不能退回 ad-hoc：secret 丢了的话，发出去的 ad-hoc 版本会让用户更新后丢授权
+      # Sign the macOS app with a fixed self-signed certificate: the designated requirement becomes `certificate root = H"…"`,
+      # the same for every build, so macOS still honours the Accessibility grant after an update (with ad-hoc signing the designated requirement is
+      # a cdhash that changes every time). It is not a Developer ID and not notarized, so the first launch still needs "Open Anyway".
+      # Skipped when the secret is not set (e.g. in a fork), keeping the ad-hoc signing from tauri.conf.json.
+      # This repository must not fall back to ad-hoc, though: if the secret were lost, an ad-hoc release would make users lose the grant after updating
       - name: Require macOS signing certificate
         if: runner.os == 'macOS' && github.repository == 'jiangzhuo/halokey' && env.HAS_MACOS_CERT != 'true'
         run: |
@@ -90,23 +90,23 @@ jobs:
           security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -P "$MACOS_SIGNING_CERT_PASSWORD" -T /usr/bin/codesign
           rm -f "$RUNNER_TEMP/signing.p12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
-          # tauri 只传 -s <身份>、不传 --keychain，codesign 按搜索列表找私钥
+          # tauri passes only -s <identity>, not --keychain, so codesign looks for the private key through the search list
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           sha1=$(security find-certificate -c "halokey Code Signing" -Z "$keychain" | awk '/^SHA-1 hash:/ {print $3}')
           if [ "$sha1" != "$MACOS_SIGNING_CERT_SHA1" ]; then
             echo "::error::signing certificate SHA-1 '$sha1' does not match MACOS_SIGNING_CERT_SHA1; changing it would revoke every user's Accessibility grant"
             exit 1
           fi
-          # 覆盖 tauri.conf.json 里的 signingIdentity "-"
+          # Overrides signingIdentity "-" in tauri.conf.json
           echo "APPLE_SIGNING_IDENTITY=$sha1" >> "$GITHUB_ENV"
-      # 不能加 --no-sign：它会同时跳过更新包签名（.sig）
+      # Do not add --no-sign: it would also skip signing the update packages (.sig)
       - name: Build bundles
         working-directory: apps/halokey
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: cargo tauri build ${{ matrix.args }}
-      # 身份没传到 tauri 时它照样用 ad-hoc 签名、构建成功；这种包会让用户更新后丢授权，必须拦下
+      # If the identity does not reach tauri, it still signs ad-hoc and the build succeeds; such a package would make users lose the grant after updating, so it must be stopped here
       - name: Verify macOS signature
         if: runner.os == 'macOS'
         shell: bash
@@ -116,7 +116,7 @@ jobs:
             macos-arm64) triple=aarch64-apple-darwin ;;
             *) triple=x86_64-apple-darwin ;;
           esac
-          # .app 名随 tauri.conf.json 的 productName
+          # The .app name follows productName in tauri.conf.json
           product=$(python3 -c "import json; print(json.load(open('apps/halokey/tauri.conf.json'))['productName'])")
           app="target/$triple/release/bundle/macos/$product.app"
           codesign --verify --strict --verbose=2 "$app"
@@ -134,10 +134,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          # 安装包/更新包及其 .sig（不再收集 AppImage）
+          # Installers / update packages and their .sig files (AppImage is no longer collected)
           find target -path '*/bundle/*' \( -name '*.deb' -o -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} dist/ \;
           find target -path '*/bundle/*' \( -name '*.deb.sig' -o -name '*.msi.sig' -o -name '*-setup.exe.sig' \) -exec cp {} dist/ \;
-          # macOS 更新包叫 <productName>.app.tar.gz，不带版本和架构，按架构改名以区分
+          # The macOS update package is called <productName>.app.tar.gz, without version or architecture; rename it per architecture to tell them apart
           case "${{ matrix.name }}" in
             macos-arm64) arch=aarch64; triple=aarch64-apple-darwin ;;
             macos-x86_64) arch=x64; triple=x86_64-apple-darwin ;;
@@ -170,10 +170,10 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      # 标签触发：版本取自标签，生成 latest.json 并附到草稿 release
+      # Triggered by a tag: the version comes from the tag; generate latest.json and attach it to the draft release
       - name: Generate latest.json (tag)
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        # 标签名经环境变量传入并加引号，不直接拼进脚本（防止 `v$(…)` 这类标签被 shell 执行）
+        # The tag name is passed through an environment variable and quoted, not spliced into the script (so the shell cannot execute a tag like `v$(…)`)
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: python3 tools/make_latest_json.py --artifacts dist --out dist/latest.json --tag "$RELEASE_TAG"
@@ -183,7 +183,7 @@ jobs:
         with:
           draft: true
           files: dist/*
-      # 手动触发：版本取自 tauri.conf.json，只上传 latest.json 供检查，不发 release
+      # Triggered manually: the version comes from tauri.conf.json; only upload latest.json for inspection, no release
       - name: Generate latest.json (manual)
         if: github.event_name == 'workflow_dispatch'
         run: python3 tools/make_latest_json.py --artifacts dist --out dist/latest.json --version-from-conf

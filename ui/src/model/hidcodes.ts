@@ -1,6 +1,6 @@
 import type { KeyEntry } from "./keymap";
 
-// 浏览器 KeyboardEvent.code → USB HID 键盘页 usage。只列 Rust `is_allowed_keyboard_code` 接受的键。
+// Browser KeyboardEvent.code → USB HID keyboard page usage. Lists only keys that Rust's `is_allowed_keyboard_code` accepts.
 const FIXED: Record<string, number> = {
   Enter: 0x28, Escape: 0x29, Backspace: 0x2a, Tab: 0x2b, Space: 0x2c, Minus: 0x2d, Equal: 0x2e, BracketLeft: 0x2f, BracketRight: 0x30,
   Backslash: 0x31, IntlHash: 0x32, Semicolon: 0x33, Quote: 0x34, Backquote: 0x35, Comma: 0x36, Period: 0x37, Slash: 0x38, CapsLock: 0x39,
@@ -10,7 +10,7 @@ const FIXED: Record<string, number> = {
   ControlLeft: 0xe0, ShiftLeft: 0xe1, AltLeft: 0xe2, MetaLeft: 0xe3, ControlRight: 0xe4, ShiftRight: 0xe5, AltRight: 0xe6, MetaRight: 0xe7,
 };
 
-/** 浏览器键码 → HID usage；不认识（媒体键、IME、`Unidentified`）返回 null。 */
+/** Browser key code → HID usage; returns null for unknown codes (media keys, IME, `Unidentified`). */
 export function usageFromCode(code: string): number | null {
   if (!code) return null;
   if (code in FIXED) return FIXED[code]!;
@@ -33,7 +33,7 @@ export function usageFromCode(code: string): number | null {
 export const MODIFIER_USAGES: readonly number[] = [0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7];
 export const isModifier = (usage: number): boolean => usage >= 0xe0 && usage <= 0xe7;
 
-/** 修饰键升序去重在前、主键在后，与 Rust 的 press_order 一致。 */
+/** Modifiers first (ascending, deduplicated), then the main key, matching Rust's press_order. */
 export function comboEntries(modifiers: Iterable<number>, main: number | null): KeyEntry[] {
   const mods = [...new Set(modifiers)].filter(isModifier).sort((a, b) => a - b);
   const entries: KeyEntry[] = mods.map((code) => ({ type: 2, code }));

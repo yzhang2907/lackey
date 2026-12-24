@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- 应用图标源文件。apps/halokey/icons 下的各尺寸用 `cargo tauri icon ui/icon.svg -o <临时目录>` 生成，只拷回桌面端用到的文件（不要 android/、ios/）。 -->
-  <!-- macOS 26 的原生图标另有一份 apps/halokey/icons/AppIcon.icon（前景层是本文件去掉底板后放大到铺满）。改了这里要同步改它，再跑 tools/build_macos_icon.sh 重新生成 Assets.car。 -->
-  <!-- 陶土色底板，四周留 100 的边距（macOS 图标网格）。 -->
+  <!-- App icon source. The sizes under apps/halokey/icons are generated with `cargo tauri icon ui/icon.svg -o <temp dir>`; copy back only the files the desktop app uses (not android/ or ios/). -->
+  <!-- The native macOS 26 icon is a separate file, apps/halokey/icons/AppIcon.icon (its foreground layer is this file without the base plate, scaled up to fill). When this file changes, update that one too, then run tools/build_macos_icon.sh to regenerate Assets.car. -->
+  <!-- Terracotta base plate with a margin of 100 on every side (macOS icon grid). -->
   <rect x="100" y="100" width="824" height="824" rx="185" fill="#d98f6c"/>
-  <!-- 光环 -->
+  <!-- Halo -->
   <circle cx="512" cy="512" r="300" fill="none" stroke="#f2c9b5" stroke-width="30"/>
-  <!-- 旋钮与指示点 -->
+  <!-- Knob and indicator dot -->
   <circle cx="512" cy="512" r="232" fill="#f5f5f7" stroke="#e3d5cd" stroke-width="10"/>
   <circle cx="512" cy="340" r="30" fill="#a85a32"/>
 </svg>

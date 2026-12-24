@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# tools/ 不是包，把它放进 sys.path 才能 import make_latest_json
+# tools/ is not a package, so it must be on sys.path to import make_latest_json
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from make_latest_json import (  # noqa: E402
@@ -17,7 +17,7 @@ from make_latest_json import (  # noqa: E402
     signature_key_id,
 )
 
-# 测试用的密钥 ID（8 字节，任意取值；不涉及真实密码学）
+# Key IDs for tests (8 bytes, arbitrary values; no real cryptography involved)
 KEY_ID = bytes.fromhex("0123456789abcdef")
 OTHER_KEY_ID = bytes.fromhex("fedcba9876543210")
 
@@ -29,13 +29,13 @@ def b64(data) -> str:
 
 
 def fake_pubkey(key_id=KEY_ID) -> str:
-    """与 tauri.conf.json 同格式的公钥：minisign 公钥文本再整体 base64；第 2 行是 "Ed" + 密钥 ID + 32 字节公钥。"""
+    """A public key in the format of tauri.conf.json: minisign public key text, base64-encoded as a whole; line 2 is "Ed" + key ID + 32-byte public key."""
     text = f"untrusted comment: minisign public key: {format_key_id(key_id)}\n{b64(b'Ed' + key_id + bytes(32))}\n"
     return b64(text)
 
 
 def fake_signature(name, key_id=KEY_ID) -> str:
-    """与 tauri-cli 写出的 .sig 同格式：minisign 签名文本再整体 base64；第 2 行是 "ED" + 密钥 ID + 64 字节签名。"""
+    """A signature in the format of the .sig files tauri-cli writes: minisign signature text, base64-encoded as a whole; line 2 is "ED" + key ID + 64-byte signature."""
     text = (
         "untrusted comment: signature from tauri secret key\n"
         f"{b64(b'ED' + key_id + bytes(64))}\n"
@@ -60,7 +60,7 @@ def package_names(version):
 
 
 def fake_artifacts(test, version, skip=None, skip_sig=None):
-    """在临时目录里造六个包和同名 .sig（用 KEY_ID 签的 minisign 格式签名），外加应被忽略的 .dmg。"""
+    """Create the six packages and their .sig files (minisign-format signatures made with KEY_ID) in a temporary directory, plus a .dmg that should be ignored."""
     tmp = tempfile.TemporaryDirectory()
     test.addCleanup(tmp.cleanup)
     d = Path(tmp.name)
@@ -87,7 +87,7 @@ class MakeLatestJson(unittest.TestCase):
             "https://github.com/jiangzhuo/halokey/releases/download/v0.2.0/halokey_0.2.0_arm64.deb",
         )
         self.assertEqual(deb["signature"], fake_signature("halokey_0.2.0_arm64.deb"))
-        # macOS / Windows 的文件名前缀是 HaloKey，Linux deb 是小写 halokey，两种都要认
+        # The file name prefix is HaloKey on macOS / Windows and lowercase halokey for Linux debs; both must be accepted
         self.assertTrue(m["platforms"]["darwin-aarch64-app"]["url"].endswith("/HaloKey_0.2.0_aarch64.app.tar.gz"))
 
     def test_unknown_prefix_ignored(self):
@@ -109,14 +109,14 @@ class MakeLatestJson(unittest.TestCase):
 
     def test_ambiguous_platform_fails(self):
         d = fake_artifacts(self, "0.2.0")
-        # 同版本的第二个文件也匹配 amd64.deb 的正则
+        # A second file of the same version also matches the amd64.deb regex
         (d / "halokey_0.2.0_extra_amd64.deb").write_bytes(b"x")
         (d / "halokey_0.2.0_extra_amd64.deb.sig").write_text("s")
         with self.assertRaisesRegex(ValueError, "linux-x86_64-deb"):
             build_manifest("0.2.0", d, PUBKEY)
 
     def test_stale_version_artifacts_ignored(self):
-        # 目录里只有旧版本产物: 不能拿来生成新版本清单
+        # Only old-version artifacts in the directory: they must not be used for the new version's manifest
         d = fake_artifacts(self, "0.1.9")
         with self.assertRaises(ValueError) as cm:
             build_manifest("0.2.0", d, PUBKEY)
@@ -141,7 +141,7 @@ class MakeLatestJson(unittest.TestCase):
         self.assertIn("windows-x86_64-nsis", msg)
         self.assertIn(format_key_id(OTHER_KEY_ID), msg)
         self.assertIn(format_key_id(KEY_ID), msg)
-        # 其他平台的签名没问题，不应出现在错误里
+        # The other platforms' signatures are fine and should not appear in the error
         self.assertNotIn("linux-x86_64-deb", msg)
 
     def test_pubkey_from_another_key_fails_every_platform(self):
@@ -163,13 +163,13 @@ class MakeLatestJson(unittest.TestCase):
             build_manifest("0.2.0", d, "not-a-key")
 
     def test_key_id_layout_matches_minisign(self):
-        # 密钥 ID 取第 2 行二进制的第 2..10 字节，显示为小端整数的十六进制（与公钥注释里的一致）
+        # The key ID is bytes 2..10 of the binary in line 2, shown as a little-endian integer in hex (same as in the public key's comment)
         self.assertEqual(pubkey_key_id(PUBKEY), KEY_ID)
         self.assertEqual(format_key_id(KEY_ID), "EFCDAB8967452301")
 
     def test_real_tauri_signature_vector(self):
-        # tauri-plugin-updater 2.14.0 src/updater.rs 测试里的公开向量（真实的 tauri-cli 签名），
-        # 按 Tauri 的方式整体 base64 后解析：签名与公钥的密钥 ID 一致，也与注释里的一致
+        # Public vector from the tests in tauri-plugin-updater 2.14.0 src/updater.rs (a real tauri-cli signature),
+        # base64-encoded as a whole the way Tauri does it, then parsed: the signature's key ID matches the public key's and the one in the comment
         pubkey = b64(
             "untrusted comment: minisign public key: A49EF4746FA6E6D7\n"
             "RWTX5qZvdPSepDGWg2bz8n6ArQnBMwgQK1geVosorcbLzcunD+KJ+cYe"
@@ -184,7 +184,7 @@ class MakeLatestJson(unittest.TestCase):
         self.assertEqual(signature_key_id(signature), pubkey_key_id(pubkey))
 
     def test_real_config_pubkey_parses(self):
-        # 仓库里 tauri.conf.json 的公钥能解析，且与它自己的注释写的 ID 一致
+        # The public key in this repository's tauri.conf.json parses, and matches the ID in its own comment
         pubkey = read_pubkey()
         comment = base64.b64decode(pubkey).decode().splitlines()[0]
         self.assertTrue(comment.endswith(format_key_id(pubkey_key_id(pubkey))), comment)

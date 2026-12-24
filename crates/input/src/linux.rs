@@ -1,6 +1,7 @@
-//! Linux：通过 `/dev/uinput` 创建一个虚拟键盘 + 鼠标，X11 与 Wayland 都认。
+//! Linux: creates a virtual keyboard + mouse through `/dev/uinput`, recognized by both X11 and
+//! Wayland.
 //!
-//! 需要 `/dev/uinput` 的读写权限，见 `packaging/linux/70-halokey.rules`。
+//! Needs read and write permission for `/dev/uinput`; see `packaging/linux/70-halokey.rules`.
 
 use evdev::uinput::VirtualDevice;
 use evdev::{AttributeSet, EventType, InputEvent, KeyCode, RelativeAxisCode};
@@ -10,7 +11,7 @@ use halokey_proto::MouseCode;
 use crate::hid_usage::linux_keycode;
 use crate::{press_order, Error, Injector, MouseButton};
 
-/// uinput 注入器。
+/// uinput injector.
 pub struct UinputInjector {
     device: VirtualDevice,
 }
@@ -33,7 +34,8 @@ fn button_code(button: MouseButton) -> Option<KeyCode> {
 }
 
 impl UinputInjector {
-    /// 创建名为 `halokey` 的虚拟设备，注册全部可映射按键、五个鼠标键与四个相对轴。
+    /// Create a virtual device named `halokey`, registering all mappable keys, five mouse buttons
+    /// and four relative axes.
     pub fn open() -> Result<UinputInjector, Error> {
         let mut keys = AttributeSet::<KeyCode>::new();
         for usage in 0u8..=255 {
@@ -42,7 +44,7 @@ impl UinputInjector {
             }
         }
         for button in 1..=5 {
-            keys.insert(button_code(button).expect("1–5 都有定义"));
+            keys.insert(button_code(button).expect("1–5 are all defined"));
         }
         let mut axes = AttributeSet::<RelativeAxisCode>::new();
         for axis in [
@@ -61,7 +63,8 @@ impl UinputInjector {
         Ok(UinputInjector { device })
     }
 
-    /// 键盘条目变成 KEY 事件；鼠标页按键变成 BTN 事件，滚轮只在按下时产生一格 REL_WHEEL。
+    /// Keyboard entries become KEY events; mouse page buttons become BTN events, and the wheel
+    /// produces one REL_WHEEL notch on press only.
     fn key_events(entries: &[KeyEntry], down: bool) -> Result<Vec<InputEvent>, Error> {
         let mut ordered = press_order(entries);
         if !down {

@@ -1,4 +1,5 @@
-//! 本机排障用：创建注入器并把指针右移三次，看 X 侧有没有动。
+//! For local troubleshooting: create the injector and move the pointer right three times, to see
+//! whether anything moves on the X side.
 fn main() {
     let mut inj = halokey_input::open_default().expect("open injector");
     std::thread::sleep(std::time::Duration::from_millis(1500));

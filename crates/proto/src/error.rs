@@ -2,18 +2,19 @@ use core::fmt;
 
 use halokey_i18n::tr;
 
-/// 协议层错误。只描述"帧不合法"这一类事实，不包含传输错误。
+/// Protocol-layer errors. They only describe facts of the "invalid frame" kind and do not include
+/// transport errors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
-    /// 报文长度或 report ID 不符合厂商通道格式。
+    /// The report length or report ID does not match the vendor-channel format.
     InvalidFrame,
-    /// 请求超过 64 字节明文上限。
+    /// The request exceeds the 64-byte plaintext limit.
     RequestTooLong,
-    /// 按键配置的条目数量或布局不合法。
+    /// The number or layout of entries in the key configuration is invalid.
     InvalidEntries,
-    /// 控件编号超出可写范围。
+    /// The control number is outside the writable range.
     InvalidControl,
-    /// 键码不在已确认可用的范围内。
+    /// The keycode is outside the range confirmed to work.
     UnsupportedKey,
 }
 

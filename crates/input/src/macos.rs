@@ -1,11 +1,13 @@
-//! macOS：用 CGEvent 合成键盘、鼠标事件。需要"辅助功能"权限。
+//! macOS: synthesizes keyboard and mouse events with CGEvent. Needs the "Accessibility" permission.
 //!
-//! 修饰键按住期间，后续普通键的事件要带上对应的 flags，否则系统不把它们当组合键。
-//! 没有辅助功能权限时 CGEvent 会被系统静默丢弃，所以 [`CgEventInjector::open`] 先检查权限，
-//! 没有就报错，而不是装作成功。系统授权提示只在进程里第一次检查时弹出；runtime 之后会重试 `open`，
-//! 用户授权后无需重启。
+//! While a modifier is held, events for subsequent ordinary keys must carry the corresponding
+//! flags, otherwise the system does not treat them as a combo. Without the Accessibility permission
+//! the system silently drops CGEvents, so [`CgEventInjector::open`] checks the permission first and
+//! reports an error if it is missing, rather than pretending to succeed. The system's authorization
+//! prompt appears only on the first check in the process; the runtime retries `open` later, so no
+//! restart is needed after the user grants it.
 
-// 只有调用 AXIsProcessTrustedWithOptions 这一处 FFI 需要 unsafe。
+// Only the single FFI call to AXIsProcessTrustedWithOptions needs unsafe.
 #![allow(unsafe_code)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,7 +28,7 @@ use halokey_proto::MouseCode;
 use crate::hid_usage::macos_keycode;
 use crate::{press_order, Error, Injector, MouseButton};
 
-/// CGEvent 注入器。
+/// CGEvent injector.
 pub struct CgEventInjector {
     source: CGEventSource,
     held_flags: CGEventFlags,
@@ -60,17 +62,20 @@ extern "C" {
     fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> bool;
 }
 
-/// 当前进程是否已有辅助功能权限；`prompt` 为真且没有权限时，系统会弹出授权提示。
+/// Whether the current process has the Accessibility permission; when `prompt` is true and it does
+/// not, the system shows the authorization prompt.
 pub fn accessibility_trusted(prompt: bool) -> bool {
-    // SAFETY：kAXTrustedCheckOptionPrompt 是框架导出的常量 CFString，按 get rule 包装不转移所有权。
+    // SAFETY: kAXTrustedCheckOptionPrompt is a constant CFString exported by the framework;
+    // wrapping it under the get rule does not transfer ownership.
     let key = unsafe { CFString::wrap_under_get_rule(kAXTrustedCheckOptionPrompt) };
     let options = CFDictionary::from_CFType_pairs(&[(key, CFBoolean::from(prompt))]);
-    // SAFETY：传入的字典在调用期间一直存活。
+    // SAFETY: the dictionary passed in stays alive for the whole call.
     unsafe { AXIsProcessTrustedWithOptions(options.as_concrete_TypeRef()) }
 }
 
 impl CgEventInjector {
-    /// 检查辅助功能权限并创建事件源。没有权限时返回错误；第一次检查会弹出系统授权提示。
+    /// Check the Accessibility permission and create the event source. Returns an error without the
+    /// permission; the first check shows the system's authorization prompt.
     pub fn open() -> Result<CgEventInjector, Error> {
         static PROMPTED: AtomicBool = AtomicBool::new(false);
         let prompt = !PROMPTED.swap(true, Ordering::Relaxed);
@@ -110,7 +115,8 @@ impl CgEventInjector {
                 "キーボードイベントを作成できません"
             ))
         })?;
-        // F 键要带 function 标志；修饰键本身用 flagsChanged 语义由系统处理。
+        // F keys need the function flag; modifiers themselves are handled by the system with
+        // flagsChanged semantics.
         let mut flags = self.held_flags;
         if matches!(entry.code, 0x3A..=0x45 | 0x68..=0x73) {
             flags |= CGEventFlags::CGEventFlagSecondaryFn;
@@ -152,7 +158,8 @@ impl CgEventInjector {
             },
         )?;
         if button >= 3 {
-            // 按钮 3–5 走 OtherMouse，按钮编号字段从 2 起（0 左、1 右、2 中）。
+            // Buttons 3–5 use OtherMouse, with the button number field starting at 2 (0 left, 1
+            // right, 2 middle).
             event.set_integer_value_field(
                 core_graphics::event::EventField::MOUSE_EVENT_BUTTON_NUMBER,
                 i64::from(button) - 1,

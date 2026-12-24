@@ -1,4 +1,4 @@
-//! X11 EWMH 后端。
+//! X11 EWMH backend.
 
 use std::process::Command;
 use std::time::Instant;
@@ -9,7 +9,7 @@ use x11rb::properties::WmClass;
 use x11rb::protocol::xproto::{AtomEnum, ClientMessageEvent, ConnectionExt, EventMask, Window};
 use x11rb::rust_connection::RustConnection;
 
-/// X11 启动器。
+/// X11 launcher.
 pub struct X11Launcher {
     conn: RustConnection,
     root: Window,
@@ -28,7 +28,7 @@ impl std::fmt::Debug for X11Launcher {
 }
 
 impl X11Launcher {
-    /// 连接 `$DISPLAY`。
+    /// Connect to `$DISPLAY`.
     pub fn connect() -> Result<X11Launcher, Box<dyn std::error::Error>> {
         let (conn, screen) = x11rb::connect(None)?;
         let root = conn.setup().roots[screen].root;
@@ -123,7 +123,8 @@ impl X11Launcher {
     }
 
     fn activate(&self, window: Window) -> bool {
-        // source indication 2 = 应用请求；窗口管理器据此允许抢焦点。
+        // Source indication 2 = application request; the window manager uses it to allow taking the
+        // focus.
         let event = ClientMessageEvent::new(32, window, self.net_active_window, [2, 0, 0, 0, 0]);
         let mask = EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY;
         self.conn.send_event(false, self.root, mask, event).is_ok() && self.conn.flush().is_ok()
@@ -164,7 +165,8 @@ impl Launcher for X11Launcher {
             .is_some_and(|w| self.window_matches(w, target))
     }
 
-    /// 为刚启动的应用寻找窗口并激活；超过执行器的等待上限后放弃。
+    /// Find and activate the window of an app that was just launched; gives up once past the
+    /// runner's maximum wait.
     fn poll(&mut self) {
         let pending = std::mem::take(&mut self.pending);
         for (target, activation, started) in pending {
@@ -182,7 +184,8 @@ impl Launcher for X11Launcher {
     }
 }
 
-/// 枚举 `_NET_CLIENT_LIST` 里的窗口：WM_CLASS、标题、可执行文件。独立短连接，不碰守护线程里的启动器。
+/// Enumerate the windows in `_NET_CLIENT_LIST`: WM_CLASS, title, executable. Uses its own
+/// short-lived connection and does not touch the launcher in the daemon thread.
 pub fn list_windows() -> Result<Vec<crate::WindowInfo>, Box<dyn std::error::Error>> {
     let (conn, screen) = x11rb::connect(None)?;
     let root = conn.setup().roots[screen].root;
@@ -238,7 +241,8 @@ pub fn list_windows() -> Result<Vec<crate::WindowInfo>, Box<dyn std::error::Erro
 
 #[cfg(test)]
 mod tests {
-    /// 需要真实 X 连接；`cargo test -p halokey-wm -- --ignored --nocapture` 手动跑。
+    /// Needs a real X connection; run it by hand with `cargo test -p halokey-wm -- --ignored
+    /// --nocapture`.
     #[test]
     #[ignore]
     fn lists_real_windows() {

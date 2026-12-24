@@ -2,7 +2,8 @@ use core::fmt;
 
 use halokey_i18n::tr;
 
-/// 配置校验错误，界面可直接显示；文案跟随当前语言（中文与 olanzi 保持一致）。
+/// Config validation errors that the UI can show directly; the text follows the current language
+/// (the Chinese matches olanzi).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     UnsupportedVersion,
@@ -12,12 +13,12 @@ pub enum Error {
     InvalidTiming,
     InvalidLongPressTapCount,
     InvalidPressTapCount,
-    /// 背光亮度越界。
+    /// Backlight brightness out of range.
     InvalidLighting,
-    /// 背光记录不是四盏灯。
+    /// The backlight record does not have four lights.
     InvalidLightingCount,
     InvalidDoublePressBehavior,
-    /// 旋钮转动上设了"切换按住"。
+    /// Toggle hold is set on a knob turn.
     ToggleOnRotation,
     InvalidInheritedGestures,
     UnsupportedGesture,

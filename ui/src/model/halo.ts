@@ -1,6 +1,7 @@
 import type { Halo, HostAction } from "./keymap";
+import { t } from "../lib/i18n";
 
-/** 编辑器里的一个槽位；`action` 为 null 表示空槽（不写进配置）。 */
+/** One slot in the editor; a null `action` means an empty slot (not written to the config). */
 export type Slot = { label: string; action: HostAction | null };
 export const SLOT_COUNT = 8;
 const empty = (): Slot => ({ label: "", action: null });
@@ -15,16 +16,17 @@ export function haloFrom(id: string, name: string, slots: Slot[]): Halo {
   return { id, name: name.trim(), options: slots.filter((s) => s.action).map((s) => ({ label: s.label.trim(), action: s.action! })) };
 }
 
+/** Validation messages, in the language active at the time of the call. */
 export function haloProblems(name: string, slots: Slot[]): string[] {
   const problems: string[] = [];
   const n = name.trim();
-  if (!n) problems.push("名称不能为空");
-  else if ([...n].length > 80) problems.push("名称不能超过 80 字");
-  if (!slots.some((s) => s.action)) problems.push("至少要有一个选项");
+  if (!n) problems.push(t("Name is required"));
+  else if ([...n].length > 80) problems.push(t("Name must be 80 characters or fewer"));
+  if (!slots.some((s) => s.action)) problems.push(t("At least one option is required"));
   slots.forEach((s, i) => {
     if (!s.action) return;
-    if (!s.label.trim()) problems.push(`槽位 ${i + 1} 有动作但没有名字`);
-    else if ([...s.label.trim()].length > 80) problems.push(`槽位 ${i + 1} 的名字不能超过 80 字`);
+    if (!s.label.trim()) problems.push(t("Slot {n} has an action but no name", { n: i + 1 }));
+    else if ([...s.label.trim()].length > 80) problems.push(t("The name of slot {n} must be 80 characters or fewer", { n: i + 1 }));
   });
   return problems;
 }

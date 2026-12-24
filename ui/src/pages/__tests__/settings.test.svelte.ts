@@ -16,12 +16,12 @@ const change = (el: HTMLSelectElement, v: string) => { el.value = v; el.dispatch
 
 describe("Settings page", () => {
   it("shows firmware, lighting, power and general cards from the bridge", async () => {
-    setLang("zh");
+    setLang("en");
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
     const text = document.body.textContent ?? "";
     expect(text).toContain("4.4.2 / 4.4.2");
-    expect(text).toContain("本体在线");
+    expect(text).toContain("Key unit online");
     expect(text).toContain("/tmp/keymap.json");
     expect(text).toContain("HaloKey 0.1.0");
     expect(q<HTMLSelectElement>("select[data-role=idle]").value).toBe("5");
@@ -29,7 +29,7 @@ describe("Settings page", () => {
     expect(q<HTMLSelectElement>("select[data-role=standby]").value).toBe("300");
   });
   it("writes global lighting unless layer backlight owns the lights", async () => {
-    setLang("zh");
+    setLang("en");
     const spy = vi.spyOn(api, "setLighting");
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
@@ -45,12 +45,12 @@ describe("Settings page", () => {
     unmount(app); app = undefined; document.body.innerHTML = "";
     app = mount(Settings, { target: document.body, props: { snapshot, hasBacklight: true } });
     await settle();
-    // 有分层背光时三个模式按钮照样可用：全灭 / 全亮 是总开关，工作 才让分层背光生效。
+    // The three mode buttons still work with a layer backlight: Off / All on are master switches, and only Work lets the layer backlight take effect.
     expect(q<HTMLButtonElement>("button[data-light-mode='0']").disabled).toBe(false);
-    expect(document.body.textContent).toContain("全灭 / 全亮时忽略分层背光");
+    expect(document.body.textContent).toContain("Off / All on ignore it");
   });
   it("writes power and noise settings; the mic state is read-only", async () => {
-    setLang("zh");
+    setLang("en");
     const sleep = vi.spyOn(api, "setSleepDelay");
     const standby = vi.spyOn(api, "setStandbyDelay");
     const noise = vi.spyOn(api, "setNoiseReduction");
@@ -64,42 +64,42 @@ describe("Settings page", () => {
     const noiseSw = q<HTMLInputElement>("input[data-role=noise]");
     noiseSw.click(); await settle();
     expect(noise).toHaveBeenCalledWith(0);
-    // 麦克风卡里没有"收音"一行：那个标志既改不了也不反映能否录音。
+    // The microphone card has no "Capture" row: that flag cannot be changed and does not reflect whether recording works.
     expect(document.querySelector("input[data-role=mic]")).toBeNull();
-    expect(document.body.textContent).not.toContain("收音");
+    expect(document.body.textContent).not.toContain("Capture");
   });
   it("sets the system default input and shows the reason when it fails", async () => {
-    setLang("zh");
+    setLang("en");
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
     q<HTMLButtonElement>("button[data-role=default-input]").click();
     await settle();
-    // 源名太长会把按钮挤扁：行里只显示结果，完整名字放 title。
-    expect(document.body.textContent).toContain("已设为系统默认输入");
+    // A long source name would squash the button: the row shows only the result, and the full name goes in the title.
+    expect(document.body.textContent).toContain("Set as the system default input");
     expect(document.body.textContent).not.toContain("AU05");
     expect(q<HTMLElement>("[data-role=audio-source]").title).toContain("AU05");
-    vi.spyOn(api, "setDefaultAudioInput").mockRejectedValue("没有找到 Vibe Key 的麦克风");
+    vi.spyOn(api, "setDefaultAudioInput").mockRejectedValue("No Vibe Key microphone found");
     q<HTMLButtonElement>("button[data-role=default-input]").click();
     await settle();
-    expect(document.body.textContent).toContain("没有找到 Vibe Key 的麦克风");
+    expect(document.body.textContent).toContain("No Vibe Key microphone found");
   });
   it("reads and writes the device's own key table", async () => {
-    setLang("zh");
+    setLang("en");
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
     q<HTMLButtonElement>("button[data-role=read-device]").click();
     await settle();
-    expect(document.body.textContent).toContain("顶部按键");
+    expect(document.body.textContent).toContain("Top key");
     expect(document.body.textContent).toContain("Enter");
     q<HTMLButtonElement>("button[data-role=write-device]").click();
     await settle();
-    expect(document.body.textContent).toContain("控件 0：已写入");
+    expect(document.body.textContent).toContain("Control 0: written");
   });
   it("writes halo and close-to-tray settings through the bridge", async () => {
-    setLang("zh");
+    setLang("en");
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
-    ([...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "大") as HTMLButtonElement).click();
+    ([...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Large") as HTMLButtonElement).click();
     await settle();
     expect((await api.getSettings()).halo.size).toBe("large");
     change(q<HTMLSelectElement>("select[data-role=halo-timeout]"), "10");
@@ -113,27 +113,27 @@ describe("Settings page", () => {
     expect((await api.getSettings()).closeToTray).toBe(true);
   });
   it("replaces the keymap file from import / default / device, and guards unsaved edits", async () => {
-    setLang("zh");
+    setLang("en");
     const replaced: unknown[] = [];
     app = mount(Settings, { target: document.body, props: { snapshot, onKeymapReplaced: (m: unknown) => replaced.push(m) } });
     await settle();
     q<HTMLButtonElement>("button[data-role=load-default]").click();
     await settle();
     expect(replaced).toHaveLength(1);
-    expect(document.body.textContent).toContain("已替换键位文件");
+    expect(document.body.textContent).toContain("Keymap file replaced");
     vi.spyOn(api, "importKeymap").mockResolvedValue(null);
     q<HTMLButtonElement>("button[data-role=import]").click();
     await settle();
     expect(replaced).toHaveLength(1);
-    vi.spyOn(api, "importKeymap").mockRejectedValue("键位文件需要六个控件");
+    vi.spyOn(api, "importKeymap").mockRejectedValue("The keymap file needs six controls");
     q<HTMLButtonElement>("button[data-role=import]").click();
     await settle();
     expect(replaced).toHaveLength(1);
-    expect(document.body.textContent).toContain("六个控件");
+    expect(document.body.textContent).toContain("six controls");
     vi.spyOn(api, "exportKeymap").mockResolvedValue(null);
     q<HTMLButtonElement>("button[data-role=export]").click();
     await settle();
-    expect(document.body.textContent).not.toContain("已导出");
+    expect(document.body.textContent).not.toContain("Exported");
     vi.spyOn(api, "exportKeymap").mockResolvedValue("/home/u/keymap.json");
     q<HTMLButtonElement>("button[data-role=export]").click();
     await settle();
@@ -144,23 +144,23 @@ describe("Settings page", () => {
     expect(q<HTMLButtonElement>("button[data-role=import]").disabled).toBe(true);
     expect(q<HTMLButtonElement>("button[data-role=from-device]").disabled).toBe(true);
     expect(q<HTMLButtonElement>("button[data-role=export]").disabled).toBe(false);
-    expect(document.body.textContent).toContain("先保存或撤销键位页的改动");
+    expect(document.body.textContent).toContain("Save or discard the Keymap page's changes first");
   });
   it("reverts a control when the device write fails, and gates device rows on the connection", async () => {
-    setLang("zh");
-    vi.spyOn(api, "setNoiseReduction").mockRejectedValue("接收器未连接");
-    vi.spyOn(api, "setSleepDelay").mockRejectedValue("设备没有在限定时间内回复");
+    setLang("en");
+    vi.spyOn(api, "setNoiseReduction").mockRejectedValue("The receiver is not connected");
+    vi.spyOn(api, "setSleepDelay").mockRejectedValue("The device did not reply in time");
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
     const noise = q<HTMLInputElement>("input[data-role=noise]");
     expect(noise.checked).toBe(true);
     noise.click(); await settle();
     expect(noise.checked).toBe(true);
-    expect(document.body.textContent).toContain("接收器未连接");
+    expect(document.body.textContent).toContain("The receiver is not connected");
     const sleep = q<HTMLSelectElement>("select[data-role=sleep]");
     change(sleep, "7200"); await settle();
     expect(sleep.value).toBe("3600");
-    expect(document.body.textContent).toContain("限定时间内回复");
+    expect(document.body.textContent).toContain("did not reply in time");
     unmount(app); app = undefined; document.body.innerHTML = "";
     app = mount(Settings, { target: document.body, props: { snapshot: { ...snapshot, connected: false } } });
     await settle();
@@ -169,13 +169,13 @@ describe("Settings page", () => {
     expect(q<HTMLButtonElement>("button[data-light-mode='1']").disabled).toBe(true);
   });
   it("shows export results even while the keymap page is dirty", async () => {
-    setLang("zh");
-    vi.spyOn(api, "exportKeymap").mockRejectedValue("写入 /x 失败：Permission denied");
+    setLang("en");
+    vi.spyOn(api, "exportKeymap").mockRejectedValue("Writing /x failed: Permission denied");
     app = mount(Settings, { target: document.body, props: { snapshot, dirty: true } });
     await settle();
     q<HTMLButtonElement>("button[data-role=export]").click();
     await settle();
     expect(document.body.textContent).toContain("Permission denied");
-    expect(document.body.textContent).toContain("先保存或撤销键位页的改动");
+    expect(document.body.textContent).toContain("Save or discard the Keymap page's changes first");
   });
 });

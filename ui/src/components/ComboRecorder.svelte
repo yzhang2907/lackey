@@ -5,7 +5,7 @@
   import { keyName, entriesLabel } from "../model/labels";
   import type { KeyEntry } from "../model/keymap";
 
-  /** 录制框：聚焦后按真实键盘，修饰键累加、主键替换；也可手动勾修饰键 + 选主键。 */
+  /** Recorder box: focus it and press real keys; modifiers accumulate, the main key is replaced. Modifiers can also be ticked and the main key chosen by hand. */
   let { onAssign, assignLabel }: { onAssign: (entries: KeyEntry[]) => void; assignLabel?: string } = $props();
   let mods = $state<Set<number>>(new Set());
   let main = $state<number | null>(null);
@@ -19,7 +19,7 @@
     e.preventDefault();
     if (e.code === "Escape") { mods = new Set(); main = null; hint = ""; return; }
     const usage = usageFromCode(e.code);
-    if (usage === null) { hint = t("不支持这个键"); return; }
+    if (usage === null) { hint = t("That key is not supported"); return; }
     hint = "";
     if (isModifier(usage)) { const s = new Set(mods); s.add(usage); mods = s; } else main = usage;
   }
@@ -29,18 +29,18 @@
 
 <div class="combo">
   <button class="rec" data-role="combo-rec" onkeydown={onKey}>
-    <span class="preview">{entries.length ? entriesLabel(entries) : t("点这里，然后按下组合键")}</span>
-    <small class:bad={!!hint}>{hint || t("录制：先按修饰键再按主键；Esc 清空")}</small>
+    <span class="preview">{entries.length ? entriesLabel(entries) : t("Click here, then press the combo")}</span>
+    <small class:bad={!!hint}>{hint || t("Recording: modifiers first, then the main key; Esc clears")}</small>
   </button>
   <div class="manual">
     {#each MODIFIER_USAGES as u}
       <label class="chip" class:on={mods.has(u)}><input type="checkbox" data-mod={u} checked={mods.has(u)} onchange={() => toggleMod(u)} />{keyName({ type: 2, code: u })}</label>
     {/each}
     <select data-role="combo-main" value={main === null ? "" : String(main)} onchange={(e) => { const v = (e.target as HTMLSelectElement).value; main = v === "" ? null : Number(v); }}>
-      <option value="">{t("主键…")}</option>
+      <option value="">{t("Main key…")}</option>
       {#each MAIN_KEYS as k}<option value={String(k.entry.code)}>{k.label}</option>{/each}
     </select>
-    <button class="primary" data-role="combo-assign" disabled={!entries.length} onclick={assign}>{assignLabel ?? t("分配组合键")}</button>
+    <button class="primary" data-role="combo-assign" disabled={!entries.length} onclick={assign}>{assignLabel ?? t("Assign combo")}</button>
   </div>
 </div>
 
