@@ -8,7 +8,7 @@
 
 | 场景 | 语言 |
 |---|---|
-| 与用户对话 | **中文** |
+| 与用户对话 | **英文**（默认） |
 | 代码注释 | 中文 |
 | 提交信息 | **英文**（仓库公开） |
 | 文档 | **中英双语（强制）** |
@@ -77,7 +77,7 @@ Rust workspace + Tauri 2；前端在 `ui/`，Svelte 5 + Vite + TypeScript（`npm
 
 ## 9. Rules (English)
 
-- Chat and code comments in Chinese; commit messages in English.
+- Chat with the user in English by default; code comments in Chinese; commit messages in English.
 - Every document under `README` and `docs/` exists in English (unsuffixed) and Chinese (`.zh.md`), with identical structure; run `python3 tools/check_docs.py` after any change.
 - The root README also has a Japanese version (`README.ja.md`); keep all three READMEs in sync.
 - Never translate hex, byte sequences, commands, paths, symbols, error codes or the `[CONFIRMED]` / `[INFERRED]` tags.
