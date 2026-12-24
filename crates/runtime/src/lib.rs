@@ -869,12 +869,7 @@ impl Worker {
                     && !self.bridge.is_holding()
                     && watch.is_some()
                 {
-                    self.close_halo();
-                    if let Some(runner) = self.runner.as_mut() {
-                        runner.cancel();
-                    }
-                    let transitions = self.router.cancel(false);
-                    self.apply(transitions);
+                    self.release_all_input();
                     if let Err(e) = transport.set_software_online(false) {
                         self.fail(tr!(
                             "交还控制失败：{e}",
@@ -1159,12 +1154,16 @@ impl Worker {
         }
     }
 
-    fn teardown(&mut self, transport: &mut Transport) {
+    /// 松开并忘掉一切输入状态：关光环、取消动作与手势、松开所有按住的键。
+    fn release_all_input(&mut self) {
         self.close_halo();
+        // 被吞掉的按下可能永远等不到松开；留着会把下一次真正的松开也吞掉，键就一直按住。
+        self.halo_swallowed.clear();
         if let Some(runner) = self.runner.as_mut() {
             runner.cancel();
         }
-        self.router.cancel(false);
+        let transitions = self.router.cancel(false);
+        self.apply(transitions);
         if let Some(injector) = self.injector.as_mut() {
             for (index, e) in self.bridge.release_all(injector.as_mut()) {
                 self.fail(tr!(
@@ -1174,6 +1173,12 @@ impl Worker {
                 ));
             }
         }
+        // 松开 MO 不产生过渡，apply 不会替它刷新活动层。
+        self.refresh_layers();
+    }
+
+    fn teardown(&mut self, transport: &mut Transport) {
+        self.release_all_input();
         let _ = transport.set_software_online(false);
         self.paused = false;
         self.update(|s| {
@@ -1594,5 +1599,138 @@ mod tests {
             Some(Ok(_))
         ));
         assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    /// 只记录按键边沿的注入器，测试在外面读记录。
+    struct SharedInjector(Arc<Mutex<Vec<(u8, bool)>>>);
+
+    impl SharedInjector {
+        fn log(&self, entries: &[KeyEntry], down: bool) {
+            let mut keys = self.0.lock().unwrap();
+            keys.extend(entries.iter().map(|e| (e.code, down)));
+        }
+    }
+
+    impl Injector for SharedInjector {
+        fn press(&mut self, entries: &[KeyEntry]) -> Result<(), halokey_input::Error> {
+            self.log(entries, true);
+            Ok(())
+        }
+        fn release(&mut self, entries: &[KeyEntry]) -> Result<(), halokey_input::Error> {
+            self.log(entries, false);
+            Ok(())
+        }
+        fn mouse_button(
+            &mut self,
+            _: halokey_input::MouseButton,
+            _: bool,
+        ) -> Result<(), halokey_input::Error> {
+            Ok(())
+        }
+        fn wheel(&mut self, _: i32, _: i32) -> Result<(), halokey_input::Error> {
+            Ok(())
+        }
+        fn pointer_move(&mut self, _: i32, _: i32) -> Result<(), halokey_input::Error> {
+            Ok(())
+        }
+    }
+
+    /// 不碰设备、不真注入的 Worker：注入与事件都记下来，帧直接喂给 `handle_frame`。
+    struct Rig {
+        worker: Worker,
+        keys: Arc<Mutex<Vec<(u8, bool)>>>,
+        events: Arc<Mutex<Vec<Event>>>,
+        _commands: Sender<Command>,
+    }
+
+    impl Rig {
+        fn new() -> Rig {
+            let config = Config {
+                keymap: None,
+                dry_run: true,
+                serial: None,
+                idle_timeout: None,
+                halo_timeout: HALO_TIMEOUT,
+                startup_error: None,
+            };
+            let backends = Backends {
+                injector: Box::new(|| Err(halokey_input::Error::Unsupported("测试"))),
+                launcher: Box::new(|| unreachable!("测试不启动应用")),
+            };
+            let (commands, rx) = mpsc::channel();
+            let snapshot = Arc::new(Mutex::new(initial_snapshot(&config)));
+            let events = Arc::new(Mutex::new(Vec::new()));
+            let sink = events.clone();
+            let on_event = Box::new(move |e| sink.lock().unwrap().push(e));
+            let mut worker = Worker::new(config, backends, rx, snapshot, on_event);
+            let keys = Arc::new(Mutex::new(Vec::new()));
+            worker.injector = Some(Box::new(SharedInjector(keys.clone())));
+            worker.set_keymap(test_keymap());
+            Rig {
+                worker,
+                keys,
+                events,
+                _commands: commands,
+            }
+        }
+
+        fn frame(&mut self, bytes: &[u8]) {
+            let mut frame: Plaintext = [0; 56];
+            frame[..bytes.len()].copy_from_slice(bytes);
+            self.worker.handle_frame(&frame);
+        }
+
+        fn key(&mut self, control: Control, pressed: bool) {
+            self.frame(&[0x8B, 0x10, 0, u8::from(pressed), control.index()]);
+        }
+
+        /// 取走到目前为止的按键边沿。
+        fn take_keys(&self) -> Vec<(u8, bool)> {
+            std::mem::take(&mut *self.keys.lock().unwrap())
+        }
+    }
+
+    /// 键 2 按住 Enter（0x28），键 3 打开光环。
+    fn test_keymap() -> HostKeymap {
+        HostKeymap::from_json(
+            r#"{
+              "version": 6, "doublePressWindow": 0.3, "longPressThreshold": 0.5,
+              "halos": [{ "id": "h", "name": "h", "options": [
+                { "label": "a", "action": { "keyboard": { "_0": [{ "type": 2, "code": 4 }] } } },
+                { "label": "b", "action": { "keyboard": { "_0": [{ "type": 2, "code": 5 }] } } }
+              ] }],
+              "controls": [
+                { "index": 0, "press": [{ "type": 2, "code": 0 }] },
+                { "index": 1, "press": [{ "type": 2, "code": 40 }], "pressBehavior": "hold" },
+                { "index": 2, "press": [{ "type": 2, "code": 0 }], "pressAction": { "halo": { "_0": "h" } } },
+                { "index": 3, "press": [{ "type": 2, "code": 0 }] },
+                { "index": 4, "press": [{ "type": 2, "code": 0 }] },
+                { "index": 5, "press": [{ "type": 2, "code": 0 }] }
+              ]
+            }"#
+            .as_bytes(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_swallowed_press_does_not_eat_a_release_after_reconnecting() {
+        let mut rig = Rig::new();
+        rig.key(Control::Key3, true);
+        rig.key(Control::Key3, false);
+        assert!(
+            rig.worker.halo.is_some(),
+            "{:?}",
+            rig.events.lock().unwrap()
+        );
+        // 键 2 的按下被光环吞掉，松开之前连接断了。
+        rig.key(Control::Key2, true);
+        assert!(rig.worker.halo_swallowed.contains(&Control::Key2.index()));
+        rig.worker.release_all_input();
+        assert!(rig.take_keys().is_empty());
+        rig.key(Control::Key2, true);
+        rig.key(Control::Key2, false);
+        assert_eq!(rig.take_keys(), vec![(0x28, true), (0x28, false)]);
+        assert!(!rig.worker.bridge.is_holding());
     }
 }
