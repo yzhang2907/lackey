@@ -15,12 +15,12 @@
   } = $props();
   const mode = (i: number) => lights?.[i]?.mode ?? "off";
   const glow = (i: number) => String(0.3 + 0.7 * ((lights?.[i]?.brightness ?? 0) / 20));
-  // [index, centre x%, centre y%, size as a percentage of the width]; the knob is round, the keys are square.
+  // [index, centre x%, centre y%, diameter as a percentage of the width]; on a key, the round part.
   const SPOTS: [number, number, number, number][] = [
     [3, 49.7, 28.4, 70],
-    [0, 49.8, 51.3, 46.3],
-    [1, 49.8, 67.7, 46.3],
-    [2, 49.8, 84.1, 46.3],
+    [0, 49.8, 51.3, 37],
+    [1, 49.8, 67.7, 37],
+    [2, 49.8, 84.1, 37],
   ];
   const pct = (v: number) => `${v}%`;
 </script>
@@ -31,7 +31,6 @@
     <svelte:element
       this={onPick ? "button" : "span"}
       class="bare spot"
-      class:round={i === 3}
       class:sel={selectedIndex === i}
       data-mode={mode(i)}
       style:--glow={glow(i)}
@@ -59,9 +58,6 @@
   .spot {
     position: absolute;
     border: 2px solid transparent;
-    border-radius: 2px; /* stylelint-disable-line declaration-property-value-disallowed-list -- the corners of the keys in the picture */
-  }
-  .spot.round {
     border-radius: 50%;
   }
   button.spot:hover {
