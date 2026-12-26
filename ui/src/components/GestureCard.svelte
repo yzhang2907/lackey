@@ -59,12 +59,17 @@
     gap: var(--s-1);
     padding: var(--s-1);
   }
+  .card:has(.turns) {
+    grid-template-rows: auto 1fr;
+  }
   .turns {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: 1fr 1fr;
     gap: var(--s-1);
-    height: 34px; /* stylelint-disable-line declaration-property-value-disallowed-list -- leaves the row below as high as a key's card */
+    height: 42px; /* stylelint-disable-line declaration-property-value-disallowed-list -- leaves the row below as high as a key's row */
+    padding-bottom: var(--s-1);
+    border-bottom: 1px solid var(--line);
   }
   .g {
     display: flex;
