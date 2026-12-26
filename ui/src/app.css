@@ -95,6 +95,8 @@
   --lamp: #ffb224;
   --lamp-glow: rgba(255, 178, 36, 0.55);
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.45);
+  /* A breathing light; with `inStep` from lib/breathe.ts they all breathe together. */
+  --breathe: breathe 1.8s ease-in-out infinite;
   /* Native parts such as the list of a select. */
   color-scheme: dark;
 }
@@ -158,6 +160,12 @@
 [data-control="5"] {
   --own: var(--knob);
   --device-own: var(--device-knob);
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.3;
+  }
 }
 
 * {

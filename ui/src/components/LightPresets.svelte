@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inStep } from "../lib/breathe";
   import { t } from "../lib/i18n";
   import type { LayerLighting } from "../model/keymap";
   import { LIGHT_PRESETS, looksLike } from "../model/presets";
@@ -19,7 +20,7 @@
 
 <section>
   <h3>{t("Presets")}</h3>
-  <div class="tiles">
+  <div class="tiles" onanimationstart={inStep}>
     {#each LIGHT_PRESETS as p (p.name)}
       {@const on = !!lighting && looksLike(lighting, p.lighting)}
       <button
@@ -85,11 +86,6 @@
     fill: var(--lamp);
   }
   .breathe {
-    animation: breathe 1.8s ease-in-out infinite;
-  }
-  @keyframes breathe {
-    50% {
-      opacity: 0.3;
-    }
+    animation: var(--breathe);
   }
 </style>

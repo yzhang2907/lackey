@@ -1,5 +1,6 @@
 <script lang="ts">
   // The device rendering is landing/device.png from Open VibeKey (MIT), 328×968; hot spots and lights are overlaid by percentage.
+  import { inStep } from "../lib/breathe";
   import { t } from "../lib/i18n";
   import { CONTROL_NAMES } from "../model/labels";
   import type { LightEffect } from "../model/keymap";
@@ -25,7 +26,7 @@
   const pct = (v: number) => `${v}%`;
 </script>
 
-<div class="device">
+<div class="device" onanimationstart={inStep}>
   <img src="/device.png" alt="" draggable="false" />
   {#each SPOTS as [i, x, y, d]}
     <svelte:element
@@ -83,15 +84,6 @@
     opacity: var(--glow, 1);
   }
   .spot[data-mode="breathe"]::before {
-    animation: breathe 1.8s ease-in-out infinite;
-  }
-  @keyframes breathe {
-    0%,
-    100% {
-      opacity: 0.3;
-    }
-    50% {
-      opacity: 1;
-    }
+    animation: var(--breathe);
   }
 </style>
