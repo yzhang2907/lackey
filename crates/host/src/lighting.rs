@@ -104,7 +104,7 @@ impl LayerLighting {
                 always_on_brightness: effect.brightness,
             };
         }
-        // Leave the global mode alone: it is the master switch on the settings page, and the
+        // Leave the global mode alone: it is the master switch on the Lights page, and the
         // runtime writes the per-layer backlight only when it is "working".
         out
     }

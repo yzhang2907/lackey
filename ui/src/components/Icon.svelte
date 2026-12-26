@@ -21,8 +21,18 @@
       d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"
     />
   {:else if name === "settings"}
-    <circle cx="12" cy="12" r="3" /><path
-      d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"
+    <path d="M3 7h9M18 7h3M3 17h3M12 17h9" /><circle cx="15" cy="7" r="3" /><circle
+      cx="9"
+      cy="17"
+      r="3"
+    />
+  {:else if name === "lights"}
+    <path
+      d="M9 18h6M10 21.5h4M12 2.5a6.5 6.5 0 0 0-4 11.6c.7.6 1 1.2 1 1.9h6c0-.7.3-1.3 1-1.9a6.5 6.5 0 0 0-4-11.6z"
+    />
+  {:else if name === "brightness"}
+    <circle cx="12" cy="12" r="4" /><path
+      d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
     />
   {:else if name === "battery"}
     <rect x="2" y="7" width="18" height="10" rx="2" /><path d="M22 10v4" />
@@ -88,8 +98,6 @@
       fill="currentColor"
       stroke="none"
     />
-  {:else if name === "pointer"}
-    <path d="M5 4l7 15 2-6 6-2z" />
   {:else if name === "clock"}
     <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
   {:else if name === "close"}

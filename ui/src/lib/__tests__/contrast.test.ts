@@ -101,5 +101,5 @@ describe.each([
 
 it("gives the light theme its own value for every colour except the device picture's", () => {
   const shared = Object.keys(dark).filter((name) => !(name in lightOnly));
-  expect(shared).toEqual(["lamp", "lamp-glow"]);
+  expect(shared).toEqual(["device-ink", "lamp", "lamp-glow"]);
 });

@@ -1,18 +1,25 @@
 <script lang="ts">
-  import { t } from "../lib/i18n";
+  import { t, type Key } from "../lib/i18n";
   import type { UiSnapshot } from "../lib/tauri";
   import Icon from "./Icon.svelte";
+  type Tab = "keymap" | "lights" | "settings";
   let {
     page,
     snapshot,
-    dirty,
+    unsaved,
     onNavigate,
   }: {
-    page: "keymap" | "settings";
+    page: Tab;
     snapshot: UiSnapshot | null;
-    dirty: boolean;
-    onNavigate: (p: "keymap" | "settings") => void;
+    /** Which tabs have unsaved changes. */
+    unsaved: { [tab in Tab]?: boolean };
+    onNavigate: (p: Tab) => void;
   } = $props();
+  const TABS: { id: Tab; name: Key; icon: string }[] = [
+    { id: "keymap", name: "Keymap", icon: "keyboard" },
+    { id: "lights", name: "Lights", icon: "lights" },
+    { id: "settings", name: "Settings", icon: "settings" },
+  ];
   const status = $derived(
     !snapshot
       ? t("Disconnected")
@@ -41,14 +48,18 @@
     Lackey
   </div>
   <nav>
-    <button class="bare" class:on={page === "keymap"} onclick={() => onNavigate("keymap")}>
-      <Icon name="keyboard" />
-      {t("Keymap")}<i class="dot" class:show={dirty} title={dirty ? t("Unsaved") : ""}></i>
-    </button>
-    <button class="bare" class:on={page === "settings"} onclick={() => onNavigate("settings")}>
-      <Icon name="settings" />
-      {t("Settings")}
-    </button>
+    {#each TABS as { id, name, icon }}
+      <button
+        class="bare"
+        class:on={page === id}
+        aria-current={page === id ? "page" : undefined}
+        onclick={() => onNavigate(id)}
+      >
+        <Icon name={icon} />
+        {t(name)}
+        {#if unsaved[id]}<i class="dot" title={t("Unsaved")}></i>{/if}
+      </button>
+    {/each}
   </nav>
   <div class="status">
     <div class="state" class:ok>{status}</div>
@@ -83,6 +94,7 @@
   }
   /* As high as the bar, so that the mark of the open page sits on its edge. */
   nav button {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: var(--s-2);
@@ -105,13 +117,10 @@
     border-radius: 50%;
     background: var(--accent);
   }
-  /* Always takes up space and only toggles visibility, so the navigation does not jump between dirty and
-     clean. */
+  /* In the gap between two tabs, so the navigation does not move when it appears. */
   .dot {
-    visibility: hidden;
-  }
-  .dot.show {
-    visibility: visible;
+    position: absolute;
+    left: calc(100% + var(--s-half));
   }
   .status {
     display: flex;

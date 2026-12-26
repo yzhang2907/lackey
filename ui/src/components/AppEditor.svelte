@@ -1,10 +1,10 @@
 <script lang="ts">
   import { t, colon } from "../lib/i18n";
-  import { modal } from "../lib/modal";
   import { platform } from "../lib/platform";
   import { openWindows, windowName } from "../lib/windows.svelte";
   import type { WindowInfo } from "../lib/tauri";
   import AppCard from "./AppCard.svelte";
+  import Dialog from "./Dialog.svelte";
   import EditorFooter from "./EditorFooter.svelte";
   import { deleteLibraryItem, findLibraryItem, saveLibraryItem, type Draft } from "../model/draft";
   import type { ApplicationTarget } from "../model/keymap";
@@ -76,89 +76,51 @@
   }
 </script>
 
-<div
-  class="backdrop"
-  role="presentation"
-  onmousedown={(e) => {
-    if (e.target === e.currentTarget) onClose(null);
-  }}
->
-  <div
-    class="dialog"
-    role="dialog"
-    aria-modal="true"
-    use:modal={() => onClose(null)}
-    aria-label={existing ? t("Edit app") : t("Add app")}
-  >
-    <h3>{existing ? t("Edit app") : t("Add app")}</h3>
-    <label><span>{t("Name")}</span><input data-role="app-name" bind:value={name} /></label>
-    <label>
-      <span>{FIELDS.id}</span><input
-        data-role="app-class"
-        bind:value={cls}
-        placeholder={FIELDS.idExample}
-      />
-    </label>
-    <label>
-      <span>{t("Path")}</span><input
-        data-role="app-path"
-        bind:value={path}
-        placeholder={FIELDS.pathExample}
-      />
-    </label>
-    <div class="windows">
-      <div class="muted">
-        {t("Pick from open windows")}{#if windows.error}{colon()}{windows.error}{/if}
-      </div>
-      <div class="list">
-        {#each windows.list as w (w.class)}
-          <AppCard
-            name={w.title || w.class}
-            id={w.class}
-            data-window={w.class}
-            onclick={() => pick(w)}
-          />
-        {/each}
-        {#if !windows.list.length && !windows.error}<span class="muted">
-            {t("No windows found")}
-          </span>{/if}
-      </div>
-    </div>
-    <EditorFooter
-      {problems}
-      {blockedBy}
-      deleteLabel={t("Delete")}
-      onDelete={existing ? remove : undefined}
-      onCancel={() => onClose(null)}
-      onDone={save}
+<Dialog title={existing ? t("Edit app") : t("Add app")} onClose={() => onClose(null)}>
+  <label><span>{t("Name")}</span><input data-role="app-name" bind:value={name} /></label>
+  <label>
+    <span>{FIELDS.id}</span><input
+      data-role="app-class"
+      bind:value={cls}
+      placeholder={FIELDS.idExample}
     />
+  </label>
+  <label>
+    <span>{t("Path")}</span><input
+      data-role="app-path"
+      bind:value={path}
+      placeholder={FIELDS.pathExample}
+    />
+  </label>
+  <div class="windows">
+    <div class="muted">
+      {t("Pick from open windows")}{#if windows.error}{colon()}{windows.error}{/if}
+    </div>
+    <div class="list">
+      {#each windows.list as w (w.class)}
+        <AppCard
+          name={w.title || w.class}
+          id={w.class}
+          data-window={w.class}
+          onclick={() => pick(w)}
+        />
+      {/each}
+      {#if !windows.list.length && !windows.error}<span class="muted">
+          {t("No windows found")}
+        </span>{/if}
+    </div>
   </div>
-</div>
+  <EditorFooter
+    {problems}
+    {blockedBy}
+    deleteLabel={t("Delete")}
+    onDelete={existing ? remove : undefined}
+    onCancel={() => onClose(null)}
+    onDone={save}
+  />
+</Dialog>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--scrim);
-  }
-  .dialog {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-3);
-    width: 576px;
-    max-width: calc(100vw - 2 * var(--s-5));
-    padding: var(--s-5);
-    background: var(--popover);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-pop);
-  }
-  h3 {
-    margin-bottom: var(--s-1);
-  }
   label {
     display: grid;
     grid-template-columns: 112px 1fr;

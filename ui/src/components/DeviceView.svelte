@@ -10,10 +10,10 @@
   }: {
     lights: LightEffect[] | null;
     selectedIndex: number | null;
-    onPick: (index: number) => void;
+    /** Without it the picture is only a picture. */
+    onPick?: (index: number) => void;
   } = $props();
-  // Key 1's light (index 0) is not visible on the AU05, so its ring is not drawn on the rendering either.
-  const ring = (i: number) => (i === 0 ? "off" : (lights?.[i]?.mode ?? "off"));
+  const ring = (i: number) => lights?.[i]?.mode ?? "off";
   const glow = (i: number) => String(0.3 + 0.7 * ((lights?.[i]?.brightness ?? 0) / 20));
   // [index, centre x%, centre y%, diameter as a percentage of the width]
   const SPOTS: [number, number, number, number][] = [
@@ -28,7 +28,8 @@
 <div class="device">
   <img src="/device.png" alt="" draggable="false" />
   {#each SPOTS as [i, x, y, d]}
-    <button
+    <svelte:element
+      this={onPick ? "button" : "span"}
       class="bare spot"
       class:sel={selectedIndex === i}
       data-mode={ring(i)}
@@ -37,9 +38,8 @@
       style:top={pct(y - ((d / 2) * 328) / 968)}
       style:width={pct(d)}
       style:height={pct((d * 328) / 968)}
-      onclick={() => onPick(i)}
-      aria-label={t(CONTROL_NAMES[i]!)}
-    ></button>
+      {...onPick && { onclick: () => onPick(i), "aria-label": t(CONTROL_NAMES[i]!) }}
+    ></svelte:element>
   {/each}
 </div>
 
@@ -48,7 +48,6 @@
   .device {
     position: relative;
     width: 100px;
-    margin: 0 auto;
   }
   .device img {
     display: block;
@@ -61,7 +60,7 @@
     border-radius: 50%;
     border: 3px solid transparent;
   }
-  .spot:hover {
+  button.spot:hover {
     border-color: var(--lamp-glow);
   }
   .spot[data-mode="solid"] {
@@ -77,7 +76,7 @@
     animation: breathe 1.8s ease-in-out infinite;
   }
   .spot.sel {
-    border-color: var(--lamp);
+    border: 2px solid var(--device-ink);
   }
   @keyframes breathe {
     0%,

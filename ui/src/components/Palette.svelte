@@ -6,12 +6,12 @@
   import Icon from "./Icon.svelte";
   import ItemCard from "./ItemCard.svelte";
   import { CATEGORIES, type CategoryId } from "../model/codes";
-  import { CONTROL_NAMES } from "../model/labels";
+  import { actionLabel, CONTROL_NAMES } from "../model/labels";
   import {
     appIdOf,
+    effectiveAction,
     isRotation,
     layerAction,
-    LAYER_ACTIONS,
     MAX_SCROLL_NOTCHES,
     type Behavior,
     type Halo,
@@ -24,6 +24,7 @@
     assignAction,
     assignEntries,
     clearGesture,
+    isInherited,
     resolvedControl,
     setBehavior,
     setTapCount,
@@ -69,24 +70,17 @@
   };
   const visibleHalos = $derived(halos.filter((h) => h.id !== excludeHalo));
   let category = $state<CategoryId>("common");
-  let step = $state(20);
   const sel = $derived(draft.selection);
   const control = $derived(draft.map ? resolvedControl(draft.map, sel.layer, sel.index) : null);
   const gestureName: Record<string, Key> = { press: "Press", double: "Double", long: "Long press" };
-  const current = $derived<KeyEntry[] | null>(
-    !control
-      ? null
-      : sel.gesture === "press"
-        ? control.pressAction
-          ? null
-          : control.press
-        : sel.gesture === "double"
-          ? control.doublePressAction
-            ? null
-            : (control.doublePress ?? null)
-          : control.longPressAction
-            ? null
-            : (control.longPress ?? null),
+  const action = $derived(control && effectiveAction(control, sel.gesture));
+  const current = $derived(action && "keyboard" in action ? action.keyboard._0 : null);
+  // How a key is sent matters only where the selected layer has a key or mouse button of its own.
+  const hasBehavior = $derived(
+    !actionMode &&
+      !!draft.map &&
+      !isInherited(draft.map, sel) &&
+      !!current?.some((e) => e.type !== 2 || e.code !== 0),
   );
   const rawBehavior = $derived<Behavior>(
     !control
@@ -117,29 +111,43 @@
   $effect(() => {
     if (!layerAllowed && category === "layer") category = "common";
   });
-  // The Layer panel has one row per layer-switch type: target layer buttons + a short description. MO cannot go on a double press (same as Rust's validation).
-  const LAYER_ROWS: { kind: LayerActionKind; targets: number[]; desc: Key }[] = [
-    { kind: "momentaryLayer", targets: [1, 2, 3], desc: "Active while held, back on release" },
-    { kind: "toggleLayer", targets: [1, 2, 3], desc: "Press to turn on, press again to turn off" },
+  // One row per kind of layer switch, with a button for each layer.
+  const LAYER_ROWS: { kind: LayerActionKind; name: Key; targets: number[]; hint?: Key }[] = [
+    { kind: "momentaryLayer", name: "While held, use layer", targets: [1, 2, 3] },
+    { kind: "toggleLayer", name: "Turn on or off layer", targets: [1, 2, 3] },
     {
       kind: "toLayer",
+      name: "Switch to layer",
       targets: [0, 1, 2, 3],
-      desc: "Keeps only this layer; TO(0) returns to the base layer",
+      hint: "Turns the other layers off",
     },
     {
       kind: "oneShotLayer",
+      name: "For the next press, use layer",
       targets: [1, 2, 3],
-      desc: "Only the next key press or knob turn uses this layer",
+      hint: "Or the next knob turn",
     },
   ];
-  const moBlocked = (kind: LayerActionKind) =>
-    kind === "momentaryLayer" && sel.gesture === "double";
-  const pointer = (dx: number, dy: number) => emitAction({ pointerMove: { _0: { dx, dy } } });
-  // Fast scroll: one trigger scrolls N notches (1–10); out-of-range input is clamped.
+  // Rust rejects a layer that is active while held on a double press.
+  const blocked = (kind: LayerActionKind) => kind === "momentaryLayer" && sel.gesture === "double";
+  const ARROWS: [string, number, number][] = [
+    ["↑", 0, -1],
+    ["↓", 0, 1],
+    ["←", -1, 0],
+    ["→", 1, 0],
+  ];
+  const MAX_POINTER_STEP = 1000;
+  // Input outside the range is clamped, so no value that Rust would reject is written.
+  const clamp = (n: number, max: number) => Math.min(max, Math.max(1, Math.round(n) || 1));
   let notches = $state(3);
   const scroll = (dx: number, dy: number) => {
-    const n = Math.min(MAX_SCROLL_NOTCHES, Math.max(1, Math.round(notches) || 1));
+    const n = clamp(notches, MAX_SCROLL_NOTCHES);
     emitAction({ scroll: { _0: { dx: dx * n, dy: dy * n } } });
+  };
+  let step = $state(20);
+  const movePointer = (dx: number, dy: number) => {
+    const n = clamp(step, MAX_POINTER_STEP);
+    emitAction({ pointerMove: { _0: { dx: dx * n, dy: dy * n } } });
   };
 
   // Whether the keycap area on the right can scroll further down: if so, show the fade at the bottom.
@@ -159,6 +167,15 @@
     return () => ro?.disconnect();
   });
 </script>
+
+{#snippet arrows(role: string, name: string, onMove: (dx: number, dy: number) => void)}
+  <span>{name}</span>
+  <span class="tiles" data-role={role}>
+    {#each ARROWS as [symbol, dx, dy]}
+      <button aria-label={`${name} ${symbol}`} onclick={() => onMove(dx, dy)}>{symbol}</button>
+    {/each}
+  </span>
+{/snippet}
 
 <section class="panel">
   <nav class="cats">
@@ -188,14 +205,14 @@
               class="ghost small muted"
               onclick={() => (draft = setTransparent(draft))}
             >
-              {t("Transparent")}
+              {t("Same as layer 0")}
             </button>{/if}<button
             class="ghost small muted"
             onclick={() => (draft = clearGesture(draft))}
           >
             {t("Clear")}
           </button>{/if}
-        {#if !actionMode}<div class="mode">
+        {#if hasBehavior}<div class="mode">
             <OutputModeSegment
               {behavior}
               {count}
@@ -209,22 +226,9 @@
       {#if cat.keycaps}
         <KeyGrid keycaps={cat.keycaps} current={actionMode ? null : current} onPick={emitEntries} />
         {#if category === "mouse"}
-          <div class="cards scroll">
-            <span class="muted">{t("Fast scroll")}</span>
-            <button class="tile" onclick={() => scroll(0, -1)}>↑</button><button
-              class="tile"
-              onclick={() => scroll(0, 1)}
-            >
-              ↓
-            </button>
-            <button class="tile" onclick={() => scroll(-1, 0)}>←</button><button
-              class="tile"
-              onclick={() => scroll(1, 0)}
-            >
-              →
-            </button>
+          <div class="moves">
+            {@render arrows("scroll", t("Scroll"), scroll)}
             <label>
-              {t("Notches per trigger")}
               <input
                 type="number"
                 data-role="scroll-notches"
@@ -232,44 +236,40 @@
                 max={MAX_SCROLL_NOTCHES}
                 bind:value={notches}
               />
+              {t("notches each time")}
+            </label>
+            {@render arrows("pointer", t("Move pointer"), movePointer)}
+            <label>
+              <input
+                type="number"
+                data-role="pointer-step"
+                min="1"
+                max={MAX_POINTER_STEP}
+                bind:value={step}
+              />
+              {t("px each time")}
             </label>
           </div>
         {/if}
       {:else if category === "layer"}
         <div class="layers">
           {#each LAYER_ROWS as row}
-            <div class="lrow">
-              <div class="lbtns">
-                {#each row.targets as l}<button
-                    disabled={moBlocked(row.kind)}
-                    title={moBlocked(row.kind) ? t("MO cannot go on a double press") : undefined}
-                    onclick={() => (draft = assignAction(draft, layerAction(row.kind, l)))}
-                  >
-                    {LAYER_ACTIONS[row.kind]}({l})
-                  </button>{/each}
-              </div>
-              <span class="muted">{t(row.desc)}</span>
-            </div>
+            <span>{t(row.name)}</span>
+            <span class="tiles" data-role={row.kind}>
+              {#each row.targets as l}
+                {@const act = layerAction(row.kind, l)}
+                <button
+                  disabled={blocked(row.kind)}
+                  title={blocked(row.kind) ? t("A double press cannot be held") : undefined}
+                  aria-label={actionLabel(act)}
+                  onclick={() => (draft = assignAction(draft, act))}
+                >
+                  {l}
+                </button>
+              {/each}
+            </span>
+            <span class="muted">{row.hint ? t(row.hint) : ""}</span>
           {/each}
-        </div>
-      {:else if category === "pointer"}
-        <div class="cards">
-          <button class="tile" onclick={() => pointer(0, -step)}>↑</button><button
-            class="tile"
-            onclick={() => pointer(0, step)}
-          >
-            ↓
-          </button>
-          <button class="tile" onclick={() => pointer(-step, 0)}>←</button><button
-            class="tile"
-            onclick={() => pointer(step, 0)}
-          >
-            →
-          </button>
-          <label>
-            {t("Pointer step")} <input type="number" min="1" max="1000" bind:value={step} />
-            {t("px")}
-          </label>
         </div>
       {:else if category === "halo"}
         <div class="cards">
@@ -326,7 +326,8 @@
   .panel {
     display: grid;
     grid-template-columns: 176px 1fr;
-    min-height: 200px;
+    flex: 1;
+    min-height: 0;
     border-top: 1px solid var(--line);
   }
   /* The categories on the left and the keycaps on the right scroll separately. */
@@ -418,54 +419,37 @@
     gap: var(--s-2);
     font-size: var(--fs-control);
   }
-  .cards .tile {
-    width: var(--h-tile);
-    height: var(--h-tile);
-    padding: 0;
-  }
-  .cards label {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-2);
-    margin-left: var(--s-3);
-  }
-  .cards input {
-    width: 72px;
-  }
   .cards .new {
     width: var(--w-item);
     height: var(--h-tile);
     border: 1px dashed var(--muted);
     color: var(--muted);
   }
-  .cards.scroll {
-    margin-top: var(--s-4);
-  }
-  .cards.scroll .muted {
-    margin-right: var(--s-1);
-  }
+  /* Rows of a name, square buttons, and what goes with them. */
+  .moves,
   .layers {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-2);
-  }
-  .lrow {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
     align-items: center;
+    justify-content: start;
     gap: var(--s-2) var(--s-4);
     font-size: var(--fs-control);
   }
-  /* Four equal columns (TO has four buttons), so the descriptions of the rows line up. */
-  .lbtns {
-    display: grid;
-    flex: none;
-    grid-template-columns: repeat(4, 72px);
+  .moves {
+    margin-top: var(--s-4);
+  }
+  .tiles,
+  .moves label {
+    display: flex;
+    align-items: center;
     gap: var(--s-2);
   }
-  .lbtns button {
+  .tiles button {
+    width: var(--h-tile);
     height: var(--h-tile);
     padding: 0;
-    font-family: var(--mono);
+  }
+  .moves input {
+    width: 72px;
   }
 </style>

@@ -51,7 +51,7 @@ To make the top key hold Space until you press it again, select Top key, then Pr
 
 Lackey must be running for your settings to work. Run only one copy at a time. If two copies run, each press counts twice.
 
-On Linux, Lackey keeps your settings in `~/.config/lackey/keymap.json`. There are sample files in `docs/examples`. To try one, open the Settings page and click Import. This replaces your current keymap, so export it first if you want to keep it.
+On Linux, Lackey keeps your settings in `~/.config/lackey/keymap.json`. There are sample files in `docs/examples`. To try one, open the Settings page, find "Replace with" under "Keymap file", and click File. This replaces your current keymap, so export it first if you want to keep it.
 
 ![Settings page](docs/screenshots/settings-en.png)
 

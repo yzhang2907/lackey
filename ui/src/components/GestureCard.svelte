@@ -1,85 +1,83 @@
 <script lang="ts">
   import { t, type Key } from "../lib/i18n";
+  import Icon from "./Icon.svelte";
   import { actionLabel } from "../model/labels";
-  import {
-    effectivePress,
-    effectiveDouble,
-    effectiveLong,
-    GESTURES,
-    type ControlActionMap,
-    type Gesture,
-    type Halo,
-    type NamedHostAction,
-  } from "../model/keymap";
+  import { isInherited, resolvedControl, type Selection } from "../model/draft";
+  import { effectiveAction, GESTURES, type Gesture, type HostKeymap } from "../model/keymap";
+
+  /** What one control does on the selected layer. The knob's card also has its two turns. */
   let {
+    map,
+    selection,
     index,
-    control,
-    selected,
-    halos,
-    library = [],
     onPick,
-    layer,
-    override,
   }: {
-    index: number;
-    control: ControlActionMap;
-    selected: Gesture | null;
-    halos: Halo[];
-    library?: NamedHostAction[];
-    onPick: (g: Gesture) => void;
-    layer: number;
-    override?: ControlActionMap;
+    map: HostKeymap;
+    selection: Selection;
+    index: 0 | 1 | 2 | 3;
+    onPick: (index: number, gesture: Gesture) => void;
   } = $props();
-  const GKEY = { press: "press", double: "doublePress", long: "longPress" } as const;
-  const inherited = (g: Gesture) =>
-    layer !== 0 && (!override || (override.inheritedGestures ?? []).includes(GKEY[g]));
-  const text = (g: Gesture) => {
-    if (inherited(g)) return t("Transparent");
-    const a =
-      g === "press"
-        ? effectivePress(control)
-        : g === "double"
-          ? effectiveDouble(control)
-          : effectiveLong(control);
-    if (g !== "press" && !a) return t("None");
-    return actionLabel(a, null, halos, library);
-  };
-  const unset = (g: Gesture) =>
-    inherited(g) ||
-    (g === "double" && !effectiveDouble(control)) ||
-    (g === "long" && !effectiveLong(control));
-  const names: Record<Gesture, Key> = { press: "Press", double: "Double", long: "Long press" };
-  const gestures = $derived(index >= 4 ? (["press"] as Gesture[]) : [...GESTURES]);
+  const NAMES: Record<Gesture, Key> = { press: "Press", double: "Double", long: "Long press" };
 </script>
 
+{#snippet cell(index: number, gesture: Gesture, name: string, icon?: string)}
+  {@const { layer } = selection}
+  {@const action = effectiveAction(resolvedControl(map, layer, index), gesture)}
+  {@const label = actionLabel(action, null, map.halos, map.actionLibrary)}
+  {@const inherited = isInherited(map, { layer, index, gesture })}
+  <button
+    class="bare g"
+    class:turn={icon}
+    class:on={selection.index === index && selection.gesture === gesture}
+    onclick={() => onPick(index, gesture)}
+  >
+    {#if icon}<Icon name={icon} />{/if}
+    <small>{name}</small>
+    <span class:mark={inherited || !action} title={label}>
+      {inherited ? t("Same as layer 0") : label}
+    </span>
+  </button>
+{/snippet}
+
 <div class="card">
-  {#each gestures as g}
-    <button class="bare g" class:on={selected === g} onclick={() => onPick(g)}>
-      <small>{t(names[g])}</small>
-      <span class:mark={unset(g)} title={text(g)}>{text(g)}</span>
-    </button>
+  {#if index === 3}
+    <div class="turns">
+      {@render cell(5, "press", t("Turn left"), "turn-left")}
+      {@render cell(4, "press", t("Turn right"), "turn-right")}
+    </div>
+  {/if}
+  {#each GESTURES as g}
+    {@render cell(index, g, t(NAMES[g]))}
   {/each}
 </div>
 
 <style>
   .card {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: var(--s-1);
-    min-width: 0;
     padding: var(--s-1);
-    background: var(--card);
-    border-radius: var(--r-lg);
+  }
+  .turns {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-1);
+    height: 34px; /* stylelint-disable-line declaration-property-value-disallowed-list -- leaves the row below as high as a key's card */
   }
   .g {
     display: flex;
-    flex: 1;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--s-1);
+    gap: var(--s-half);
     min-width: 0;
     padding: 0 var(--s-2);
     line-height: 1.4;
+  }
+  .g.turn {
+    flex-direction: row;
+    gap: var(--s-2);
   }
   .g:hover {
     background: var(--hover);
@@ -94,8 +92,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .g small {
+  .g small,
+  .g :global(.icon) {
+    flex: none;
     color: var(--muted);
+  }
+  .g small {
     font-size: var(--fs-note);
   }
   .g span {

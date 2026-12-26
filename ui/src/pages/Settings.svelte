@@ -7,16 +7,16 @@
     type UiDeviceInfo,
     type UiPower,
     type HaloSettings,
-    type UiLighting,
     type DeviceKeys,
   } from "../lib/tauri";
+  import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import Segmented from "../components/Segmented.svelte";
   import Select from "../components/Select.svelte";
   import SettingRow from "../components/SettingRow.svelte";
   import SettingSection from "../components/SettingSection.svelte";
-  import Slider from "../components/Slider.svelte";
   import Switch from "../components/Switch.svelte";
   import UpdateCard from "../components/UpdateCard.svelte";
+  import { platform } from "../lib/platform";
   import { getTheme, setTheme, type Theme } from "../lib/theme";
   import { entriesLabel, CONTROL_NAMES } from "../model/labels";
   import type { HostKeymap } from "../model/keymap";
@@ -64,13 +64,6 @@
     ["tray", "Stay in tray"],
     ["quit", "Quit"],
   ]);
-  const LIGHT_MODES = [
-    ...labels<number>([
-      [0, "Off (all lights)"],
-      [1, "All on"],
-    ]),
-    { value: 2, label: t("Work"), title: t("Uses the layer backlight set on the Keymap page") },
-  ];
   const minutes = (n: number) => (n === 0 ? t("Never") : `${n} ${t("min")}`);
   const IDLE = [0, 1, 5, 10, 15, 30, 60].map((m) => ({ value: m, label: minutes(m) }));
   const SLEEP = [0, 3600, 7200, 10800, 14400].map((s) => ({
@@ -118,18 +111,6 @@
     }
   }
   const online = $derived(!!snapshot?.connected);
-  // Global lighting: the four light records are sent back as they are, only mode / brightness change (Rust requires all four).
-  const setLightingGlobal = (patch: Partial<Pick<UiLighting, "mode" | "brightness">>) => {
-    if (!info?.lighting) return;
-    const desired = { ...info.lighting, ...patch };
-    return write(
-      "lighting",
-      () => api.setLighting(desired),
-      (l) => {
-        if (info) info = { ...info, lighting: l };
-      },
-    );
-  };
   const setSleep = (seconds: number) =>
     write(
       "sleep",
@@ -213,6 +194,30 @@
         autostart = v;
       },
     );
+  /** What to confirm before the keymap or the device's keys are replaced. */
+  let question = $state<{ title: string; text: string; action: string; run: () => void } | null>(
+    null,
+  );
+  const askToReplaceKeymap = (action: string, run: () => Promise<HostKeymap | null>) => {
+    question = {
+      title: t("Replace your keymap?"),
+      text: t(
+        "This replaces all layers, lights, apps, macros and halos. To keep them, export the current file first.",
+      ),
+      action,
+      run: () => replaceWith(run),
+    };
+  };
+  const askToWriteDevice = () => {
+    question = {
+      title: t("Replace the keys stored on the device?"),
+      text: t(
+        "The press actions of layer 0 are written to the device. It can store only keys and mouse buttons; where layer 0 has another action, it keeps its current key.",
+      ),
+      action: t("Replace keys"),
+      run: writeDevice,
+    };
+  };
   // Keymap file: the three actions that replace it share one flow; cancelling (null) shows no message.
   let exported = $state("");
   let replaced = $state(false);
@@ -249,61 +254,25 @@
       <span class="muted second">{t("Receiver")}</span>
       <span class="mono">{info?.dongleFirmware ?? "—"}</span>
     </SettingRow>
-    <SettingRow
-      label={t("Idle timeout")}
-      title={t("After this long without input, the device uses its own keys")}
-      error={rowError.idle}
-    >
-      <Select
-        role="idle"
-        label={t("Idle timeout")}
-        options={IDLE}
-        value={idle}
-        onChange={setIdle}
+    <SettingRow label={t("Noise reduction")} error={rowError.noise}>
+      <Switch
+        role="noise"
+        label={t("Noise reduction")}
+        checked={!!power?.noiseReduction}
+        disabled={!online || power?.noiseReduction == null || busy.noise}
+        onChange={setNoise}
       />
     </SettingRow>
-    <SettingRow label={t("Standby delay")} error={rowError.standby}>
-      <Select
-        role="standby"
-        label={t("Standby delay")}
-        options={STANDBY}
-        value={power?.standbyDelay}
-        disabled={!online || power?.standbyDelay == null || busy.standby}
-        onChange={setStandby}
-      />
-    </SettingRow>
-    <SettingRow label={t("Auto power-off")} error={rowError.sleep}>
-      <Select
-        role="sleep"
-        label={t("Auto power-off")}
-        options={SLEEP}
-        value={power?.sleepDelay}
-        disabled={!online || power?.sleepDelay == null || busy.sleep}
-        onChange={setSleep}
-      />
-    </SettingRow>
-    <SettingRow label={t("Device key table")} error={rowError.deviceKeys}>
-      <button data-role="write-device" disabled={!online} onclick={writeDevice}>
-        {t("Write to device")}
-      </button>
-      <button data-role="read-device" disabled={!online} onclick={readDevice}>
-        {t("Read from device")}
-      </button>
-    </SettingRow>
-    {#if deviceKeys}
-      <ul class="keys">
-        {#each deviceKeys as [index, entries]}
-          <li>
-            <span class="muted">{t(CONTROL_NAMES[index] ?? "")}</span>
-            <span>{entriesLabel(entries.map(([type, code]) => ({ type, code })))}</span>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    {#if writeReport.length}
-      <ul class="keys">
-        {#each writeReport as line}<li class="line">{line}</li>{/each}
-      </ul>
+    {#if platform() === "linux"}
+      <SettingRow
+        label={t("Microphone")}
+        error={rowError.audio}
+        hint={audioSource && !rowError.audio ? audioHint : undefined}
+      >
+        <button data-role="default-input" disabled={busy.audio} onclick={setDefaultInput}>
+          {t("Set as default input")}
+        </button>
+      </SettingRow>
     {/if}
     {#if !online || snapshot?.online === false}
       <details class="help">
@@ -323,47 +292,75 @@
     {/if}
   </SettingSection>
 
-  <SettingSection title={t("Lighting")}>
-    <SettingRow label={t("Light mode")} error={rowError.lighting}>
-      <Segmented
-        role="light-mode"
-        options={LIGHT_MODES}
-        value={info?.lighting?.mode}
-        disabled={!online || !info?.lighting || busy.lighting}
-        onSelect={(mode) => setLightingGlobal({ mode })}
+  <SettingSection title={t("Battery")}>
+    <SettingRow
+      label={t("Let the device rest after")}
+      title={t("After this long without input, the device uses its own keys")}
+      hint={idle === 0 ? t("The device stays awake and its battery drains faster") : ""}
+      error={rowError.idle}
+    >
+      <Select
+        role="idle"
+        label={t("Let the device rest after")}
+        options={IDLE}
+        value={idle}
+        onChange={setIdle}
       />
     </SettingRow>
-    <SettingRow label={t("All-on brightness")}>
-      <Slider
-        role="all-on"
-        label={t("All-on brightness")}
-        max={20}
-        value={info?.lighting?.brightness}
-        disabled={!online || !info?.lighting || busy.lighting}
-        onChange={(brightness) => setLightingGlobal({ brightness })}
+    <SettingRow label={t("Then go to standby after")} error={rowError.standby}>
+      <Select
+        role="standby"
+        label={t("Then go to standby after")}
+        options={STANDBY}
+        value={power?.standbyDelay}
+        disabled={!online || power?.standbyDelay == null || busy.standby}
+        onChange={setStandby}
+      />
+    </SettingRow>
+    <SettingRow label={t("Turn off after")} error={rowError.sleep}>
+      <Select
+        role="sleep"
+        label={t("Turn off after")}
+        options={SLEEP}
+        value={power?.sleepDelay}
+        disabled={!online || power?.sleepDelay == null || busy.sleep}
+        onChange={setSleep}
       />
     </SettingRow>
   </SettingSection>
 
-  <SettingSection title={t("Microphone")}>
-    <SettingRow label={t("Noise reduction")} error={rowError.noise}>
-      <Switch
-        role="noise"
-        label={t("Noise reduction")}
-        checked={!!power?.noiseReduction}
-        disabled={!online || power?.noiseReduction == null || busy.noise}
-        onChange={setNoise}
-      />
-    </SettingRow>
+  <SettingSection title={t("Without Lackey running")}>
     <SettingRow
-      label={t("Default input")}
-      error={rowError.audio}
-      hint={audioSource && !rowError.audio ? audioHint : undefined}
+      label={t("Keys stored on the device")}
+      hint={t("Used while Lackey is not running, and for the first press after a rest")}
+      error={rowError.deviceKeys}
     >
-      <button data-role="default-input" disabled={busy.audio} onclick={setDefaultInput}>
-        {t("Set as default input")}
+      <button data-role="read-device" disabled={!online || busy.deviceKeys} onclick={readDevice}>
+        {t("Show")}
+      </button>
+      <button
+        data-role="write-device"
+        disabled={!online || busy.deviceKeys}
+        onclick={askToWriteDevice}
+      >
+        {t("Replace with my layer 0…")}
       </button>
     </SettingRow>
+    {#if deviceKeys}
+      <ul class="keys">
+        {#each deviceKeys as [index, entries]}
+          <li>
+            <span class="muted">{t(CONTROL_NAMES[index] ?? "")}</span>
+            <span>{entriesLabel(entries.map(([type, code]) => ({ type, code })))}</span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if writeReport.length}
+      <ul class="keys">
+        {#each writeReport as line}<li class="line">{line}</li>{/each}
+      </ul>
+    {/if}
   </SettingSection>
 
   <SettingSection title={t("Halo wheel")}>
@@ -404,28 +401,32 @@
     <SettingRow
       label={t("Replace with")}
       hint={dirty
-        ? t("Save or discard the Keymap page's changes first")
+        ? t("Save or discard your changes first")
         : replaced
           ? t("Keymap file replaced")
           : ""}
       error={rowError.replace}
     >
-      <button data-role="import" disabled={dirty} onclick={() => replaceWith(api.importKeymap)}>
-        {t("Import…")}
+      <button
+        data-role="import"
+        disabled={dirty}
+        onclick={() => askToReplaceKeymap(t("Choose file…"), api.importKeymap)}
+      >
+        {t("File…")}
       </button>
       <button
         data-role="load-default"
         disabled={dirty}
-        onclick={() => replaceWith(api.loadDefaultKeymap)}
+        onclick={() => askToReplaceKeymap(t("Replace keymap"), api.loadDefaultKeymap)}
       >
-        {t("Load default keymap")}
+        {t("Default keymap…")}
       </button>
       <button
         data-role="from-device"
         disabled={dirty || !online}
-        onclick={() => replaceWith(api.keymapFromDevice)}
+        onclick={() => askToReplaceKeymap(t("Replace keymap"), api.keymapFromDevice)}
       >
-        {t("Build from device keys")}
+        {t("Keys stored on the device…")}
       </button>
     </SettingRow>
   </SettingSection>
@@ -471,6 +472,20 @@
 
   <UpdateCard />
 </div>
+
+{#if question}
+  <ConfirmDialog
+    title={question.title}
+    text={question.text}
+    action={question.action}
+    onConfirm={() => {
+      const run = question?.run;
+      question = null;
+      run?.();
+    }}
+    onCancel={() => (question = null)}
+  />
+{/if}
 
 <style>
   .page {

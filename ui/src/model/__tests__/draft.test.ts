@@ -19,7 +19,8 @@ import {
   hasOwnLighting,
   setLightEffect,
   setFollowBase,
-  clearBaseLighting,
+  setLighting,
+  unsavedParts,
   newHaloId,
   upsertHalo,
   deleteHalo,
@@ -233,13 +234,33 @@ describe("draft lighting", () => {
     d = setFollowBase(select(d, { layer: 0, index: 0, gesture: "press" }), true);
     expect(JSON.stringify(d.map)).toBe(before);
   });
-  it("base layer can drop its record and edits start from all-off when nothing exists", () => {
-    let d = loadSaved(initialDraft(), loadLit());
-    d = clearBaseLighting(select(d, { layer: 0, index: 0, gesture: "press" }));
+  it("edits start from all-off when nothing exists", () => {
+    let d = loadSaved(initialDraft(), load());
     expect(d.map!.lighting).toBeUndefined();
     d = setLightEffect(d, 0, { brightness: 12 });
     expect(d.map!.lighting!.lights[0]).toEqual({ mode: "off", brightness: 12 });
     expect(d.map!.lighting!.lights[1]).toEqual({ mode: "off", brightness: 0 });
+  });
+  it("sets all lights of the selected layer at once", () => {
+    let d = loadSaved(initialDraft(), loadLit());
+    const lighting = {
+      lights: Array.from({ length: 4 }, () => ({ mode: "solid" as const, brightness: 4 })),
+    };
+    d = setLighting(select(d, { layer: 2, index: 0, gesture: "press" }), lighting);
+    expect(effectiveLighting(d.map!, 2)).toEqual(lighting);
+    expect(effectiveLighting(d.map!, 0)).not.toEqual(lighting);
+  });
+  it("tells unsaved lights and unsaved keys apart", () => {
+    const saved = loadSaved(initialDraft(), loadLit());
+    expect(unsavedParts(saved)).toEqual({ keymap: false, lights: false });
+    const lights = setLightEffect(saved, 3, { mode: "breathe" });
+    expect(unsavedParts(lights)).toEqual({ keymap: false, lights: true });
+    const keys = assignEntries(saved, [{ type: 2, code: 0x29 }]);
+    expect(unsavedParts(keys)).toEqual({ keymap: true, lights: false });
+    expect(unsavedParts(assignEntries(lights, [{ type: 2, code: 0x29 }]))).toEqual({
+      keymap: true,
+      lights: true,
+    });
   });
   it("clamps brightness to 0–20", () => {
     let d = loadSaved(initialDraft(), loadLit());

@@ -1,10 +1,4 @@
-import {
-  LAYER_ACTIONS,
-  type HostAction,
-  type KeyEntry,
-  type Halo,
-  type NamedHostAction,
-} from "./keymap";
+import type { HostAction, KeyEntry, Halo, NamedHostAction } from "./keymap";
 import { t, type Key } from "../lib/i18n";
 
 // The names below are i18n keys; callers pass them through t(). Tables are in lib/i18n.ts.
@@ -151,10 +145,10 @@ export function actionLabel(
     if ("application" in item.action) return switchTo(item.name);
     return t("Macro “{name}”", { name: item.name });
   }
-  if ("momentaryLayer" in a) return `${LAYER_ACTIONS.momentaryLayer}(${a.momentaryLayer._0})`;
-  if ("toggleLayer" in a) return `${LAYER_ACTIONS.toggleLayer}(${a.toggleLayer._0})`;
-  if ("toLayer" in a) return `${LAYER_ACTIONS.toLayer}(${a.toLayer._0})`;
-  if ("oneShotLayer" in a) return `${LAYER_ACTIONS.oneShotLayer}(${a.oneShotLayer._0})`;
+  if ("momentaryLayer" in a) return t("Layer {n} while held", { n: a.momentaryLayer._0 });
+  if ("toggleLayer" in a) return t("Layer {n} on or off", { n: a.toggleLayer._0 });
+  if ("toLayer" in a) return t("Switch to layer {n}", { n: a.toLayer._0 });
+  if ("oneShotLayer" in a) return t("Layer {n} for next press", { n: a.oneShotLayer._0 });
   if ("pointerMove" in a) return `${t("Pointer")} ${arrows(a.pointerMove._0)}`;
   if ("scroll" in a) return `${t("Scroll")} ${arrows(a.scroll._0)}`;
   if ("halo" in a) {

@@ -51,7 +51,7 @@ Lackey 启动时不显示窗口。点击托盘或菜单栏里的图标，再选�
 
 Lackey 运行时，你的设置才有效。一次只运行一个 Lackey。如果同时运行两个，每次按键都会算两次。
 
-在 Linux 上，Lackey 把设置保存在 `~/.config/lackey/keymap.json`。`docs/examples` 里有示例文件。想试用的话，打开"设置"页，点击"导入"。这会替换你现在的键位，想保留的话请先导出。
+在 Linux 上，Lackey 把设置保存在 `~/.config/lackey/keymap.json`。`docs/examples` 里有示例文件。想试用的话，打开"设置"页，在"键位文件"的"替换为"一行点击"文件…"。这会替换你现在的键位，想保留的话请先导出。
 
 ![设置页](docs/screenshots/settings-en.png)
 

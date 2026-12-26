@@ -138,7 +138,7 @@ fn device_mapping_sets_work_time_255_for_lit_lights_and_keeps_breathe_level() {
         "a light that is off keeps its work time"
     );
     assert_eq!(out.lights[3].always_on_brightness, 0);
-    // The global mode is the master switch on the settings page: the mapping does not touch it (the
+    // The global mode is the master switch on the Lights page: the mapping does not touch it (the
     // runtime writes the per-layer backlight only in "working" mode).
     let dark = Lighting {
         mode: 1,

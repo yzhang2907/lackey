@@ -37,11 +37,19 @@ describe("Keymap page stage", () => {
     expect(text).toContain(`Halo “${load().halos![0]!.name}”`);
     expect(text).toContain("Wheel ↓");
     expect(text).toContain("Wheel ↑");
-    const longOfKey3 = [...document.querySelectorAll("button.g")].find(
-      (b) => b.textContent?.includes("Long press") && b.closest(".side.right"),
+    // The cards follow the device from top to bottom: knob, top key, middle key, bottom key.
+    const cards = [...document.querySelectorAll(".cards .card")];
+    expect(cards).toHaveLength(4);
+    expect(cards.map((c) => c.textContent!.includes("Turn left"))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    const long = [...cards[1]!.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Long press"),
     );
-    expect(longOfKey3).toBeTruthy();
-    (longOfKey3 as HTMLButtonElement).click();
+    long!.click();
     flushSync();
     expect(draft.v.selection.gesture).toBe("long");
     expect(draft.v.selection.index).toBe(0);
@@ -53,7 +61,7 @@ describe("Keymap page stage", () => {
     expect(draft.v.selection.layer).toBe(2);
     expect(
       [...document.querySelectorAll("button.g")].some((b) =>
-        b.textContent?.includes("Transparent"),
+        b.textContent?.includes("Same as layer 0"),
       ),
     ).toBe(true);
   });

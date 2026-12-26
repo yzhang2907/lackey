@@ -117,7 +117,7 @@ impl Worker {
                 }
                 Ok(Command::SetLighting(desired, reply)) => {
                     let _ = reply.send(set_lighting(transport, &desired));
-                    // The settings page changed the device record directly (including the master
+                    // The Lights page changed the device record directly (including the master
                     // switch): invalidate the cache and recompute for the current layer at once, so
                     // that switching back to "working" restores the per-layer backlight immediately
                     // instead of at the next key press.

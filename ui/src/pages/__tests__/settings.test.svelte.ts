@@ -42,8 +42,16 @@ const change = (el: HTMLSelectElement, v: string) => {
   el.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
+/** For the buttons that ask before they replace something. */
+const clickAndConfirm = async (sel: string) => {
+  q<HTMLButtonElement>(sel).click();
+  await settle();
+  q<HTMLButtonElement>("[role=dialog] button[data-role=confirm]").click();
+  await settle();
+};
+
 describe("Settings page", () => {
-  it("shows firmware, lighting, power and general cards from the bridge", async () => {
+  it("shows firmware, power and general cards from the bridge", async () => {
     setLang("en");
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
@@ -54,29 +62,6 @@ describe("Settings page", () => {
     expect(q<HTMLSelectElement>("select[data-role=idle]").value).toBe("5");
     expect(q<HTMLSelectElement>("select[data-role=sleep]").value).toBe("3600");
     expect(q<HTMLSelectElement>("select[data-role=standby]").value).toBe("300");
-  });
-  it("writes global lighting and keeps all three modes available", async () => {
-    setLang("en");
-    const spy = vi.spyOn(api, "setLighting");
-    app = mount(Settings, { target: document.body, props: { snapshot } });
-    await settle();
-    q<HTMLButtonElement>("[data-role=light-mode] button[data-value='1']").click();
-    await settle();
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.calls[0]![0].mode).toBe(1);
-    expect(spy.mock.calls[0]![0].lights).toHaveLength(4);
-    const range = q<HTMLInputElement>("input[data-role=all-on]");
-    range.value = "7";
-    range.dispatchEvent(new Event("change", { bubbles: true }));
-    await settle();
-    expect(spy.mock.calls[1]![0].brightness).toBe(7);
-    // Off / All on are master switches; only Work lets the layer backlight take effect.
-    expect(q<HTMLButtonElement>("[data-role=light-mode] button[data-value='0']").disabled).toBe(
-      false,
-    );
-    expect(q<HTMLButtonElement>("[data-role=light-mode] button[data-value='2']").title).toContain(
-      "layer backlight",
-    );
   });
   it("writes power and noise settings; the mic state is read-only", async () => {
     setLang("en");
@@ -97,6 +82,22 @@ describe("Settings page", () => {
     // The microphone card has no "Capture" row: that flag cannot be changed and does not reflect whether recording works.
     expect(document.querySelector("input[data-role=mic]")).toBeNull();
     expect(document.body.textContent).not.toContain("Capture");
+  });
+  it("offers the default input on Linux only", async () => {
+    setLang("en");
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Macintosh)");
+    app = mount(Settings, { target: document.body, props: { snapshot } });
+    await settle();
+    expect(q("button[data-role=default-input]")).toBeNull();
+  });
+  it("warns about the battery only when the device never rests", async () => {
+    setLang("en");
+    app = mount(Settings, { target: document.body, props: { snapshot } });
+    await settle();
+    expect(document.body.textContent).not.toContain("drains");
+    change(q<HTMLSelectElement>("select[data-role=idle]"), "0");
+    await settle();
+    expect(document.body.textContent).toContain("drains");
   });
   it("sets the system default input and shows the reason when it fails", async () => {
     setLang("en");
@@ -121,8 +122,16 @@ describe("Settings page", () => {
     await settle();
     expect(document.body.textContent).toContain("Top key");
     expect(document.body.textContent).toContain("Enter");
+    const write = vi.spyOn(api, "writeDeviceKeys");
     q<HTMLButtonElement>("button[data-role=write-device]").click();
     await settle();
+    [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")]
+      .find((b) => b.textContent === "Cancel")!
+      .click();
+    await settle();
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+    await clickAndConfirm("button[data-role=write-device]");
     expect(document.body.textContent).toContain("Top key: written");
   });
   it("writes halo and close-to-tray settings through the bridge", async () => {
@@ -154,17 +163,14 @@ describe("Settings page", () => {
       props: { snapshot, onKeymapReplaced: (m: unknown) => replaced.push(m) },
     });
     await settle();
-    q<HTMLButtonElement>("button[data-role=load-default]").click();
-    await settle();
+    await clickAndConfirm("button[data-role=load-default]");
     expect(replaced).toHaveLength(1);
     expect(document.body.textContent).toContain("Keymap file replaced");
     vi.spyOn(api, "importKeymap").mockResolvedValue(null);
-    q<HTMLButtonElement>("button[data-role=import]").click();
-    await settle();
+    await clickAndConfirm("button[data-role=import]");
     expect(replaced).toHaveLength(1);
     vi.spyOn(api, "importKeymap").mockRejectedValue("The keymap file needs six controls");
-    q<HTMLButtonElement>("button[data-role=import]").click();
-    await settle();
+    await clickAndConfirm("button[data-role=import]");
     expect(replaced).toHaveLength(1);
     expect(document.body.textContent).toContain("six controls");
     vi.spyOn(api, "exportKeymap").mockResolvedValue(null);
@@ -183,7 +189,7 @@ describe("Settings page", () => {
     expect(q<HTMLButtonElement>("button[data-role=import]").disabled).toBe(true);
     expect(q<HTMLButtonElement>("button[data-role=from-device]").disabled).toBe(true);
     expect(q<HTMLButtonElement>("button[data-role=export]").disabled).toBe(false);
-    expect(document.body.textContent).toContain("Save or discard the Keymap page's changes first");
+    expect(document.body.textContent).toContain("Save or discard your changes first");
   });
   it("reverts a control when the device write fails, and gates device rows on the connection", async () => {
     setLang("en");
@@ -213,9 +219,6 @@ describe("Settings page", () => {
     expect(document.body.textContent).toContain("Connection help");
     expect(q<HTMLInputElement>("input[data-role=noise]").disabled).toBe(true);
     expect(q<HTMLSelectElement>("select[data-role=sleep]").disabled).toBe(true);
-    expect(q<HTMLButtonElement>("[data-role=light-mode] button[data-value='1']").disabled).toBe(
-      true,
-    );
   });
   it("puts a failed autostart write and a failed load on their own rows", async () => {
     setLang("en");
@@ -240,6 +243,6 @@ describe("Settings page", () => {
     q<HTMLButtonElement>("button[data-role=export]").click();
     await settle();
     expect(document.body.textContent).toContain("Permission denied");
-    expect(document.body.textContent).toContain("Save or discard the Keymap page's changes first");
+    expect(document.body.textContent).toContain("Save or discard your changes first");
   });
 });

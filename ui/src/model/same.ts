@@ -59,6 +59,25 @@ const normalMap = (map: HostKeymap) => ({
   actionLibrary: map.actionLibrary ?? [],
 });
 
+/** Whether two keymaps light the device the same way. */
+export function sameLights(a: HostKeymap, b: HostKeymap): boolean {
+  const lights = (map: HostKeymap) => ({
+    base: map.lighting,
+    layers: Object.fromEntries((map.layers ?? []).map((l) => [l.id, l.lighting])),
+  });
+  return canonical(lights(a)) === canonical(lights(b));
+}
+
+/** Whether two keymaps do the same apart from their lights. */
+export function sameKeys(a: HostKeymap, b: HostKeymap): boolean {
+  const unlit = (map: HostKeymap): HostKeymap => ({
+    ...map,
+    lighting: null,
+    layers: (map.layers ?? []).map((l) => ({ ...l, lighting: null })),
+  });
+  return sameKeymap(unlit(a), unlit(b));
+}
+
 /** Whether two keymaps do the same, however their defaults are written. */
 export const sameKeymap = (a: HostKeymap, b: HostKeymap): boolean =>
   canonical(normalMap(a)) === canonical(normalMap(b));

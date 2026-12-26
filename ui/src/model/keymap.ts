@@ -84,17 +84,15 @@ export function effectiveDouble(c: ControlActionMap): HostAction | null {
 export function effectiveLong(c: ControlActionMap): HostAction | null {
   return c.longPressAction ?? (c.longPress ? { keyboard: { _0: c.longPress } } : null);
 }
+export const effectiveAction = (c: ControlActionMap, g: Gesture): HostAction | null =>
+  g === "press" ? effectivePress(c) : g === "double" ? effectiveDouble(c) : effectiveLong(c);
 export const isRotation = (index: number) => index === 4 || index === 5;
 
-/** Key names and display abbreviations (QMK terms) of the four layer-switch actions. */
-export const LAYER_ACTIONS = {
-  momentaryLayer: "MO",
-  toggleLayer: "TG",
-  toLayer: "TO",
-  oneShotLayer: "OSL",
-} as const;
-export type LayerActionKind = keyof typeof LAYER_ACTIONS;
-export const isLayerAction = (a: HostAction): boolean => actionKind(a) in LAYER_ACTIONS;
+/** The four layer-switch actions; in QMK terms MO, TG, TO and OSL. */
+export const LAYER_ACTIONS = ["momentaryLayer", "toggleLayer", "toLayer", "oneShotLayer"] as const;
+export type LayerActionKind = (typeof LAYER_ACTIONS)[number];
+export const isLayerAction = (a: HostAction): boolean =>
+  (LAYER_ACTIONS as readonly string[]).includes(actionKind(a));
 export const layerAction = (kind: LayerActionKind, layer: number): HostAction =>
   ({ [kind]: { _0: layer } }) as HostAction;
 

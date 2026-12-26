@@ -1,69 +1,42 @@
 <script lang="ts">
-  /**
-   * Slider with its number. The number follows the thumb during a drag. Like
-   * Switch, it goes back to `value` when onChange is done, so a write that
-   * failed is not shown as if it had worked. A null value shows a dash.
-   */
+  /** Slider from 0 to `max`, with the value next to it as a percentage. */
   let {
     value,
     max,
     label,
-    role,
-    disabled = false,
     onInput,
-    onChange,
   }: {
-    value: number | null | undefined;
+    value: number;
     max: number;
     label: string;
-    role?: string;
-    disabled?: boolean;
     /** Called on every step of a drag. */
-    onInput?: (value: number) => void;
-    /** Called once, when the thumb is released. */
-    onChange?: (value: number) => Promise<unknown> | unknown;
+    onInput: (value: number) => void;
   } = $props();
-  let dragged = $state<number | null>(null);
-  const shown = $derived(dragged ?? value ?? 0);
-  function input(e: Event & { currentTarget: HTMLInputElement }) {
-    dragged = Number(e.currentTarget.value);
-    onInput?.(dragged);
-  }
-  async function change(e: Event & { currentTarget: HTMLInputElement }) {
-    const el = e.currentTarget;
-    await onChange?.(Number(el.value));
-    dragged = null;
-    el.value = String(value ?? 0);
-  }
+  const percent = $derived(`${Math.round((value / max) * 100)}%`);
 </script>
 
-<span class="slider" class:disabled>
+<span class="slider">
   <input
     type="range"
     min="0"
     {max}
-    data-role={role}
     aria-label={label}
-    value={shown}
-    style:--part={shown / max}
-    {disabled}
-    oninput={input}
-    onchange={change}
+    aria-valuetext={percent}
+    {value}
+    style:--part={value / max}
+    oninput={(e) => onInput(Number(e.currentTarget.value))}
   />
-  <output>{value == null ? "—" : shown}</output>
+  <output>{percent}</output>
 </span>
 
 <style>
   .slider {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: var(--s-2);
-  }
-  .disabled {
-    opacity: 0.45;
+    gap: var(--s-3);
   }
   output {
-    width: 2.5ch;
+    width: 4.5ch;
     font-size: var(--fs-control);
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -71,14 +44,11 @@
   input {
     appearance: none;
     flex: 1;
-    width: 160px;
+    min-width: 0;
     padding: 0;
     background: none;
     box-shadow: none;
     cursor: pointer;
-  }
-  input:disabled {
-    cursor: default;
   }
   /* The filled part ends under the middle of the 16px thumb. */
   input::-webkit-slider-runnable-track {

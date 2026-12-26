@@ -14,7 +14,6 @@ describe("codes", () => {
       "app",
       "macro",
       "halo",
-      "pointer",
     ]);
   });
   it("keycaps use only allowed codes and have no duplicates", () => {

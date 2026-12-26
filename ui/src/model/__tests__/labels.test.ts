@@ -21,10 +21,10 @@ describe("labels", () => {
     expect(actionLabel({ pointerMove: { _0: { dx: 0, dy: 40 } } })).toBe("指针 ↓40");
     expect(actionLabel({ scroll: { _0: { dx: 0, dy: 3 } } })).toBe("滚动 ↓3");
     expect(actionLabel({ scroll: { _0: { dx: -2, dy: 0 } } })).toBe("滚动 ←2");
-    expect(actionLabel({ momentaryLayer: { _0: 1 } })).toBe("MO(1)");
-    expect(actionLabel({ toggleLayer: { _0: 2 } })).toBe("TG(2)");
-    expect(actionLabel({ toLayer: { _0: 0 } })).toBe("TO(0)");
-    expect(actionLabel({ oneShotLayer: { _0: 3 } })).toBe("OSL(3)");
+    expect(actionLabel({ momentaryLayer: { _0: 1 } })).toBe("按住时用层 1");
+    expect(actionLabel({ toggleLayer: { _0: 2 } })).toBe("开关层 2");
+    expect(actionLabel({ toLayer: { _0: 0 } })).toBe("切换到层 0");
+    expect(actionLabel({ oneShotLayer: { _0: 3 } })).toBe("下次按键用层 3");
     expect(
       actionLabel({ halo: { _0: "main" } }, null, [{ id: "main", name: "Main menu", options: [] }]),
     ).toBe("光环「Main menu」");

@@ -112,8 +112,8 @@ pub(crate) fn write_layer_lighting(
     desired: &LayerLighting,
 ) -> Result<(), String> {
     let current = read_lighting(transport)?;
-    // The global mode is not "working": the user chose all off / all on in the settings page, so
-    // the per-layer backlight gives way and writes nothing.
+    // The global mode is not "working": the user chose all off / all on, so the
+    // per-layer backlight gives way and writes nothing.
     if !layer_backlight_allowed(current.mode) {
         return Ok(());
     }

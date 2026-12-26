@@ -1,0 +1,142 @@
+<script lang="ts">
+  import DevicePage from "../components/DevicePage.svelte";
+  import Icon from "../components/Icon.svelte";
+  import LightPresets from "../components/LightPresets.svelte";
+  import Segmented from "../components/Segmented.svelte";
+  import Slider from "../components/Slider.svelte";
+  import Switch from "../components/Switch.svelte";
+  import { t, type Key } from "../lib/i18n";
+  import { api, type UiLighting, type UiSnapshot } from "../lib/tauri";
+  import {
+    effectiveLighting,
+    hasOwnLighting,
+    setFollowBase,
+    setLightEffect,
+    setLighting,
+    type Draft,
+  } from "../model/draft";
+  import type { LightMode } from "../model/keymap";
+  import { LIGHT_NAMES } from "../model/labels";
+
+  /** The lights of each layer, which are part of the keymap, and the device's own switch for all of them. */
+  let {
+    draft = $bindable(),
+    snapshot,
+    activeLayers = [],
+  }: { draft: Draft; snapshot: UiSnapshot | null; activeLayers?: number[] } = $props();
+
+  // The device's light modes. The third one, all lights on, ignores the keymap like "off" does.
+  const ALL_OFF = 0;
+  const BY_LAYER = 2;
+  const MAX_BRIGHTNESS = 20;
+  const MODES: [LightMode, Key][] = [
+    ["off", "Off"],
+    ["solid", "Solid"],
+    ["breathe", "Breathe"],
+  ];
+  const OPTIONS = MODES.map(([value, name]) => ({ value, label: t(name) }));
+  const layer = $derived(draft.selection.layer);
+  const lighting = $derived(draft.map ? effectiveLighting(draft.map, layer) : null);
+
+  let device = $state<UiLighting | null>(null);
+  let error = $state("");
+  let busy = $state(false);
+  const online = $derived(!!snapshot?.connected && snapshot.online !== false);
+  async function run(request: () => Promise<UiLighting | null>) {
+    busy = true;
+    try {
+      device = await request();
+      error = "";
+    } catch (e) {
+      error = String(e);
+    } finally {
+      busy = false;
+    }
+  }
+  $effect(() => {
+    if (online) run(async () => (await api.deviceInfo()).lighting);
+  });
+  const setLights = (on: boolean) => {
+    if (!device) return;
+    const wanted = { ...device, mode: on ? BY_LAYER : ALL_OFF };
+    return run(() => api.setLighting(wanted));
+  };
+  const setMode = (light: number, mode: LightMode) => {
+    const brightness = lighting?.lights[light]?.brightness || MAX_BRIGHTNESS;
+    draft = setLightEffect(draft, light, mode === "off" ? { mode } : { mode, brightness });
+  };
+</script>
+
+<DevicePage bind:draft {activeLayers}>
+  {#snippet bar()}
+    <div class="bar">
+      {#if error}<span class="error" role="alert">{error}</span>{/if}
+      {#if layer !== 0 && draft.map}
+        <label>
+          {t("Same lights as layer 0")}
+          <Switch
+            role="follow"
+            label={t("Same lights as layer 0")}
+            checked={!hasOwnLighting(draft.map, layer)}
+            onChange={(follow) => (draft = setFollowBase(draft, follow))}
+          />
+        </label>
+      {/if}
+      <label>
+        {t("Lights")}
+        <Switch
+          role="lights"
+          label={t("Lights")}
+          checked={device?.mode === BY_LAYER}
+          disabled={!online || !device || busy}
+          onChange={setLights}
+        />
+      </label>
+    </div>
+  {/snippet}
+  {#snippet cards()}
+    {#each [3, 0, 1, 2] as i}
+      {@const light = lighting?.lights[i]}
+      <div class="light">
+        <span>{t(LIGHT_NAMES[i]!)}</span>
+        <Segmented options={OPTIONS} value={light?.mode} onSelect={(mode) => setMode(i, mode)} />
+        {#if light && light.mode !== "off"}
+          <span class="muted" title={t("Brightness")}><Icon name="brightness" /></span>
+          <Slider
+            label={`${t(LIGHT_NAMES[i]!)} ${t("Brightness")}`}
+            max={MAX_BRIGHTNESS}
+            value={light.brightness}
+            onInput={(brightness) => (draft = setLightEffect(draft, i, { brightness }))}
+          />
+        {/if}
+      </div>
+    {/each}
+  {/snippet}
+  <LightPresets {lighting} onPick={(l) => (draft = setLighting(draft, l))} />
+</DevicePage>
+
+<style>
+  .bar,
+  .bar label {
+    display: flex;
+    align-items: center;
+    font-size: var(--fs-control);
+  }
+  .bar {
+    gap: var(--s-5);
+  }
+  .bar label {
+    gap: var(--s-2);
+    white-space: nowrap;
+  }
+  .error {
+    color: var(--bad);
+  }
+  .light {
+    display: grid;
+    grid-template-columns: 88px auto auto 1fr;
+    align-items: center;
+    column-gap: var(--s-3);
+    padding: 0 var(--s-5);
+  }
+</style>

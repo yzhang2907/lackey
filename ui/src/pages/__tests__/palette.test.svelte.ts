@@ -18,6 +18,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 const buttons = () => [...document.querySelectorAll("button")] as HTMLButtonElement[];
+const byLabel = (label: string) =>
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 const byText = (text: string) => buttons().find((b) => b.textContent?.trim() === text);
 
 describe("Keymap palette", () => {
@@ -65,9 +67,9 @@ describe("Keymap palette", () => {
     expect(byText("Hold")).toBeUndefined();
     expect(byText("Tap once")!.classList.contains("on")).toBe(true);
     expect(byText("Layer")!.disabled).toBe(true);
-    byText("Pointer")!.click();
+    byText("Mouse")!.click();
     flushSync();
-    byText("→")!.click();
+    byLabel("Move pointer →")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({
       pointerMove: { _0: { dx: 20, dy: 0 } },
@@ -90,6 +92,9 @@ describe("Keymap palette", () => {
       },
     });
     flushSync();
+    expect(byText("Toggle hold")).toBeUndefined(); // nothing to hold yet
+    byText("Enter")!.click();
+    flushSync();
     expect(byText("Hold")).toBeUndefined();
     byText("Toggle hold")!.click();
     flushSync();
@@ -102,7 +107,7 @@ describe("Keymap palette", () => {
     expect(byText("Toggle hold")).toBeUndefined();
     expect(byText("Tap once")!.classList.contains("on")).toBe(true);
   });
-  it("keeps the Layer panel on double press with MO disabled and assigns TG / TO / OSL", () => {
+  it("keeps the Layer panel on double press without the held layers and assigns the others", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({
       v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "double" }),
@@ -121,19 +126,19 @@ describe("Keymap palette", () => {
     flushSync();
     byText("Layer")!.click();
     flushSync();
-    expect(byText("MO(1)")!.disabled).toBe(true);
-    expect(byText("TO(0)")).toBeTruthy();
-    expect(byText("TG(0)")).toBeUndefined();
-    expect(byText("OSL(0)")).toBeUndefined();
-    byText("TG(2)")!.click();
+    expect(byLabel("Layer 1 while held")!.disabled).toBe(true);
+    expect(byLabel("Switch to layer 0")).toBeTruthy();
+    expect(byLabel("Layer 0 on or off")).toBeNull();
+    expect(byLabel("Layer 0 for next press")).toBeNull();
+    byLabel("Layer 2 on or off")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 0)!.doublePressAction).toEqual({ toggleLayer: { _0: 2 } });
-    byText("OSL(3)")!.click();
+    expect(byText("Tap once")).toBeUndefined(); // a layer switch cannot be held or repeated
+    byLabel("Layer 3 for next press")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 0)!.doublePressAction).toEqual({ oneShotLayer: { _0: 3 } });
-    expect(document.body.textContent).toContain("Press to turn on, press again to turn off");
   });
-  it("assigns a fast scroll with the chosen notches from the Mouse panel", () => {
+  it("assigns a scroll with the chosen notches from the Mouse panel", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({
       v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 4, gesture: "press" }),
@@ -152,12 +157,11 @@ describe("Keymap palette", () => {
     flushSync();
     byText("Mouse")!.click();
     flushSync();
-    expect(document.body.textContent).toContain("Fast scroll");
     const input = document.querySelector<HTMLInputElement>("input[data-role=scroll-notches]")!;
     input.value = "5";
     input.dispatchEvent(new Event("input"));
     flushSync();
-    byText("↓")!.click();
+    byLabel("Scroll ↓")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({
       scroll: { _0: { dx: 0, dy: 5 } },
@@ -166,7 +170,7 @@ describe("Keymap palette", () => {
     input.value = "40";
     input.dispatchEvent(new Event("input"));
     flushSync();
-    byText("←")!.click();
+    byLabel("Scroll ←")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({
       scroll: { _0: { dx: -10, dy: 0 } },
@@ -189,12 +193,12 @@ describe("Keymap palette", () => {
     flushSync();
     byText("Layer")!.click();
     flushSync();
-    expect(byText("MO(1)")).toBeTruthy();
+    expect(byLabel("Layer 1 while held")).toBeTruthy();
     buttons()
       .find((b) => b.textContent?.includes("Turn right"))!
       .click();
     flushSync();
-    expect(byText("MO(1)")).toBeUndefined();
+    expect(byLabel("Layer 1 while held")).toBeNull();
     expect(byText("Enter")).toBeTruthy();
   });
 });
@@ -235,9 +239,9 @@ describe("Palette action mode", () => {
     flushSync();
     expect(document.body.textContent).not.toContain(load().halos![0]!.name);
     expect(document.body.textContent).toContain(load().halos![1]!.name);
-    byText("Pointer")!.click();
+    byText("Mouse")!.click();
     flushSync();
-    byText("↑")!.click();
+    byLabel("Move pointer ↑")!.click();
     flushSync();
     expect(got[1]).toEqual({ pointerMove: { _0: { dx: 0, dy: -20 } } });
   });
@@ -282,7 +286,7 @@ describe("Palette action mode", () => {
       },
     });
     flushSync();
-    expect(byText("Transparent")).toBeUndefined(); // the base layer has no "Transparent"
+    expect(byText("Same as layer 0")).toBeUndefined(); // the base layer has no layer below it
     byText("Clear")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 0)!.press).toEqual([{ type: 2, code: 0 }]);
@@ -292,9 +296,10 @@ describe("Palette action mode", () => {
       ) as HTMLButtonElement
     ).click();
     flushSync();
-    byText("Transparent")!.click();
+    byText("Same as layer 0")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 1, 0)!.inheritedGestures).toContain("press");
-    expect(document.querySelectorAll(".grid .special")).toHaveLength(0); // the keycap grid no longer has clear / transparent
+    expect(byText("Hold")).toBeUndefined(); // set on layer 0
+    expect(document.querySelectorAll(".grid .special")).toHaveLength(0); // the keycap grid has only keys
   });
 });

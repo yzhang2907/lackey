@@ -3,6 +3,7 @@
   import Icon from "./components/Icon.svelte";
   import TopBar from "./components/TopBar.svelte";
   import Keymap from "./pages/Keymap.svelte";
+  import Lights from "./pages/Lights.svelte";
   import Settings from "./pages/Settings.svelte";
   import HaloEditor from "./pages/HaloEditor.svelte";
   import MacroEditor from "./pages/MacroEditor.svelte";
@@ -13,11 +14,12 @@
     loadSaved,
     assignAction,
     select,
+    unsavedParts,
     type Draft,
     type Selection,
   } from "./model/draft";
 
-  let page = $state<"keymap" | "settings" | "halo" | "macro">("keymap");
+  let page = $state<"keymap" | "lights" | "settings" | "halo" | "macro">("keymap");
   // Halo / macro editor: remember which gesture it was opened from, and assign a newly created item back to it.
   let editing = $state<{
     kind: "halo" | "macro";
@@ -138,9 +140,9 @@
 {#key langTick}
   <div class="app">
     <TopBar
-      page={page === "settings" ? "settings" : "keymap"}
+      page={page === "halo" || page === "macro" ? "keymap" : page}
       {snapshot}
-      dirty={draft.dirty}
+      unsaved={unsavedParts(draft)}
       onNavigate={(p) => {
         editing = null;
         page = p;
@@ -164,6 +166,8 @@
     <div class="view">
       {#if page === "keymap"}
         <Keymap bind:draft {activeLayers} onEditHalo={openHalo} onEditMacro={openMacro} />
+      {:else if page === "lights"}
+        <Lights bind:draft {snapshot} {activeLayers} />
       {:else if page === "halo"}
         <HaloEditor bind:draft haloId={editing?.id ?? null} onClose={closeEditor} />
       {:else if page === "macro"}

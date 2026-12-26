@@ -41,7 +41,7 @@ const keymap = (code: number): HostKeymap => ({
 const F1 = 0x3a,
   F2 = 0x3b,
   F3 = 0x3c;
-const cards = () => [...document.querySelectorAll(".side")].map((e) => e.textContent).join("");
+const cards = () => [...document.querySelectorAll(".cards")].map((e) => e.textContent).join("");
 const button = (text: string) =>
   [...document.querySelectorAll("button")].find(
     (b) => b.textContent?.trim() === text,

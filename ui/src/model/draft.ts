@@ -14,7 +14,7 @@ import { CONTROL_NAMES } from "./labels";
 import { clone } from "../lib/clone";
 import { t, type Key } from "../lib/i18n";
 import { isLayerAction, isRotation } from "./keymap";
-import { sameKeymap } from "./same";
+import { sameKeymap, sameKeys, sameLights } from "./same";
 
 export type Selection = { layer: number; index: number; gesture: Gesture };
 export type Draft = {
@@ -56,6 +56,12 @@ const withMap = (d: Draft, map: HostKeymap): Draft => ({
   dirty: !d.saved || !sameKeymap(map, d.saved),
 });
 
+/** Which pages have unsaved changes. */
+export const unsavedParts = ({ dirty, map, saved }: Draft) => ({
+  keymap: dirty && !!map && !!saved && !sameKeys(map, saved),
+  lights: dirty && !!map && !!saved && !sameLights(map, saved),
+});
+
 /** A new saved config arrived: with unsaved changes, only update `saved` and leave the draft alone. */
 export function loadSaved(d: Draft, map: HostKeymap): Draft {
   return withMap({ ...d, saved: clone(map) }, d.dirty && d.map ? d.map : clone(map));
@@ -79,6 +85,13 @@ export function controlAt(
 ): ControlActionMap | undefined {
   if (layer === 0) return map.controls.find((c) => c.index === index);
   return map.layers?.find((l) => l.id === layer)?.controls.find((c) => c.index === index);
+}
+
+/** Whether a gesture on this layer does what it does on the base layer. */
+export function isInherited(map: HostKeymap, { layer, index, gesture }: Selection): boolean {
+  if (layer === 0) return false;
+  const own = controlAt(map, layer, index);
+  return !own || !!own.inheritedGestures?.includes(GKEY[gesture]);
 }
 
 /** The base layer with this layer's overrides applied; for display only. */
@@ -227,6 +240,14 @@ export function setLightEffect(d: Draft, light: number, patch: Partial<LightEffe
   return withMap(d, map);
 }
 
+/** Set all four lights of the current layer. */
+export function setLighting(d: Draft, lighting: LayerLighting): Draft {
+  if (!d.map) return d;
+  const map = clone(d.map);
+  writeLighting(map, d.selection.layer, clone(lighting));
+  return withMap(d, map);
+}
+
 /** Non-base layers: follow Layer 0 = delete this layer's record; don't follow = create one from the effective backlight. */
 export function setFollowBase(d: Draft, follow: boolean): Draft {
   if (!d.map || d.selection.layer === 0) return d;
@@ -242,14 +263,6 @@ export function setFollowBase(d: Draft, follow: boolean): Draft {
     if (hasOwnLighting(map, layer)) return d;
     writeLighting(map, layer, clone(effectiveLighting(map, layer) ?? DEFAULT_LIGHTING));
   }
-  return withMap(d, map);
-}
-
-/** Base layer: deleting the record = lights untouched. */
-export function clearBaseLighting(d: Draft): Draft {
-  if (!d.map || d.selection.layer !== 0 || !d.map.lighting) return d;
-  const map = clone(d.map);
-  delete map.lighting;
   return withMap(d, map);
 }
 

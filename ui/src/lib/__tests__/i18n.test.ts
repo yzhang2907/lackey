@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { EN, ZH, JA, t, colon, setLang, resolveLang } from "../i18n";
+import { ZH, JA, t, colon, setLang, resolveLang } from "../i18n";
 
 const SRC = join(__dirname, "../..");
 const HAN = /\p{Script=Han}/u;
@@ -39,13 +39,19 @@ describe("i18n", () => {
   });
   it("has the same keys in both tables, no empty text, and the same placeholders everywhere", () => {
     expect(Object.keys(JA).sort()).toEqual(Object.keys(ZH).sort());
-    expect(Object.keys(EN).filter((k) => !(k in ZH))).toEqual([]);
     const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
-    for (const table of [ZH, JA, EN])
+    for (const table of [ZH, JA])
       for (const [k, v] of Object.entries(table)) {
         expect(v, k).not.toBe("");
         expect(placeholders(v), k).toEqual(placeholders(k));
       }
+  });
+  it("has no entries that the sources do not use", () => {
+    const code = sources
+      .filter((f) => f.name !== "lib/i18n.ts")
+      .map((f) => f.text)
+      .join();
+    expect(Object.keys(ZH).filter((k) => !code.includes(JSON.stringify(k)))).toEqual([]);
   });
   it("translates, and falls back to the English key", () => {
     try {
@@ -59,19 +65,6 @@ describe("i18n", () => {
       expect(t("Keymap")).toBe("キーマップ");
       expect(t("Settings")).toBe("設定");
       expect(t("No such entry")).toBe("No such entry");
-    } finally {
-      setLang("en");
-    }
-  });
-  it("keeps strings apart that differ only outside English", () => {
-    const keys = ["Off (all lights)", "Off (one light)"];
-    try {
-      setLang("en");
-      expect(keys.map((k) => t(k))).toEqual(["Off", "Off"]);
-      setLang("zh");
-      expect(keys.map((k) => t(k))).toEqual(["全灭", "关"]);
-      setLang("ja");
-      expect(keys.map((k) => t(k))).toEqual(["全消灯", "消灯"]);
     } finally {
       setLang("en");
     }

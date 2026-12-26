@@ -42,7 +42,7 @@
     padding: 0 var(--s-half);
     font-variant-numeric: tabular-nums;
   }
-  /* Active layers (held MO, locked TG / TO, one-shot OSL): the number turns green with a small dot at
+  /* Active layers (held, turned on, or on for the next press): the number turns green with a small dot at
      the top right; absolutely positioned, so the button width does not change. */
   .held {
     color: var(--ok);

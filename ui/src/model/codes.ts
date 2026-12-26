@@ -13,8 +13,7 @@ export type CategoryId =
   | "layer"
   | "app"
   | "macro"
-  | "halo"
-  | "pointer";
+  | "halo";
 export type Category = { id: CategoryId; name: Key; keycaps?: Keycap[] };
 
 // Keep in sync with crates/proto keyconfig::is_allowed_keyboard_code.
@@ -78,5 +77,4 @@ export const CATEGORIES: Category[] = [
   { id: "app", name: "App" },
   { id: "macro", name: "Macro" },
   { id: "halo", name: "Halo" },
-  { id: "pointer", name: "Pointer" },
 ];

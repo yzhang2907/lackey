@@ -12,8 +12,8 @@ pub(crate) const DEBOUNCE: Duration = Duration::from_millis(100);
 pub(crate) const RETRY_BACKOFF: Duration = Duration::from_secs(10);
 
 /// The device's global light mode is the master switch: the per-layer backlight is written only in
-/// "working" (2); "all off" (0) / "all on" (1) is the user's choice on the settings page, and the
-/// runtime does not override it.
+/// "working" (2); "all off" (0) / "all on" (1) is the user's choice, and the runtime does
+/// not override it.
 pub(crate) fn layer_backlight_allowed(global_mode: u8) -> bool {
     global_mode == 2
 }
@@ -77,7 +77,7 @@ impl LightingScheduler {
         self.failed_at = None;
     }
 
-    /// A write failed, or the device record was changed elsewhere (the settings page writes lights
+    /// A write failed, or the device record was changed elsewhere (the Lights page writes the mode
     /// directly): forget the cache and write again on the next layer change.
     pub(crate) fn failed(&mut self) {
         self.last_written = None;

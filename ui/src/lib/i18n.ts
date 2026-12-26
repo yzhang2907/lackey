@@ -1,7 +1,6 @@
 // UI strings. The English text is the source text and the lookup key: t("Hold"). ZH and JA hold the translations;
 // this file is the only place in ui/src where Chinese or Japanese belongs.
-// When two strings read the same in English but differ in Chinese or Japanese, add a context in parentheses to the
-// key and give the displayed English in EN. Placeholders such as {n} are filled in by t(key, vars).
+// Placeholders such as {n} are filled in by t(key, vars).
 export const ZH = {
   Keymap: "键位",
   Settings: "设置",
@@ -36,12 +35,8 @@ export const ZH = {
   Dismiss: "关闭",
   "Save locally": "保存到本机",
   Saved: "已保存",
-  Transparent: "透明",
-  "Layer backlight": "本层背光",
   Edit: "编辑",
-  "Follow Layer 0": "跟随层 0",
   "Vibe Key": "Vibe Key",
-  Lighting: "灯光",
   Microphone: "麦克风",
   "Halo wheel": "光环转盘",
   "Keymap file": "键位文件",
@@ -51,12 +46,6 @@ export const ZH = {
   "Launch at login": "登录时启动",
   Language: "语言",
   Refresh: "刷新",
-  "Light mode": "灯光模式",
-  "Off (all lights)": "全灭",
-  "All on": "全亮",
-  Work: "工作",
-  "All-on brightness": "全亮亮度",
-  "Standby delay": "待机时间",
   "Noise reduction": "降噪",
   "Current file": "当前文件",
   Position: "位置",
@@ -68,8 +57,6 @@ export const ZH = {
   Small: "小",
   Medium: "中",
   Large: "大",
-  "Pointer step": "指针步长",
-  px: "像素",
   "Complex action": "复杂动作",
   None: "无",
   Library: "动作库",
@@ -91,20 +78,11 @@ export const ZH = {
   "Right Alt": "右 Alt",
   "Right Super": "右 Super",
   Brightness: "亮度",
-  Collapse: "收起",
-  "Off (one light)": "关",
   Solid: "常亮",
   Breathe: "呼吸",
   Knob: "旋钮",
   "Active layer": "当前活动的层",
-  "Active while held, back on release": "按住时使用该层，松开后恢复",
-  "Press to turn on, press again to turn off": "按一下开、再按一下关",
-  "Keeps only this layer; TO(0) returns to the base layer": "只保留该层；TO(0) 回到基础层",
-  "Only the next key press or knob turn uses this layer": "只有下一次按键或转动旋钮使用该层",
-  "MO cannot go on a double press": "双击不能用 MO",
   Scroll: "滚动",
-  "Fast scroll": "快速滚动",
-  "Notches per trigger": "每次滚动格数",
   "Edit halo": "编辑光环",
   "New halo": "新建光环",
   "Halo name": "光环名称",
@@ -133,9 +111,6 @@ export const ZH = {
   "At most 16 apps": "应用最多 16 个",
   Delete: "删除",
   Done: "完成",
-  "Device key table": "设备自身键位",
-  "Write to device": "写入设备",
-  "Read from device": "从设备读取",
   "Connection help": "连接帮助",
   "Linux needs a udev rule": "Linux 需要 udev 规则",
   " (the .deb installs it; see packaging/linux for manual setup)":
@@ -149,12 +124,8 @@ export const ZH = {
   "On window close": "关闭窗口时",
   "Stay in tray": "留在托盘",
   Quit: "退出",
-  "Import…": "导入…",
   "Export…": "导出…",
   "Replace with": "替换为",
-  "Load default keymap": "载入默认键位",
-  "Build from device keys": "从设备键位生成",
-  "Save or discard the Keymap page's changes first": "先保存或放弃键位页的更改",
   "Keymap file replaced": "已替换键位文件",
   "Exported to {path}": "已导出到 {path}",
   Appearance: "外观",
@@ -206,9 +177,6 @@ export const ZH = {
   "Idle, using the device's own keys": "空闲中，使用设备自身键位",
   "Key unit asleep or off": "本体待机或关机",
   Clear: "清除",
-  "Not set": "未设置",
-  "Lackey leaves the lights as they are": "Lackey 不改动灯光",
-  "Remove backlight": "删除背光",
   "Press Esc to clear": "按 Esc 清除",
   "Turn to choose, press to confirm, any key cancels": "转动旋钮选择，按下确认，按任意键取消",
   App: "应用",
@@ -218,22 +186,58 @@ export const ZH = {
   "Keys pressed on the device are recorded too": "设备上按下的键也会被录进来",
   "Key unit": "本体",
   Receiver: "接收器",
-  "Idle timeout": "空闲时间",
   "After this long without input, the device uses its own keys":
     "超过这段时间没有操作，设备改用自身键位",
-  "Uses the layer backlight set on the Keymap page": "使用在键位页设置的各层背光",
-  "Default input": "默认输入",
-  "Auto power-off": "自动关机",
+  Lights: "灯光",
+  "Same as layer 0": "与层 0 相同",
+  "Same lights as layer 0": "灯光与层 0 相同",
+  Off: "关",
+  Dim: "微光",
+  "Knob only": "仅旋钮",
+  "Keys only": "仅按键",
+  Presets: "预设",
+  "Layer {n} while held": "按住时用层 {n}",
+  "Layer {n} on or off": "开关层 {n}",
+  "Switch to layer {n}": "切换到层 {n}",
+  "Layer {n} for next press": "下次按键用层 {n}",
+  "While held, use layer": "按住时使用层",
+  "Turn on or off layer": "打开或关闭层",
+  "Switch to layer": "切换到层",
+  "Turns the other layers off": "其他层会关闭",
+  "For the next press, use layer": "下一次按键使用层",
+  "Or the next knob turn": "转动旋钮也算",
+  "A double press cannot be held": "双击不能按住",
+  "notches each time": "格/次",
+  "px each time": "像素/次",
+  "Move pointer": "移动指针",
+  Battery: "电池",
+  "Let the device rest after": "无操作多久后让设备休息",
+  "The device stays awake and its battery drains faster": "设备会一直保持唤醒，耗电更快",
+  "Then go to standby after": "之后多久进入待机",
+  "Turn off after": "多久后关机",
+  "Without Lackey running": "Lackey 未运行时",
+  "Keys stored on the device": "设备中保存的按键",
+  "Used while Lackey is not running, and for the first press after a rest":
+    "Lackey 未运行时，以及设备休息后的第一次按键，会使用这些按键",
+  Show: "显示",
+  "Replace with my layer 0…": "替换为我的层 0…",
+  "File…": "文件…",
+  "Default keymap…": "默认键位…",
+  "Keys stored on the device…": "设备中保存的按键…",
+  "Save or discard your changes first": "请先保存或放弃更改",
+  "Replace your keymap?": "要替换键位吗？",
+  "This replaces all layers, lights, apps, macros and halos. To keep them, export the current file first.":
+    "所有层、灯光、应用、宏和光环都会被替换。如需保留，请先导出当前文件。",
+  "Choose file…": "选择文件…",
+  "Replace keymap": "替换键位",
+  "Replace the keys stored on the device?": "要替换设备中保存的按键吗？",
+  "The press actions of layer 0 are written to the device. It can store only keys and mouse buttons; where layer 0 has another action, it keeps its current key.":
+    "层 0 的单击动作会写入设备。设备只能保存按键和鼠标键；层 0 上是其他动作时，设备保留现有按键。",
+  "Replace keys": "替换按键",
 };
 
 /** An i18n key. Labels passed to t() through a variable are typed with it, so a missing entry is a compile error. */
 export type Key = keyof typeof ZH;
-
-/** Displayed English for the keys that carry a context; every other key is its own English text. */
-export const EN: Partial<Record<Key, string>> = {
-  "Off (all lights)": "Off",
-  "Off (one light)": "Off",
-};
 
 // Device parts use the same words as the Japanese Vibe Key page: キー / ノブ / ハロー.
 export const JA: Record<Key, string> = {
@@ -270,12 +274,8 @@ export const JA: Record<Key, string> = {
   Dismiss: "閉じる",
   "Save locally": "この PC に保存",
   Saved: "保存しました",
-  Transparent: "透過",
-  "Layer backlight": "レイヤーのバックライト",
   Edit: "編集",
-  "Follow Layer 0": "レイヤー 0 に従う",
   "Vibe Key": "Vibe Key",
-  Lighting: "ライト",
   Microphone: "マイク",
   "Halo wheel": "ハロー",
   "Keymap file": "キーマップファイル",
@@ -285,12 +285,6 @@ export const JA: Record<Key, string> = {
   "Launch at login": "ログイン時に起動",
   Language: "表示言語",
   Refresh: "再読み込み",
-  "Light mode": "点灯モード",
-  "Off (all lights)": "全消灯",
-  "All on": "全点灯",
-  Work: "動作時",
-  "All-on brightness": "全点灯の明るさ",
-  "Standby delay": "スタンバイまで",
   "Noise reduction": "ノイズ低減",
   "Current file": "現在のファイル",
   Position: "表示位置",
@@ -302,8 +296,6 @@ export const JA: Record<Key, string> = {
   Small: "小",
   Medium: "中",
   Large: "大",
-  "Pointer step": "ポインターの移動量",
-  px: "px",
   "Complex action": "複合動作",
   None: "なし",
   Library: "ライブラリ",
@@ -325,22 +317,11 @@ export const JA: Record<Key, string> = {
   "Right Alt": "右 Alt",
   "Right Super": "右 Super",
   Brightness: "明るさ",
-  Collapse: "閉じる",
-  "Off (one light)": "消灯",
   Solid: "点灯",
   Breathe: "ブリージング",
   Knob: "ノブ",
   "Active layer": "有効なレイヤー",
-  "Active while held, back on release": "押している間だけ有効、離すと戻る",
-  "Press to turn on, press again to turn off": "押すとオン、もう一度押すとオフ",
-  "Keeps only this layer; TO(0) returns to the base layer":
-    "このレイヤーだけを残す。TO(0) でベースレイヤーに戻る",
-  "Only the next key press or knob turn uses this layer":
-    "次にキーを押すかノブを回すときだけ、このレイヤーを使う",
-  "MO cannot go on a double press": "MO はダブルには割り当てられません",
   Scroll: "スクロール",
-  "Fast scroll": "高速スクロール",
-  "Notches per trigger": "1 回あたりの段数",
   "Edit halo": "ハローを編集",
   "New halo": "新しいハロー",
   "Halo name": "ハロー名",
@@ -369,9 +350,6 @@ export const JA: Record<Key, string> = {
   "At most 16 apps": "アプリは最大 16 個です",
   Delete: "削除",
   Done: "完了",
-  "Device key table": "デバイスのキー",
-  "Write to device": "デバイスに書き込む",
-  "Read from device": "デバイスから読み取る",
   "Connection help": "接続のヘルプ",
   "Linux needs a udev rule": "Linux では udev ルールが必要です",
   " (the .deb installs it; see packaging/linux for manual setup)":
@@ -386,13 +364,8 @@ export const JA: Record<Key, string> = {
   "On window close": "閉じるボタンの動作",
   "Stay in tray": "トレイに残す",
   Quit: "終了",
-  "Import…": "インポート…",
   "Export…": "エクスポート…",
   "Replace with": "置き換え",
-  "Load default keymap": "既定のキーマップを読み込む",
-  "Build from device keys": "デバイスのキーから作成",
-  "Save or discard the Keymap page's changes first":
-    "先にキーマップ画面の変更を保存するか破棄してください",
   "Keymap file replaced": "キーマップファイルを置き換えました",
   "Exported to {path}": "{path} にエクスポートしました",
   Appearance: "外観",
@@ -447,9 +420,6 @@ export const JA: Record<Key, string> = {
   "Idle, using the device's own keys": "アイドル中、デバイスのキーを使用",
   "Key unit asleep or off": "本体はスリープ中か電源オフ",
   Clear: "クリア",
-  "Not set": "未設定",
-  "Lackey leaves the lights as they are": "Lackey はライトを変更しません",
-  "Remove backlight": "バックライトを削除",
   "Press Esc to clear": "Esc でクリア",
   "Turn to choose, press to confirm, any key cancels": "回して選択、押して決定、キーでキャンセル",
   App: "アプリ",
@@ -459,20 +429,62 @@ export const JA: Record<Key, string> = {
   "Keys pressed on the device are recorded too": "デバイスで押したキーも記録されます",
   "Key unit": "本体",
   Receiver: "レシーバー",
-  "Idle timeout": "アイドル時間",
   "After this long without input, the device uses its own keys":
     "この時間操作がないと、デバイスのキーを使います",
-  "Uses the layer backlight set on the Keymap page":
-    "キーマップ画面で設定したレイヤーのバックライトを使います",
-  "Default input": "既定の入力",
-  "Auto power-off": "自動電源オフ",
+  Lights: "ライト",
+  "Same as layer 0": "レイヤー 0 と同じ",
+  "Same lights as layer 0": "レイヤー 0 と同じライト",
+  Off: "消灯",
+  Dim: "暗め",
+  "Knob only": "ノブのみ",
+  "Keys only": "キーのみ",
+  Presets: "プリセット",
+  "Layer {n} while held": "押す間レイヤー {n}",
+  "Layer {n} on or off": "レイヤー {n} オン/オフ",
+  "Switch to layer {n}": "レイヤー {n} に切替",
+  "Layer {n} for next press": "次だけレイヤー {n}",
+  "While held, use layer": "押している間だけ使うレイヤー",
+  "Turn on or off layer": "オン/オフするレイヤー",
+  "Switch to layer": "切り替え先のレイヤー",
+  "Turns the other layers off": "ほかのレイヤーはオフになります",
+  "For the next press, use layer": "次に押すときだけ使うレイヤー",
+  "Or the next knob turn": "ノブを回したときも同じです",
+  "A double press cannot be held": "ダブルは押し続けられません",
+  "notches each time": "段ずつ",
+  "px each time": "px ずつ",
+  "Move pointer": "ポインター移動",
+  Battery: "バッテリー",
+  "Let the device rest after": "デバイスを休ませるまで",
+  "The device stays awake and its battery drains faster":
+    "デバイスが起きたままになり、電池の減りが早くなります",
+  "Then go to standby after": "その後スタンバイまで",
+  "Turn off after": "電源を切るまで",
+  "Without Lackey running": "Lackey が動いていないとき",
+  "Keys stored on the device": "デバイスに保存されたキー",
+  "Used while Lackey is not running, and for the first press after a rest":
+    "Lackey が動いていないときと、休んだ後の最初の 1 回に使われます",
+  Show: "表示",
+  "Replace with my layer 0…": "自分のレイヤー 0 に置き換え…",
+  "File…": "ファイル…",
+  "Default keymap…": "既定のキーマップ…",
+  "Keys stored on the device…": "デバイスに保存されたキー…",
+  "Save or discard your changes first": "先に変更を保存するか破棄してください",
+  "Replace your keymap?": "キーマップを置き換えますか？",
+  "This replaces all layers, lights, apps, macros and halos. To keep them, export the current file first.":
+    "レイヤー、ライト、アプリ、マクロ、ハローがすべて置き換わります。残したい場合は、先に今のファイルをエクスポートしてください。",
+  "Choose file…": "ファイルを選ぶ…",
+  "Replace keymap": "キーマップを置き換え",
+  "Replace the keys stored on the device?": "デバイスに保存されたキーを置き換えますか？",
+  "The press actions of layer 0 are written to the device. It can store only keys and mouse buttons; where layer 0 has another action, it keeps its current key.":
+    "レイヤー 0 の「押す」の動作をデバイスに書き込みます。保存できるのはキーとマウスボタンだけです。それ以外の動作の場合、デバイスは今のキーを残します。",
+  "Replace keys": "キーを置き換え",
 };
 
 export type Lang = "zh" | "en" | "ja";
 export const LANGS: readonly Lang[] = ["en", "zh", "ja"];
 /** Each language's own name, shown untranslated in the language menu. */
 export const LANG_NAMES: Record<Lang, string> = { en: "English", zh: "简体中文", ja: "日本語" };
-const TABLES: Record<Lang, Record<string, string>> = { en: EN, zh: ZH, ja: JA };
+const TABLES: Record<Lang, Record<string, string>> = { en: {}, zh: ZH, ja: JA };
 
 /** Use the saved preference if it is valid, otherwise English (the repository is public and English is its default). */
 export function resolveLang(saved: string | null | undefined): Lang {
@@ -498,7 +510,7 @@ reloadLang();
 export const lang = () => current;
 /** Look up the English key in the current language; a missing entry falls back to English. `vars` fill `{name}` placeholders. */
 export function t(key: string, vars?: Record<string, string | number>): string {
-  const text = TABLES[current][key] ?? TABLES.en[key] ?? key;
+  const text = TABLES[current][key] ?? key;
   return vars
     ? text.replace(/\{(\w+)\}/g, (whole, name: string) => String(vars[name] ?? whole))
     : text;
