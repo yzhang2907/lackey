@@ -365,6 +365,24 @@ export function upsertLibraryItem(d: Draft, item: NamedHostAction): Draft {
   return { ...d, map, dirty: true };
 }
 
+export const findLibraryItem = (d: Draft, id: string | null): NamedHostAction | null =>
+  d.map?.actionLibrary?.find((i) => i.id === id) ?? null;
+
+/** Save an edited library item, or add a new one (`existing` is null) in the next free slot; null when all slots of its kind are taken. */
+export function saveLibraryItem(
+  d: Draft,
+  existing: NamedHostAction | null,
+  kind: "application" | "macro",
+  name: string,
+  action: HostAction,
+): { draft: Draft; id: string } | null {
+  if (!d.map) return null;
+  const slot = existing?.slot ?? nextSlot(d.map, kind);
+  if (slot === null) return null;
+  const id = existing?.id ?? newUuid();
+  return { draft: upsertLibraryItem(d, { id, name: name.trim(), slot, action }), id };
+}
+
 /** What uses this library item: gesture actions on the base and other layers (halo options cannot reference the library, so they are not scanned). */
 export function libraryReferences(map: HostKeymap, id: string): string[] {
   return actionReferences(

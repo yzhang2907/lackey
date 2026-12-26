@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { t, colon, listSep, sentenceSep } from "../lib/i18n";
-  import Icon from "../components/Icon.svelte";
+  import { t } from "../lib/i18n";
+  import EditorPage from "../components/EditorPage.svelte";
+  import ReorderButtons from "../components/ReorderButtons.svelte";
   import RingPreview from "../components/RingPreview.svelte";
   import Palette from "../components/Palette.svelte";
   import { actionLabel } from "../model/labels";
@@ -22,7 +23,7 @@
   let slots = $state<Slot[]>(slotsFrom(existing));
   let selected = $state(0);
   let problems = $state<string[]>([]);
-  let blocked = $state<string[]>([]);
+  let blockedBy = $state<string[]>([]);
   const halos = $derived(draft.map?.halos ?? []);
 
   function pickAction(a: HostAction) {
@@ -49,7 +50,7 @@
   function remove() {
     const r = deleteHalo(draft, id);
     if (r.blockedBy.length) {
-      blocked = r.blockedBy;
+      blockedBy = r.blockedBy;
       return;
     }
     draft = r.draft;
@@ -57,20 +58,24 @@
   }
 </script>
 
-<div class="page">
-  <header>
-    <button class="back" onclick={() => onClose(null)} title={t("Back")} aria-label={t("Back")}>
-      <Icon name="back" size={18} />
-    </button>
-    <h2>{existing ? t("Edit halo") : t("New halo")}</h2>
-    <input data-role="halo-name" placeholder={t("Halo name")} bind:value={name} />
-  </header>
+<EditorPage
+  title={existing ? t("Edit halo") : t("New halo")}
+  bind:name
+  nameLabel={t("Halo name")}
+  nameRole="halo-name"
+  {problems}
+  {blockedBy}
+  deleteLabel={t("Delete halo")}
+  onDelete={existing ? remove : undefined}
+  onCancel={() => onClose(null)}
+  onDone={save}
+>
   <section class="body">
     <RingPreview {slots} {selected} onPick={(i) => (selected = i)} />
     <div class="slots">
       {#each slots as s, i}
         <div
-          class="slot"
+          class="slot reorder-row"
           class:on={i === selected}
           role="button"
           tabindex="0"
@@ -85,46 +90,19 @@
             oninput={(e) => setLabel(i, (e.target as HTMLInputElement).value)}
           />
           <span class="act">{s.action ? actionLabel(s.action, null, halos) : t("(empty)")}</span>
-          <span class="ops">
-            <button
-              data-role="slot-up"
-              aria-label={t("Move up")}
-              title={t("Move up")}
-              disabled={i === 0}
-              onclick={(e) => {
-                e.stopPropagation();
-                slots = moveSlot(slots, i, -1);
-                selected = Math.max(0, i - 1);
-              }}
-            >
-              <Icon name="up" size={12} />
-            </button>
-            <button
-              data-role="slot-down"
-              aria-label={t("Move down")}
-              title={t("Move down")}
-              disabled={i === slots.length - 1}
-              onclick={(e) => {
-                e.stopPropagation();
-                slots = moveSlot(slots, i, 1);
-                selected = Math.min(slots.length - 1, i + 1);
-              }}
-            >
-              <Icon name="down" size={12} />
-            </button>
-            <button
-              data-role="slot-clear"
-              aria-label={t("Clear")}
-              title={t("Clear")}
-              disabled={!s.action && !s.label}
-              onclick={(e) => {
-                e.stopPropagation();
-                slots = clearSlot(slots, i);
-              }}
-            >
-              <Icon name="close" size={12} />
-            </button>
-          </span>
+          <ReorderButtons
+            index={i}
+            count={slots.length}
+            role="slot"
+            removeRole="slot-clear"
+            removeLabel={t("Clear")}
+            removeDisabled={!s.action && !s.label}
+            onMove={(delta) => {
+              slots = moveSlot(slots, i, delta);
+              selected = i + delta;
+            }}
+            onRemove={() => (slots = clearSlot(slots, i))}
+          />
         </div>
       {/each}
     </div>
@@ -139,49 +117,13 @@
     excludeHalo={id}
     crumb={`${t("Slot")} ${selected + 1}`}
   />
-  <footer>
-    {#if problems.length}<span class="bad">{problems.join(sentenceSep())}</span>{/if}
-    {#if blocked.length}<span class="bad">
-        {t("Cannot delete, referenced by")}{colon()}{blocked.join(listSep())}
-      </span>{/if}
-    {#if existing}<button class="danger" onclick={remove}>{t("Delete halo")}</button>{/if}
-    <button class="ghost" onclick={() => onClose(null)}>{t("Cancel")}</button>
-    <button class="primary" onclick={save}>{t("Done")}</button>
-  </footer>
-</div>
+</EditorPage>
 
 <style>
-  /* The upper part has a fixed height; the keycode palette fills the rest and scrolls by itself (same structure as the Keymap page). */
-  .page {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-  }
-  .page > :global(.panel) {
+  /* The keycode palette fills what is left below and scrolls by itself (as on the Keymap page). */
+  .body ~ :global(.panel) {
     flex: 1;
     min-height: 240px;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 12px 22px;
-    border-bottom: 1px solid var(--line);
-  }
-  header h2 {
-    margin: 0;
-    font-size: 16px;
-  }
-  header input {
-    flex: 0 0 260px;
-  }
-  .back {
-    background: none;
-    padding: 4px 8px;
-  }
-  .back:hover {
-    background: var(--card);
   }
   .mono {
     font-family: var(--mono);
@@ -235,36 +177,5 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .slot .ops {
-    display: flex;
-    gap: 4px;
-    opacity: 0;
-    transition: opacity 120ms;
-  }
-  .slot:hover .ops,
-  .slot.on .ops,
-  .slot:focus-within .ops {
-    opacity: 1;
-  }
-  .slot .ops button {
-    padding: 1px 7px;
-    font-size: 12px;
-  }
-  footer {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 22px;
-    border-top: 1px solid var(--line);
-    position: sticky;
-    bottom: 0;
-    background: var(--bg);
-  }
-  .bad {
-    color: var(--bad);
-    margin-right: auto;
-    font-size: 13px;
   }
 </style>

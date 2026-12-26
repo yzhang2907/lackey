@@ -29,7 +29,6 @@ describe("Keymap page stage", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -70,7 +69,6 @@ describe("Keymap page stage", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
         activeLayers: [2],
       },
     });

@@ -33,7 +33,6 @@ describe("Keymap save and revert", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();

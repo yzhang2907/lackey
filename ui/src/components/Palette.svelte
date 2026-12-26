@@ -4,6 +4,7 @@
   import OutputModeSegment from "./OutputModeSegment.svelte";
   import ComboRecorder from "./ComboRecorder.svelte";
   import Icon from "./Icon.svelte";
+  import ItemCard from "./ItemCard.svelte";
   import { CATEGORIES, type CategoryId } from "../model/codes";
   import { CONTROL_NAMES } from "../model/labels";
   import {
@@ -267,22 +268,16 @@
       {:else if category === "halo"}
         <div class="cards">
           {#each visibleHalos as h (h.id)}
-            <div class="item halo">
-              <button class="pick" onclick={() => emitAction({ halo: { _0: h.id } })}>
-                {h.name}
-              </button>
-              {#if onEditHalo}<button
-                  class="edit"
-                  data-edit-halo={h.id}
-                  title={t("Edit halo")}
-                  aria-label={t("Edit halo")}
-                  onclick={() => onEditHalo?.(h.id)}
-                >
-                  <Icon name="edit" size={14} />
-                </button>{/if}
-            </div>
+            <ItemCard
+              kind="halo"
+              id={h.id}
+              name={h.name}
+              editLabel={t("Edit halo")}
+              onPick={() => emitAction({ halo: { _0: h.id } })}
+              onEdit={onEditHalo}
+            />
           {/each}
-          {#if onEditHalo}<button class="item new" onclick={() => onEditHalo?.(null)}>
+          {#if onEditHalo}<button class="new" onclick={() => onEditHalo?.(null)}>
               <span><Icon name="plus" size={14} /> {t("New halo")}</span>
             </button>{/if}
         </div>
@@ -294,31 +289,20 @@
         {@const newLabel = category === "app" ? t("Add app") : t("New macro")}
         <div class="cards">
           {#each items as item (item.id)}
-            <div class="item lib">
-              <button
-                class="pick"
-                title={category === "app" ? appClass(item) : undefined}
-                onclick={() =>
-                  actionMode
-                    ? emitAction(item.action)
-                    : (draft = assignAction(draft, { library: { _0: item.id } }))}
-              >
-                {item.name}
-              </button>
-              {#if edit}<button
-                  class="edit"
-                  data-edit-app={category === "app" ? item.id : undefined}
-                  data-edit-macro={category === "macro" ? item.id : undefined}
-                  title={t("Edit")}
-                  aria-label={t("Edit")}
-                  onclick={() => edit?.(item.id)}
-                >
-                  <Icon name="edit" size={14} />
-                </button>{/if}
-            </div>
+            <ItemCard
+              kind={category}
+              id={item.id}
+              name={item.name}
+              title={category === "app" ? appClass(item) : undefined}
+              onPick={() =>
+                actionMode
+                  ? emitAction(item.action)
+                  : (draft = assignAction(draft, { library: { _0: item.id } }))}
+              onEdit={edit}
+            />
           {/each}
           {#if edit}<button
-              class="item new"
+              class="new"
               data-role={category === "app" ? "new-app" : "new-macro"}
               onclick={() => edit?.(null)}
             >
@@ -443,59 +427,12 @@
     min-width: 86px;
     height: 44px;
   }
-  .cards .item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
+  .cards .new {
     width: 150px;
     height: 60px;
-  }
-  .cards .item.halo,
-  .cards .item.lib {
-    flex-direction: row;
-    align-items: stretch;
-    padding: 0;
-    gap: 0;
-    overflow: hidden;
-  }
-  .cards .item.halo .pick,
-  .cards .item.lib .pick {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    border-radius: 0;
-    min-width: 0;
-    height: 100%;
-  }
-  .cards .item.halo .edit,
-  .cards .item.lib .edit {
-    width: 32px;
-    min-width: 0;
-    height: 100%;
-    border-radius: 0;
-    background: var(--card-on);
-    padding: 0;
-  }
-  .cards .item.lib {
-    height: auto;
-    min-height: 60px;
-  }
-  .cards .item.lib .edit {
-    height: auto;
-    align-self: stretch;
-  }
-  .cards .item.lib .pick {
-    padding: 6px 10px;
-  }
-  .cards .item.new {
     border: 1px dashed var(--muted);
     background: transparent;
     color: var(--muted);
-    justify-content: center;
   }
   .cards.scroll {
     margin-top: 16px;

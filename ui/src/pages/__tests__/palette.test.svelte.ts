@@ -33,7 +33,6 @@ describe("Keymap palette", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -56,7 +55,6 @@ describe("Keymap palette", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -89,7 +87,6 @@ describe("Keymap palette", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -119,7 +116,6 @@ describe("Keymap palette", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -151,7 +147,6 @@ describe("Keymap palette", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -189,7 +184,6 @@ describe("Keymap palette", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -260,7 +254,6 @@ describe("Palette action mode", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
         onEditHalo: (id: string | null) => edits.push(id),
       },
     });
@@ -286,7 +279,6 @@ describe("Palette action mode", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();

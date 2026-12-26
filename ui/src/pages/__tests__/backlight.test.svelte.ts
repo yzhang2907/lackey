@@ -33,7 +33,6 @@ describe("backlight strip", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -64,7 +63,6 @@ describe("backlight strip", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();

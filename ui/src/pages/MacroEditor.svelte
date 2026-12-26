@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { t, colon, listSep, sentenceSep } from "../lib/i18n";
-  import { api, type WindowInfo } from "../lib/tauri";
+  import { t } from "../lib/i18n";
+  import { openWindows, windowName } from "../lib/windows.svelte";
+  import type { WindowInfo } from "../lib/tauri";
+  import AppCard from "../components/AppCard.svelte";
   import ComboRecorder from "../components/ComboRecorder.svelte";
+  import EditorPage from "../components/EditorPage.svelte";
   import Icon from "../components/Icon.svelte";
+  import ReorderButtons from "../components/ReorderButtons.svelte";
   import {
     stepLabel,
     stepKind,
@@ -13,10 +16,9 @@
     insertStep,
   } from "../model/macro";
   import {
-    newUuid,
-    nextSlot,
-    upsertLibraryItem,
     deleteLibraryItem,
+    findLibraryItem,
+    saveLibraryItem,
     libraryItems,
     type Draft,
   } from "../model/draft";
@@ -29,9 +31,7 @@
     onClose,
   }: { draft: Draft; itemId: string | null; onClose: (savedId: string | null) => void } = $props();
   // svelte-ignore state_referenced_locally
-  const existing = itemId
-    ? ((draft.map?.actionLibrary ?? []).find((i) => i.id === itemId) ?? null)
-    : null;
+  const existing = findLibraryItem(draft, itemId);
   const initialSteps: MacroStep[] =
     existing && "macro" in existing.action
       ? JSON.parse(JSON.stringify((existing.action as { macro: { _0: MacroStep[] } }).macro._0))
@@ -40,23 +40,13 @@
   let steps = $state<MacroStep[]>(initialSteps);
   let selected = $state<number | null>(null);
   let delay = $state(0.3);
-  let windows = $state<WindowInfo[]>([]);
-  let listError = $state("");
+  const windows = openWindows();
   let problems = $state<string[]>([]);
-  let blocked = $state<string[]>([]);
+  let blockedBy = $state<string[]>([]);
   const apps = $derived(draft.map ? libraryItems(draft.map, "application") : []);
   const ICON: Record<string, string> = { keyboard: "keyboard", application: "app", delay: "clock" };
   const appClass = (a: NamedHostAction) =>
     (a.action as { application: { _0: ApplicationTarget } }).application._0.bundleIdentifier;
-  onMount(async () => {
-    try {
-      const r = await api.listWindows();
-      windows = r.windows;
-      listError = r.error ?? "";
-    } catch (e) {
-      listError = String(e);
-    }
-  });
 
   /** Insert a new step after the selected one (at the end if none is selected), and select it. */
   function add(step: MacroStep) {
@@ -80,7 +70,7 @@
         _0: {
           bundleIdentifier: w.class,
           path: w.exe,
-          name: [...(w.title || w.class)].slice(0, 200).join(""),
+          name: windowName(w, 200),
         },
       },
     });
@@ -88,25 +78,19 @@
   function save() {
     problems = macroProblems(name, steps);
     if (problems.length) return;
-    const id = existing?.id ?? newUuid();
-    const slot = existing?.slot ?? nextSlot(draft.map!, "macro");
-    if (slot === null) {
+    const saved = saveLibraryItem(draft, existing, "macro", name, { macro: { _0: steps } });
+    if (!saved) {
       problems = [t("At most 16 macros")];
       return;
     }
-    draft = upsertLibraryItem(draft, {
-      id,
-      name: name.trim(),
-      slot,
-      action: { macro: { _0: steps } },
-    });
-    onClose(id);
+    draft = saved.draft;
+    onClose(saved.id);
   }
   function remove() {
     if (!existing) return;
     const r = deleteLibraryItem(draft, existing.id);
     if (r.blockedBy.length) {
-      blocked = r.blockedBy;
+      blockedBy = r.blockedBy;
       return;
     }
     draft = r.draft;
@@ -114,62 +98,44 @@
   }
 </script>
 
-<div class="page">
-  <header>
-    <button class="back" onclick={() => onClose(null)} title={t("Back")} aria-label={t("Back")}>
-      <Icon name="back" size={18} />
-    </button>
-    <h2>{existing ? t("Edit macro") : t("New macro")}</h2>
-    <input data-role="macro-name" placeholder={t("Macro name")} bind:value={name} />
-  </header>
+<EditorPage
+  title={existing ? t("Edit macro") : t("New macro")}
+  bind:name
+  nameLabel={t("Macro name")}
+  nameRole="macro-name"
+  {problems}
+  {blockedBy}
+  deleteLabel={t("Delete macro")}
+  onDelete={existing ? remove : undefined}
+  onCancel={() => onClose(null)}
+  onDone={save}
+>
   <section class="body">
     <div class="steps">
       <h4>{t("Steps")}</h4>
       <ol>
         {#each steps as s, i}
-          <li data-step={i} class:on={i === selected}>
+          <li class="reorder-row" data-step={i} class:on={i === selected}>
             <button class="row" onclick={() => (selected = i)}>
               <span class="n">{i + 1}</span><span class="ic">
                 <Icon name={ICON[stepKind(s)] ?? "macro"} size={14} />
               </span><span class="lbl">{stepLabel(s)}</span>
             </button>
-            <span class="ops">
-              <button
-                data-role="step-up"
-                aria-label={t("Move up")}
-                title={t("Move up")}
-                disabled={i === 0}
-                onclick={() => {
-                  steps = moveStep(steps, i, -1);
-                  selected = i - 1;
-                }}
-              >
-                <Icon name="up" size={12} />
-              </button>
-              <button
-                data-role="step-down"
-                aria-label={t("Move down")}
-                title={t("Move down")}
-                disabled={i === steps.length - 1}
-                onclick={() => {
-                  steps = moveStep(steps, i, 1);
-                  selected = i + 1;
-                }}
-              >
-                <Icon name="down" size={12} />
-              </button>
-              <button
-                data-role="step-remove"
-                aria-label={t("Delete")}
-                title={t("Delete")}
-                onclick={() => {
-                  steps = removeStep(steps, i);
-                  selected = null;
-                }}
-              >
-                <Icon name="close" size={12} />
-              </button>
-            </span>
+            <ReorderButtons
+              index={i}
+              count={steps.length}
+              role="step"
+              removeRole="step-remove"
+              removeLabel={t("Delete")}
+              onMove={(delta) => {
+                steps = moveStep(steps, i, delta);
+                selected = i + delta;
+              }}
+              onRemove={() => {
+                steps = removeStep(steps, i);
+                selected = null;
+              }}
+            />
           </li>
         {/each}
       </ol>
@@ -182,16 +148,18 @@
       </div>
       <h4>{t("App")}</h4>
       <div class="cards">
-        {#each apps as a (a.id)}<button data-add-app={a.id} onclick={() => addApp(a)}>
-            <b>{a.name}</b><small>{appClass(a)}</small>
-          </button>{/each}
-        {#each windows as w (w.class)}<button
+        {#each apps as a (a.id)}
+          <AppCard name={a.name} id={appClass(a)} data-add-app={a.id} onclick={() => addApp(a)} />
+        {/each}
+        {#each windows.list as w (w.class)}
+          <AppCard
+            name={w.title || w.class}
+            id={w.class}
             data-add-window={w.class}
             onclick={() => addWindow(w)}
-          >
-            <b>{w.title || w.class}</b><small>{w.class}</small>
-          </button>{/each}
-        {#if listError}<span class="muted">{listError}</span>{/if}
+          />
+        {/each}
+        {#if windows.error}<span class="muted">{windows.error}</span>{/if}
       </div>
       <h4>{t("Wait")}</h4>
       <div class="delay">
@@ -210,44 +178,9 @@
       </div>
     </div>
   </section>
-  <footer>
-    {#if problems.length}<span class="bad">{problems.join(sentenceSep())}</span>{/if}
-    {#if blocked.length}<span class="bad">
-        {t("Cannot delete, referenced by")}{colon()}{blocked.join(listSep())}
-      </span>{/if}
-    {#if existing}<button class="danger" onclick={remove}>{t("Delete macro")}</button>{/if}
-    <button class="ghost" onclick={() => onClose(null)}>{t("Cancel")}</button>
-    <button class="primary" onclick={save}>{t("Done")}</button>
-  </footer>
-</div>
+</EditorPage>
 
 <style>
-  .page {
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 12px 22px;
-    border-bottom: 1px solid var(--line);
-  }
-  header h2 {
-    margin: 0;
-    font-size: 16px;
-  }
-  header input {
-    flex: 0 0 260px;
-  }
-  .back {
-    background: none;
-    padding: 4px 8px;
-  }
-  .back:hover {
-    background: var(--card);
-  }
   .body {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -300,20 +233,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .ops {
-    display: flex;
-    gap: 4px;
-    opacity: 0;
-    transition: opacity 120ms;
-  }
-  li:hover .ops,
-  li.on .ops,
-  li:focus-within .ops {
-    opacity: 1;
-  }
-  .ops button {
-    padding: 2px 8px;
-  }
   h4 {
     margin: 14px 0 6px;
     font-size: 13px;
@@ -327,30 +246,6 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  .cards button {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
-    width: 160px;
-    padding: 6px 10px;
-    text-align: left;
-  }
-  .cards b {
-    font-weight: 600;
-    max-width: 140px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .cards small {
-    color: var(--muted);
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 140px;
-  }
   .delay {
     display: flex;
     align-items: center;
@@ -361,22 +256,6 @@
   }
   .muted {
     color: var(--muted);
-    font-size: 13px;
-  }
-  footer {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 22px;
-    border-top: 1px solid var(--line);
-    position: sticky;
-    bottom: 0;
-    background: var(--bg);
-  }
-  .bad {
-    color: var(--bad);
-    margin-right: auto;
     font-size: 13px;
   }
 </style>

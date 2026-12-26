@@ -38,7 +38,6 @@ describe("APP editor", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -69,7 +68,7 @@ describe("APP editor", () => {
     });
     expect(draft.v.map!.controls[0]!.pressAction).toEqual({ library: { _0: lib[0]!.id } });
     expect(document.querySelector("[role=dialog]")).toBeNull();
-    expect((document.querySelector(".item.lib .pick") as HTMLElement).title).toBe("google-chrome");
+    expect((document.querySelector(".item .pick") as HTMLElement).title).toBe("google-chrome");
   });
   it("validates and blocks deleting a referenced app", async () => {
     setLang("en");
@@ -83,7 +82,6 @@ describe("APP editor", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -127,7 +125,6 @@ describe("APP editor", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -162,7 +159,6 @@ describe("APP editor", () => {
         set draft(d: Draft) {
           draft.v = d;
         },
-        snapshot: null,
       },
     });
     flushSync();
@@ -183,5 +179,46 @@ describe("APP editor", () => {
     flushSync();
     expect(draft.v.map!.actionLibrary).toHaveLength(1);
     expect(document.querySelector("[role=dialog]")).toBeNull();
+  });
+  it("keeps the focus inside the dialog, and closes on Escape without saving", async () => {
+    setLang("en");
+    const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+      },
+    });
+    flushSync();
+    byText("App")!.click();
+    flushSync();
+    const opener = document.querySelector("[data-role=new-app]") as HTMLButtonElement;
+    opener.focus();
+    opener.click();
+    await tick();
+    flushSync();
+    const press = (init: KeyboardEventInit) =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+      );
+    const name = document.querySelector("input[data-role=app-name]");
+    expect(document.activeElement).toBe(name);
+    press({ key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(byText("Done"));
+    press({ key: "Tab" });
+    expect(document.activeElement).toBe(name);
+    press({ key: "Escape", isComposing: true });
+    flushSync();
+    expect(document.querySelector("[role=dialog]")).toBeTruthy();
+    press({ key: "Escape" });
+    flushSync();
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    expect(draft.v.dirty).toBe(false);
   });
 });

@@ -1,26 +1,22 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { t, colon, listSep, sentenceSep } from "../lib/i18n";
-  import { api, type WindowInfo } from "../lib/tauri";
-  import {
-    newUuid,
-    nextSlot,
-    upsertLibraryItem,
-    deleteLibraryItem,
-    type Draft,
-  } from "../model/draft";
+  import { t, colon } from "../lib/i18n";
+  import { modal } from "../lib/modal";
+  import { platform } from "../lib/platform";
+  import { openWindows, windowName } from "../lib/windows.svelte";
+  import type { WindowInfo } from "../lib/tauri";
+  import AppCard from "./AppCard.svelte";
+  import EditorFooter from "./EditorFooter.svelte";
+  import { deleteLibraryItem, findLibraryItem, saveLibraryItem, type Draft } from "../model/draft";
   import type { ApplicationTarget } from "../model/keymap";
 
-  /** Add / edit an app in the library: name, WM_CLASS, executable path; can be picked from the list of open windows. */
+  /** Add / edit an app in the library: name, identifier, path; can be picked from the list of open windows. */
   let {
     draft = $bindable(),
     itemId,
     onClose,
   }: { draft: Draft; itemId: string | null; onClose: (savedId: string | null) => void } = $props();
   // svelte-ignore state_referenced_locally
-  const existing = itemId
-    ? ((draft.map?.actionLibrary ?? []).find((i) => i.id === itemId) ?? null)
-    : null;
+  const existing = findLibraryItem(draft, itemId);
   const target: ApplicationTarget | null =
     existing && "application" in existing.action
       ? (existing.action as { application: { _0: ApplicationTarget } }).application._0
@@ -28,54 +24,53 @@
   let name = $state(existing?.name ?? "");
   let cls = $state(target?.bundleIdentifier ?? "");
   let path = $state(target?.path ?? "");
-  let windows = $state<WindowInfo[]>([]);
-  let listError = $state("");
+  const windows = openWindows();
   let problems = $state<string[]>([]);
-  let blocked = $state<string[]>([]);
-  onMount(async () => {
-    try {
-      const r = await api.listWindows();
-      windows = r.windows;
-      listError = r.error ?? "";
-    } catch (e) {
-      listError = String(e);
-    }
-  });
+  let blockedBy = $state<string[]>([]);
+  // What `bundleIdentifier` and `path` mean depends on the system, see docs/03-config-format.md.
+  const FIELDS = {
+    linux: { id: t("WM_CLASS"), idExample: "google-chrome", pathExample: "/usr/bin/google-chrome" },
+    macos: {
+      id: t("Bundle ID"),
+      idExample: "com.google.Chrome",
+      pathExample: "/Applications/Google Chrome.app",
+    },
+    windows: {
+      id: t("Program name"),
+      idExample: "chrome",
+      pathExample: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    },
+  }[platform()];
 
   function pick(w: WindowInfo) {
     cls = w.class;
     if (!path) path = w.exe;
     // Window titles are often long; Rust limits library item names to 80 characters.
-    if (!name.trim()) name = [...(w.title || w.class)].slice(0, 80).join("");
+    if (!name.trim()) name = windowName(w, 80);
   }
   function save() {
     const p: string[] = [];
     if (!name.trim()) p.push(t("Name is required"));
     else if ([...name.trim()].length > 80) p.push(t("Name must be 80 characters or fewer"));
-    if (!cls.trim() && !path.trim()) p.push(t("Fill in WM_CLASS or the path"));
+    if (!cls.trim() && !path.trim()) p.push(t("Fill in {field} or the path", { field: FIELDS.id }));
     problems = p;
     if (p.length) return;
-    const id = existing?.id ?? newUuid();
-    const slot = existing?.slot ?? nextSlot(draft.map!, "application");
-    if (slot === null) {
+    const target = { bundleIdentifier: cls.trim(), path: path.trim(), name: name.trim() };
+    const saved = saveLibraryItem(draft, existing, "application", name, {
+      application: { _0: target },
+    });
+    if (!saved) {
       problems = [t("At most 16 apps")];
       return;
     }
-    draft = upsertLibraryItem(draft, {
-      id,
-      name: name.trim(),
-      slot,
-      action: {
-        application: { _0: { bundleIdentifier: cls.trim(), path: path.trim(), name: name.trim() } },
-      },
-    });
-    onClose(id);
+    draft = saved.draft;
+    onClose(saved.id);
   }
   function remove() {
     if (!existing) return;
     const r = deleteLibraryItem(draft, existing.id);
     if (r.blockedBy.length) {
-      blocked = r.blockedBy;
+      blockedBy = r.blockedBy;
       return;
     }
     draft = r.draft;
@@ -94,44 +89,51 @@
     class="dialog"
     role="dialog"
     aria-modal="true"
+    use:modal={() => onClose(null)}
     aria-label={existing ? t("Edit app") : t("Add app")}
   >
     <h3>{existing ? t("Edit app") : t("Add app")}</h3>
     <label><span>{t("Name")}</span><input data-role="app-name" bind:value={name} /></label>
     <label>
-      <span>WM_CLASS</span><input
+      <span>{FIELDS.id}</span><input
         data-role="app-class"
         bind:value={cls}
-        placeholder="google-chrome"
+        placeholder={FIELDS.idExample}
       />
     </label>
     <label>
-      <span>{t("Executable path")}</span><input
+      <span>{t("Path")}</span><input
         data-role="app-path"
         bind:value={path}
-        placeholder="/usr/bin/google-chrome"
+        placeholder={FIELDS.pathExample}
       />
     </label>
     <div class="windows">
       <div class="muted">
-        {t("Pick from open windows")}{#if listError}{colon()}{listError}{/if}
+        {t("Pick from open windows")}{#if windows.error}{colon()}{windows.error}{/if}
       </div>
       <div class="list">
-        {#each windows as w (w.class)}<button data-window={w.class} onclick={() => pick(w)}>
-            <b>{w.title || w.class}</b><small>{w.class}</small>
-          </button>{/each}
-        {#if !windows.length && !listError}<span class="muted">{t("No windows found")}</span>{/if}
+        {#each windows.list as w (w.class)}
+          <AppCard
+            name={w.title || w.class}
+            id={w.class}
+            data-window={w.class}
+            onclick={() => pick(w)}
+          />
+        {/each}
+        {#if !windows.list.length && !windows.error}<span class="muted">
+            {t("No windows found")}
+          </span>{/if}
       </div>
     </div>
-    {#if problems.length}<p class="bad">{problems.join(sentenceSep())}</p>{/if}
-    {#if blocked.length}<p class="bad">
-        {t("Cannot delete, referenced by")}{colon()}{blocked.join(listSep())}
-      </p>{/if}
-    <footer>
-      {#if existing}<button class="danger" onclick={remove}>{t("Delete")}</button>{/if}
-      <button class="ghost" onclick={() => onClose(null)}>{t("Cancel")}</button>
-      <button class="primary" onclick={save}>{t("Done")}</button>
-    </footer>
+    <EditorFooter
+      {problems}
+      {blockedBy}
+      deleteLabel={t("Delete")}
+      onDelete={existing ? remove : undefined}
+      onCancel={() => onClose(null)}
+      onDone={save}
+    />
   </div>
 </div>
 
@@ -184,35 +186,8 @@
     max-height: 180px;
     overflow: auto;
   }
-  .list button {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    min-width: 150px;
-    max-width: 240px;
-  }
-  .list small {
-    color: var(--muted);
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 220px;
-  }
   .muted {
     color: var(--muted);
     font-size: 13px;
-  }
-  .bad {
-    color: var(--bad);
-    font-size: 13px;
-    margin: 0;
-  }
-  footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 6px;
   }
 </style>
