@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
-  server: { port: 5177, strictPort: true, fs: { allow: [".."] } }, // the mock in lib/tauri.ts imports ../docs/examples
+  server: { port: 5177, strictPort: true, fs: { allow: [".."] } }, // the mock in lib/mock.ts imports ../docs/examples
   build: {
     outDir: "dist",
     emptyOutDir: true,

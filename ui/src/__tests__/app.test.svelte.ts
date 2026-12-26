@@ -1,7 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { mount, unmount, flushSync } from "svelte";
 import App from "../App.svelte";
-import { api, resetMocks } from "../lib/tauri";
+import { api } from "../lib/tauri";
+import { resetMocks } from "../lib/mock";
 import { setLang } from "../lib/i18n";
 
 let app: ReturnType<typeof mount> | undefined;

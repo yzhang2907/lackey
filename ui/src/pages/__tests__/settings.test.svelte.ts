@@ -3,7 +3,8 @@ import { mount, unmount, flushSync } from "svelte";
 import Settings from "../Settings.svelte";
 import { setLang } from "../../lib/i18n";
 import type { UiSnapshot } from "../../lib/tauri";
-import { api, resetMocks } from "../../lib/tauri";
+import { api } from "../../lib/tauri";
+import { resetMocks } from "../../lib/mock";
 
 let app: ReturnType<typeof mount> | undefined;
 beforeEach(() => resetMocks());

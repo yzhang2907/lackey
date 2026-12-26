@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { api, isTauri, resetMocks } from "../tauri";
+import { api, isTauri } from "../tauri";
+import { resetMocks } from "../mock";
 
 describe("tauri bridge (mock mode in jsdom)", () => {
   it("reports no tauri and serves a keymap", async () => {

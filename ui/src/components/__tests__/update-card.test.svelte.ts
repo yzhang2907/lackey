@@ -1,13 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { mount, unmount, flushSync } from "svelte";
 import UpdateCard from "../UpdateCard.svelte";
-import {
-  api,
-  resetMocks,
-  setMockUpdate,
-  emitMockUpdate,
-  mockUpdateHandlerCount,
-} from "../../lib/tauri";
+import { api } from "../../lib/tauri";
+import { resetMocks, setMockUpdate, emitMockUpdate, mockUpdateHandlerCount } from "../../lib/mock";
 import { setLang } from "../../lib/i18n";
 
 let app: ReturnType<typeof mount> | undefined;
