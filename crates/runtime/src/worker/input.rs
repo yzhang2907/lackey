@@ -137,6 +137,20 @@ impl Worker {
         }
     }
 
+    /// Repeat the held key, on platforms where the injector has to do it.
+    pub(super) fn pump_repeat(&mut self) {
+        let Some(injector) = self.injector.as_mut() else {
+            return;
+        };
+        if let Err(e) = injector.repeat(Instant::now()) {
+            self.fail(tr!(
+                "按键重复失败：{e}",
+                "Could not repeat the held key: {e}",
+                "キーリピートを送れませんでした：{e}"
+            ));
+        }
+    }
+
     /// Release and forget all input state: close the halo, cancel actions and gestures, release all
     /// held keys. For `quarantine` see [`GestureRouter::cancel`]: use `true` while the link is up,
     /// so controls still held must be released first; use `false` on disconnect or offline, when

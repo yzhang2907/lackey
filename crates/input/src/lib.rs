@@ -9,6 +9,7 @@
 #![deny(unsafe_code)]
 
 use std::fmt;
+use std::time::Instant;
 
 use lackey_host::KeyEntry;
 use lackey_i18n::tr;
@@ -21,6 +22,8 @@ pub mod hid_usage;
 pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos;
+#[cfg(any(target_os = "macos", test))]
+mod repeat;
 #[cfg(target_os = "windows")]
 pub mod windows;
 
@@ -81,6 +84,11 @@ pub trait Injector {
     fn wheel(&mut self, vertical: i32, horizontal: i32) -> Result<(), Error>;
     /// Move the pointer relatively.
     fn pointer_move(&mut self, dx: i32, dy: i32) -> Result<(), Error>;
+    /// Send the key repeat that is due, if any; called every few tens of milliseconds. The default
+    /// does nothing, for platforms where the system repeats held keys.
+    fn repeat(&mut self, _now: Instant) -> Result<(), Error> {
+        Ok(())
+    }
 }
 
 /// Open the default backend for the current platform.

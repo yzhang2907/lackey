@@ -6,18 +6,24 @@
 //! reports an error if it is missing, rather than pretending to succeed. The system's authorization
 //! prompt appears only on the first check in the process; the runtime retries `open` later, so no
 //! restart is needed after the user grants it.
+//!
+//! The system does not repeat synthesized keys, so held keys are repeated here with the delay and
+//! rate from the user's keyboard settings.
 
-// Only the single FFI call to AXIsProcessTrustedWithOptions needs unsafe.
+// Only the FFI calls that check the permission and read the keyboard settings need unsafe.
 #![allow(unsafe_code)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
-use core_foundation::base::TCFType;
+use core_foundation::base::{CFType, CFTypeRef, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
+use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
 use core_graphics::event::{
-    CGEvent, CGEventFlags, CGEventTapLocation, CGEventType, CGMouseButton, ScrollEventUnit,
+    CGEvent, CGEventFlags, CGEventTapLocation, CGEventType, CGMouseButton, EventField,
+    ScrollEventUnit,
 };
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
 use core_graphics::geometry::CGPoint;
@@ -26,6 +32,7 @@ use lackey_i18n::tr;
 use lackey_proto::MouseCode;
 
 use crate::hid_usage::macos_keycode;
+use crate::repeat::{KeyRepeat, Timing};
 use crate::{press_order, Error, Injector, MouseButton};
 
 /// CGEvent injector.
@@ -33,6 +40,7 @@ pub struct CgEventInjector {
     source: CGEventSource,
     held_flags: CGEventFlags,
     buttons: u8,
+    repeat: KeyRepeat,
 }
 
 impl std::fmt::Debug for CgEventInjector {
@@ -73,6 +81,44 @@ pub fn accessibility_trusted(prompt: bool) -> bool {
     unsafe { AXIsProcessTrustedWithOptions(options.as_concrete_TypeRef()) }
 }
 
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    static kCFPreferencesCurrentApplication: CFStringRef;
+    fn CFPreferencesCopyAppValue(key: CFStringRef, application: CFStringRef) -> CFTypeRef;
+}
+
+/// A whole-number user preference; global settings are included in the lookup.
+fn preference(name: &'static str) -> Option<i64> {
+    let key = CFString::from_static_string(name);
+    // SAFETY: both arguments are valid CFStrings; the result is null or an object owned by the
+    // caller, which `wrap_under_create_rule` releases.
+    let value = unsafe {
+        let value =
+            CFPreferencesCopyAppValue(key.as_concrete_TypeRef(), kCFPreferencesCurrentApplication);
+        if value.is_null() {
+            return None;
+        }
+        CFType::wrap_under_create_rule(value)
+    };
+    value.downcast::<CFNumber>()?.to_i64()
+}
+
+/// The user's key repeat settings. They are stored in 1/60 s; turning key repeat off stores a very
+/// large number.
+fn repeat_timing() -> Timing {
+    let setting = |name, default| {
+        let ticks = preference(name)
+            .and_then(|n| u32::try_from(n).ok())
+            .unwrap_or(default);
+        Duration::from_secs(1) * ticks.max(1) / 60
+    };
+    // The defaults apply while the user has never changed the sliders.
+    Timing {
+        delay: setting("InitialKeyRepeat", 25),
+        interval: setting("KeyRepeat", 6),
+    }
+}
+
 impl CgEventInjector {
     /// Check the Accessibility permission and create the event source. Returns an error without the
     /// permission; the first check shows the system's authorization prompt.
@@ -97,6 +143,7 @@ impl CgEventInjector {
             source,
             held_flags: CGEventFlags::CGEventFlagNull,
             buttons: 0,
+            repeat: KeyRepeat::default(),
         })
     }
 
@@ -107,7 +154,22 @@ impl CgEventInjector {
             self.held_flags |= flag;
         } else {
             self.held_flags &= !flag;
+            self.repeat.released(entry);
         }
+        self.post_key(entry, code, down, false)?;
+        if down {
+            self.repeat.pressed(entry, repeat_timing(), Instant::now());
+        }
+        Ok(())
+    }
+
+    fn post_key(
+        &self,
+        entry: KeyEntry,
+        code: u16,
+        down: bool,
+        is_repeat: bool,
+    ) -> Result<(), Error> {
         let event = CGEvent::new_keyboard_event(self.source.clone(), code, down).map_err(|()| {
             io_err(&tr!(
                 "无法创建键盘事件",
@@ -122,6 +184,9 @@ impl CgEventInjector {
             flags |= CGEventFlags::CGEventFlagSecondaryFn;
         }
         event.set_flags(flags);
+        if is_repeat {
+            event.set_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT, 1);
+        }
         event.post(CGEventTapLocation::HID);
         Ok(())
     }
@@ -161,7 +226,7 @@ impl CgEventInjector {
             // Buttons 3–5 use OtherMouse, with the button number field starting at 2 (0 left, 1
             // right, 2 middle).
             event.set_integer_value_field(
-                core_graphics::event::EventField::MOUSE_EVENT_BUTTON_NUMBER,
+                EventField::MOUSE_EVENT_BUTTON_NUMBER,
                 i64::from(button) - 1,
             );
         }
@@ -242,5 +307,14 @@ impl Injector for CgEventInjector {
             })?;
         event.post(CGEventTapLocation::HID);
         Ok(())
+    }
+
+    fn repeat(&mut self, now: Instant) -> Result<(), Error> {
+        let Some(entry) = self.repeat.due(now) else {
+            return Ok(());
+        };
+        let code = macos_keycode(entry.code).ok_or(Error::UnmappedKey(entry.code))?;
+        self.post_key(entry, code, true, true)
+            .inspect_err(|_| self.repeat = KeyRepeat::default())
     }
 }

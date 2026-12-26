@@ -213,6 +213,7 @@ impl Worker {
                 self.refresh_layers();
             }
             self.pump_runner(now);
+            self.pump_repeat();
             if !self.paused {
                 if let Some(desired) = self.lighting.due(Instant::now()) {
                     match write_layer_lighting(transport, &desired) {
