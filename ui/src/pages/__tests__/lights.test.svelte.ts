@@ -26,8 +26,10 @@ const settle = async () => {
   for (let i = 0; i < 2; i++) await new Promise((r) => setTimeout(r, 0));
   flushSync();
 };
-async function open(example = "layer-backlight", connected = true) {
-  const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load(example)) });
+async function open(example = "layer-backlight", connected = true, edit?: (m: HostKeymap) => void) {
+  const map = load(example);
+  edit?.(map);
+  const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), map) });
   const snapshot = { ...(await api.snapshot()), connected } as UiSnapshot;
   app = mount(Lights, {
     target: document.body,
@@ -104,8 +106,25 @@ describe("Lights page", () => {
     expect(lights.map((l) => l.mode)).toEqual(["off", "off", "off", "solid"]);
     expect(q("[data-preset].on").textContent!.trim()).toBe("Knob only");
   });
+  it("offers toggle hold only for a control that has one, on any layer", async () => {
+    const press = [{ type: 2, code: 0x2c }];
+    await open("layer-backlight", true, (map) => {
+      map.layers!.find((l) => l.id === 1)!.controls = [
+        { index: 1, press, pressBehavior: "toggle" },
+      ];
+    });
+    const option = (row: number) => {
+      click(rows()[row]!.querySelector("button[data-value=press]")!);
+      return rows()[row]!.querySelector<HTMLButtonElement>("button[data-value=toggleHold]")!;
+    };
+    expect(option(2).disabled).toBe(false);
+    expect(option(3).disabled).toBe(true);
+    expect(option(3).title).toBe("Set it to Toggle hold on the Keymap page first");
+  });
   it("offers the triggers of a light once it is lit by one", async () => {
-    const draft = await open();
+    const draft = await open("layer-backlight", true, (map) => {
+      map.controls.find((c) => c.index === 1)!.pressBehavior = "toggle";
+    });
     const trigger = () => rows()[2]!.querySelector("[data-role=trigger]");
     const light = () => draft.v.map!.lighting!.lights[1];
     expect(trigger()).toBeNull();

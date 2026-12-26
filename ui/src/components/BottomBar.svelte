@@ -20,7 +20,7 @@
 <footer>
   <span class="msg" class:error>{message}</span>
   <button disabled={!dirty || saving} onclick={onRevert}>{t("Discard changes")}</button>
-  <button class="primary" disabled={!dirty || saving} onclick={onSave}>{t("Save locally")}</button>
+  <button class="primary" disabled={!dirty || saving} onclick={onSave}>{t("Save")}</button>
 </footer>
 
 <style>

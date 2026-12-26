@@ -1,5 +1,6 @@
 import type { KeyEntry } from "./keymap";
 import type { Key } from "../lib/i18n";
+import { platform } from "../lib/platform";
 
 /** The label is not stored: it depends on the language, so components call keyName(entry) when they render. */
 export type Keycap = { entry: KeyEntry };
@@ -57,7 +58,8 @@ export const CATEGORIES: Category[] = [
       kb(0x51),
       kb(0x52),
       ...range(0xe0, 0xe7),
-      kb(0x01),
+      // Windows has no Fn key code.
+      ...(platform() === "windows" ? [] : [kb(0x01)]),
     ],
   },
   {

@@ -44,9 +44,9 @@ impl Worker {
                 Ok(map) => self.set_keymap(map),
                 Err(e) => {
                     let error = tr!(
-                        "本体暂时没有回复键位（可能在待机），先用出厂映射：{e}",
-                        "The key unit did not return its keymap (it may be asleep); using the factory mapping for now: {e}",
-                        "本体からキーマップが返ってきません（スタンバイ中かもしれません）。ひとまず出荷時の割り当てを使います：{e}"
+                        "读不到设备里保存的按键，设备可能在休眠。先用默认键位：{e}",
+                        "Could not read the keys stored on the device, which may be asleep. Lackey uses the default keymap for now: {e}",
+                        "デバイスに保存されたキーを読み取れませんでした。デバイスがスリープ中の可能性があります。ひとまず既定のキーマップを使用します：{e}"
                     );
                     self.fail(error.clone());
                     self.set_keymap(HostKeymap::default_keymap());
@@ -64,9 +64,9 @@ impl Worker {
             .and_then(|()| transport.heartbeat())
         {
             self.fail(tr!(
-                "主机接管失败：{e}",
-                "Could not take control of the device: {e}",
-                "デバイスの制御を取得できませんでした：{e}"
+                "连不上设备：{e}",
+                "Could not connect to the device: {e}",
+                "デバイスに接続できませんでした：{e}"
             ));
             return Flow::Reconnect;
         }
@@ -175,9 +175,9 @@ impl Worker {
             if !self.paused && last_heartbeat.elapsed() >= HEARTBEAT_INTERVAL {
                 if let Err(e) = transport.heartbeat() {
                     self.fail(tr!(
-                        "心跳发送失败：{e}",
-                        "Could not send the heartbeat: {e}",
-                        "ハートビートを送れませんでした：{e}"
+                        "接收器断开了，请拔下来重新插上：{e}",
+                        "Lost contact with the receiver. Unplug it and plug it in again: {e}",
+                        "レシーバーとの通信が切れました。挿し直してください：{e}"
                     ));
                     return Flow::Reconnect;
                 }
@@ -200,9 +200,9 @@ impl Worker {
                 Err(e) => {
                     if !e.to_string().contains("Interrupted") {
                         self.fail(tr!(
-                            "读取接收器失败：{e}",
-                            "Could not read from the receiver: {e}",
-                            "レシーバーから読み取れませんでした：{e}"
+                            "接收器断开了，请拔下来重新插上：{e}",
+                            "Lost contact with the receiver. Unplug it and plug it in again: {e}",
+                            "レシーバーとの通信が切れました。挿し直してください：{e}"
                         ));
                         return Flow::Reconnect;
                     }
@@ -258,9 +258,9 @@ impl Worker {
                             .and_then(|()| transport.heartbeat())
                         {
                             self.fail(tr!(
-                                "重新接管失败：{e}",
-                                "Could not take control back: {e}",
-                                "制御を取り戻せませんでした：{e}"
+                                "无法唤醒设备：{e}",
+                                "Could not wake the device: {e}",
+                                "デバイスを復帰できませんでした：{e}"
                             ));
                             return Flow::Reconnect;
                         }
@@ -277,9 +277,9 @@ impl Worker {
                     Ok(false) => {}
                     Err(e) => {
                         self.fail(tr!(
-                            "监听设备活动失败：{e}",
-                            "Could not watch for device activity: {e}",
-                            "デバイスの操作を監視できませんでした：{e}"
+                            "Lackey 没法知道设备有没有被唤醒。请把接收器拔下来重新插上：{e}",
+                            "Lackey cannot tell when you wake the device. Unplug the receiver and plug it in again: {e}",
+                            "デバイスの復帰を検知できません。レシーバーを挿し直してください：{e}"
                         ));
                         watch = None;
                     }
@@ -294,9 +294,9 @@ impl Worker {
                     self.release_all_input(false);
                     if let Err(e) = transport.set_software_online(false) {
                         self.fail(tr!(
-                            "交还控制失败：{e}",
-                            "Could not hand control back: {e}",
-                            "制御を返せませんでした：{e}"
+                            "设备没能进入待机：{e}",
+                            "The device could not go idle: {e}",
+                            "デバイスをアイドルにできませんでした：{e}"
                         ));
                     }
                     self.paused = true;
@@ -307,9 +307,9 @@ impl Worker {
             }
             if last_echo.elapsed() > ECHO_TIMEOUT {
                 self.fail(tr!(
-                    "5 秒没有收到心跳回显，接收器可能已断开。",
-                    "No heartbeat echo for 5 seconds; the receiver may be disconnected.",
-                    "5 秒間ハートビートの応答がありません。レシーバーが外れた可能性があります。"
+                    "接收器断开了，请拔下来重新插上。",
+                    "Lost contact with the receiver. Unplug it and plug it in again.",
+                    "レシーバーとの通信が切れました。挿し直してください。"
                 ));
                 return Flow::Reconnect;
             }
@@ -336,9 +336,9 @@ impl Worker {
         if let Err(e) = result {
             if self.lighting.failed(Instant::now()) {
                 self.fail(tr!(
-                    "背光写入失败：{e}",
-                    "Could not write the backlight: {e}",
-                    "バックライトを書き込めませんでした：{e}"
+                    "无法更改灯光：{e}",
+                    "Could not change the lights: {e}",
+                    "ライトを変更できませんでした：{e}"
                 ));
             }
         }
@@ -360,9 +360,9 @@ impl Worker {
             }
             Err(e) => {
                 self.fail(tr!(
-                    "在线查询失败：{e}",
-                    "Online status query failed: {e}",
-                    "オンライン状態の確認に失敗しました：{e}"
+                    "查不到设备有没有开机：{e}",
+                    "Could not check whether the device is on: {e}",
+                    "デバイスの電源が入っているか確認できませんでした：{e}"
                 ));
                 false
             }

@@ -15,7 +15,7 @@
     setLighting,
     type Draft,
   } from "../model/draft";
-  import type { LightMode } from "../model/keymap";
+  import { hasToggleHold, type LightMode } from "../model/keymap";
   import { LIGHT_NAMES } from "../model/labels";
 
   /** The lights of each layer, which are part of the keymap, and the device's own switch for all of them. */
@@ -35,7 +35,7 @@
     ["breathe", "Breathe"],
   ];
   const TRIGGERS: [LightMode, Key][] = [
-    ["press", "Press"],
+    ["press", "Press|light"],
     ["toggleHold", "Toggle hold"],
     ["turn", "Turn"],
   ];
@@ -45,8 +45,13 @@
   const FIRST_TRIGGER = TRIGGERS[0]![0];
   const MODE_OPTIONS = labelled([...MODES, [FIRST_TRIGGER, "Trigger on"]]);
   const KNOB = 3;
-  const KNOB_TRIGGERS = labelled(TRIGGERS);
-  const KEY_TRIGGERS = KNOB_TRIGGERS.filter(({ value }) => value !== "turn");
+  const TRIGGER_OPTIONS = labelled(TRIGGERS);
+  const triggersOf = (light: number) =>
+    TRIGGER_OPTIONS.filter(({ value }) => light === KNOB || value !== "turn").map((o) =>
+      o.value === "toggleHold" && draft.map && !hasToggleHold(draft.map, light)
+        ? { ...o, disabled: true, title: t("Set it to Toggle hold on the Keymap page first") }
+        : o,
+    );
   const isTrigger = (mode?: LightMode) => TRIGGERS.some(([value]) => value === mode);
   const layer = $derived(draft.selection.layer);
   const lighting = $derived(draft.map ? effectiveLighting(draft.map, layer) : null);
@@ -96,11 +101,11 @@
           />
         </label>
       {/if}
-      <label>
-        {t("Lights")}
+      <label title={t("Applies to every layer right away")}>
+        {t("All lights")}
         <Switch
           role="lights"
-          label={t("Lights")}
+          label={t("All lights")}
           checked={device?.mode === BY_LAYER}
           disabled={!online || !device || busy}
           onChange={setLights}
@@ -126,7 +131,7 @@
             <Segmented
               dense
               role="trigger"
-              options={i === KNOB ? KNOB_TRIGGERS : KEY_TRIGGERS}
+              options={triggersOf(i)}
               value={light.mode}
               onSelect={(mode) => setMode(i, mode)}
             />

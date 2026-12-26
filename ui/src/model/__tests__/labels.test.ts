@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { keyName, actionLabel, CONTROL_NAMES } from "../labels";
+import { keyName, actionLabel, storedKeyLabel, CONTROL_NAMES } from "../labels";
 import { setLang } from "../../lib/i18n";
 
 describe("labels", () => {
@@ -16,19 +16,24 @@ describe("labels", () => {
         { type: 2, code: 0xe3 },
         { type: 2, code: 0x04 },
       ]),
-    ).toBe("⌘A");
+    ).toBe("Super + A");
     expect(actionLabel(null, [{ type: 2, code: 0 }])).toBe("无");
     expect(actionLabel({ pointerMove: { _0: { dx: 0, dy: 40 } } })).toBe("指针 ↓40");
     expect(actionLabel({ scroll: { _0: { dx: 0, dy: 3 } } })).toBe("滚动 ↓3");
     expect(actionLabel({ scroll: { _0: { dx: -2, dy: 0 } } })).toBe("滚动 ←2");
-    expect(actionLabel({ momentaryLayer: { _0: 1 } })).toBe("按住时用层 1");
-    expect(actionLabel({ toggleLayer: { _0: 2 } })).toBe("开关层 2");
-    expect(actionLabel({ toLayer: { _0: 0 } })).toBe("切换到层 0");
-    expect(actionLabel({ oneShotLayer: { _0: 3 } })).toBe("下次按键用层 3");
+    expect(actionLabel({ momentaryLayer: { _0: 1 } })).toBe("按住时用第 1 层");
+    expect(actionLabel({ toggleLayer: { _0: 2 } })).toBe("开关第 2 层");
+    expect(actionLabel({ toLayer: { _0: 0 } })).toBe("切换到第 0 层");
+    expect(actionLabel({ oneShotLayer: { _0: 3 } })).toBe("下次按键用第 3 层");
     expect(
       actionLabel({ halo: { _0: "main" } }, null, [{ id: "main", name: "Main menu", options: [] }]),
     ).toBe("光环「Main menu」");
-    expect(actionLabel({ futureAction: { _0: 1 } } as any)).toBe("复杂动作");
+    expect(actionLabel({ futureAction: { _0: 1 } } as any)).toBe("其他动作");
+  });
+  it("shows a key cleared on the device as None", () => {
+    setLang("en");
+    expect(storedKeyLabel([[2, 0x01]])).toBe("None");
+    expect(storedKeyLabel([[2, 0x04]])).toBe("A");
   });
   it("resolves library references to the item's name", () => {
     setLang("zh");
@@ -88,9 +93,9 @@ describe("labels", () => {
   it("speaks English when the UI language is English", () => {
     setLang("en");
     try {
-      expect(keyName({ type: 7, code: 6 })).toBe("Wheel ↓");
+      expect(keyName({ type: 7, code: 6 })).toBe("Wheel down");
       expect(keyName({ type: 2, code: 0xe0 })).toBe("Left Control");
-      expect(keyName({ type: 2, code: 0x01 })).toBe("Invalid");
+      expect(keyName({ type: 2, code: 0x01 })).toBe("Fn");
       expect(actionLabel(null, [{ type: 2, code: 0 }])).toBe("None");
       expect(actionLabel({ pointerMove: { _0: { dx: 0, dy: 40 } } })).toBe("Pointer ↓40");
       expect(actionLabel({ scroll: { _0: { dx: 0, dy: -5 } } })).toBe("Scroll ↑5");
@@ -103,7 +108,7 @@ describe("labels", () => {
       expect(
         actionLabel({ application: { _0: { name: "Chrome", path: "", bundleIdentifier: "" } } }),
       ).toBe("Switch to Chrome");
-      expect(actionLabel({ futureAction: { _0: 1 } } as any)).toBe("Complex action");
+      expect(actionLabel({ futureAction: { _0: 1 } } as any)).toBe("Other action");
     } finally {
       setLang("en");
     }

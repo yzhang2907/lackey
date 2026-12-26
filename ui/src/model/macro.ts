@@ -21,14 +21,14 @@ export function macroProblems(name: string, steps: MacroStep[]): string[] {
   else if ([...n].length > 80) p.push(t("Name must be 80 characters or fewer"));
   if (!steps.length) p.push(t("At least one step is required"));
   if (steps.length > 32) {
-    p.push(t("At most 32 steps"));
+    p.push(t("A macro can have at most 32 steps"));
     return p;
   }
   steps.forEach((s, i) => {
     if ("delay" in s) {
       const d = s.delay._0;
       if (!Number.isFinite(d) || d < 0.05 || d > 10)
-        p.push(t("Step {n}: the wait must be 0.05–10 s", { n: i + 1 }));
+        p.push(t("Step {n}: the wait must be 0.05 to 10 s", { n: i + 1 }));
     }
     if ("keyboard" in s && !s.keyboard._0.length) p.push(t("Step {n} has no keys", { n: i + 1 }));
   });

@@ -35,8 +35,8 @@ describe("Keymap page stage", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("Enter");
     expect(text).toContain(`Halo “${load().halos![0]!.name}”`);
-    expect(text).toContain("Wheel ↓");
-    expect(text).toContain("Wheel ↑");
+    expect(text).toContain("Wheel down");
+    expect(text).toContain("Wheel up");
     // The cards follow the device from top to bottom: knob, top key, middle key, bottom key.
     const cards = [...document.querySelectorAll(".cards .card")];
     expect(cards).toHaveLength(4);

@@ -25,7 +25,7 @@
     <div class="bad" role="alert">
       {#if problems.length}<p>{problems.join(sentenceSep())}</p>{/if}
       {#if blockedBy.length}
-        <p>{t("Cannot delete, referenced by")}{colon()}{blockedBy.join(listSep())}</p>
+        <p>{t("Cannot delete, used by")}{colon()}{blockedBy.join(listSep())}</p>
       {/if}
     </div>
   {/if}

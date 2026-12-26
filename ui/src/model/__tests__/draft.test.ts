@@ -318,9 +318,9 @@ describe("draft halos", () => {
     m.halos![1]!.name = "More";
     try {
       setLang("zh");
-      expect(haloReferences(m, "main")).toEqual(["旋钮按下 › 单击", "光环「More」槽位 2"]);
+      expect(haloReferences(m, "main")).toEqual(["旋钮按下 › 单击", "光环「More」的选项 2"]);
       setLang("ja");
-      expect(haloReferences(m, "main")).toEqual(["ノブ押下 › 押す", "ハロー「More」のスロット 2"]);
+      expect(haloReferences(m, "main")).toEqual(["ノブ押し込み › 押す", "ハロー「More」の項目 2"]);
     } finally {
       setLang("en");
     }

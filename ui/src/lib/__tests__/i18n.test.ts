@@ -69,6 +69,17 @@ describe("i18n", () => {
       setLang("en");
     }
   });
+  it("tells apart the meanings of one English word, without showing the context", () => {
+    try {
+      setLang("en");
+      expect(t("Press|light")).toBe("Press");
+      setLang("zh");
+      expect(t("Press")).toBe("单击");
+      expect(t("Press|light")).toBe("按下");
+    } finally {
+      setLang("en");
+    }
+  });
   it("fills placeholders, leaving braces and dollar signs in values alone", () => {
     try {
       setLang("en");

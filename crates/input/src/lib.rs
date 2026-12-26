@@ -42,19 +42,19 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Unsupported(platform) => f.write_str(&tr!(
-                "{platform} 上的输入注入后端尚未实现",
-                "Input injection is not implemented on {platform} yet",
-                "{platform} では入力の送出がまだ実装されていません"
+                "Lackey 暂不支持在 {platform} 上发送按键",
+                "Lackey cannot send keys on {platform} yet",
+                "Lackey はまだ {platform} でのキー送信に対応していません"
             )),
             Error::UnmappedKey(code) => f.write_str(&tr!(
-                "键码 0x{code:02X} 没有对应的平台按键",
-                "Keycode 0x{code:02X} has no matching key on this platform",
-                "キーコード 0x{code:02X} に対応するキーがこのプラットフォームにありません"
+                "这个系统上没有键码 0x{code:02X} 对应的按键",
+                "This system has no key for code 0x{code:02X}",
+                "キーコード 0x{code:02X} に対応するキーがこの OS にはありません"
             )),
             Error::Io(e) => f.write_str(&tr!(
-                "输入注入失败：{e}",
+                "没能把操作发给系统：{e}",
                 "Could not send input: {e}",
-                "入力を送れませんでした：{e}"
+                "入力を送信できませんでした：{e}"
             )),
         }
     }

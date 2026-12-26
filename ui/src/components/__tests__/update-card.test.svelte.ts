@@ -63,7 +63,7 @@ describe("update card", () => {
   it("explains unsupported bundles", async () => {
     setMockUpdate({ state: "unsupported", reason: "bundle" });
     await render();
-    expect(text()).toContain("Automatic updates are not supported for this install type");
+    expect(text()).toContain("This installation cannot update itself");
   });
   it("auto-check toggle writes settings", async () => {
     const spy = vi.spyOn(api, "setSettings");

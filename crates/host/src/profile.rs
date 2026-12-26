@@ -26,9 +26,9 @@ impl HostProfile {
     pub fn validate(&self) -> Result<(), Error> {
         if !is_uuid(&self.id) {
             return Err(Error::Json(tr!(
-                "配置标识不是 UUID",
-                "the config ID is not a UUID",
-                "設定の ID が UUID ではありません"
+                "键位的 ID 不是 UUID",
+                "the keymap ID is not a UUID",
+                "キーマップの ID が UUID ではありません"
             )));
         }
         if self.name.trim().is_empty() || self.name.chars().count() > 80 {

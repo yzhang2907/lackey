@@ -22,29 +22,29 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
             Error::InvalidFrame => tr!(
-                "设备报文格式无效",
-                "Invalid device frame",
-                "デバイスのフレーム形式が不正です"
+                "Lackey 读不懂设备发来的数据",
+                "The device sent something Lackey does not understand",
+                "デバイスから不明なデータを受信しました"
             ),
             Error::RequestTooLong => tr!(
-                "请求超过 64 字节明文上限",
-                "Request exceeds the 64-byte plaintext limit",
-                "リクエストが平文 64 バイトの上限を超えています"
+                "要发送的内容太长，超过了 64 字节",
+                "Lackey tried to send more than the 64 bytes the device accepts",
+                "送信データが 64 バイトの上限を超えています"
             ),
             Error::InvalidEntries => tr!(
-                "按键配置条目不完整或格式无效",
-                "Key table entries are incomplete or invalid",
-                "キー設定のエントリが不完全か不正です"
+                "按键设置不完整或格式不对",
+                "The list of keys is incomplete or not valid",
+                "キーの設定データが不完全か、正しくありません"
             ),
             Error::InvalidControl => tr!(
-                "控件编号超出可写范围",
-                "Control index is outside the writable range",
-                "コントロール番号が書き込み可能な範囲外です"
+                "控件编号超出范围",
+                "The device has no control with this number",
+                "コントロール番号が書き込める範囲を超えています"
             ),
             Error::UnsupportedKey => tr!(
-                "此键码尚未确认可用",
-                "This keycode has not been confirmed to work",
-                "このキーコードは動作確認されていません"
+                "暂不支持这个键码",
+                "This key is not known to work on the device",
+                "このキーコードは動作が確認されていません"
             ),
         };
         f.write_str(&text)

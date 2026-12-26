@@ -28,7 +28,7 @@
 
   function pickAction(a: HostAction) {
     if (!haloActionAllowed(a, id)) {
-      problems = [t("A halo option cannot use the library, a layer switch or this halo itself")];
+      problems = [t("A slot cannot switch layers or open its own halo")];
       return;
     }
     const s = slots.map((x) => ({ ...x }));

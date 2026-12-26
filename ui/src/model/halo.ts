@@ -31,7 +31,7 @@ export function haloProblems(name: string, slots: Slot[]): string[] {
   const n = name.trim();
   if (!n) problems.push(t("Name is required"));
   else if ([...n].length > 80) problems.push(t("Name must be 80 characters or fewer"));
-  if (!slots.some((s) => s.action)) problems.push(t("At least one option is required"));
+  if (!slots.some((s) => s.action)) problems.push(t("At least one slot needs an action"));
   slots.forEach((s, i) => {
     if (!s.action) return;
     if (!s.label.trim()) problems.push(t("Slot {n} has an action but no name", { n: i + 1 }));

@@ -36,17 +36,17 @@ describe("Keymap save and revert", () => {
       },
     });
     flushSync();
-    expect(byText("Save locally")!.disabled).toBe(true);
+    expect(byText("Save")!.disabled).toBe(true);
     byText("Esc")!.click();
     flushSync();
-    expect(byText("Save locally")!.disabled).toBe(false);
+    expect(byText("Save")!.disabled).toBe(false);
     byText("Discard changes")!.click();
     flushSync();
     expect(draft.v.dirty).toBe(false);
     expect(controlAt(draft.v.map!, 0, 0)!.press).toEqual(load().controls[0]!.press);
     byText("Esc")!.click();
     flushSync();
-    byText("Save locally")!.click();
+    byText("Save")!.click();
     await tick();
     await tick();
     flushSync();

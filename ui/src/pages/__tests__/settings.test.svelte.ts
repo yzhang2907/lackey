@@ -56,7 +56,7 @@ describe("Settings page", () => {
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
     const text = document.body.textContent ?? "";
-    expect(text).toMatch(/Key unit\s*4\.4\.2\s*Receiver\s*4\.4\.2/);
+    expect(text).toMatch(/Device\s*4\.4\.2\s*Receiver\s*4\.4\.2/);
     expect(text).not.toContain("Connection help");
     expect(text).toContain("/tmp/keymap.json");
     expect(q<HTMLSelectElement>("select[data-role=idle]").value).toBe("5");
@@ -106,7 +106,7 @@ describe("Settings page", () => {
     q<HTMLButtonElement>("button[data-role=default-input]").click();
     await settle();
     // A long source name would squash the button: the row shows only the result, and the full name goes in the title.
-    expect(document.body.textContent).toContain("Set as the system default input");
+    expect(document.body.textContent).toContain("This is now the default microphone");
     expect(document.body.textContent).not.toContain("AU05");
     expect(q<HTMLElement>("[data-role=audio-source]").title).toContain("AU05");
     vi.spyOn(api, "setDefaultAudioInput").mockRejectedValue("No Vibe Key microphone found");
@@ -132,7 +132,7 @@ describe("Settings page", () => {
     expect(document.querySelector("[role=dialog]")).toBeNull();
     expect(write).not.toHaveBeenCalled();
     await clickAndConfirm("button[data-role=write-device]");
-    expect(document.body.textContent).toContain("Top key: written");
+    expect(document.body.textContent).toContain("Top key: copied");
   });
   it("writes halo and close-to-tray settings through the bridge", async () => {
     setLang("en");
@@ -165,7 +165,7 @@ describe("Settings page", () => {
     await settle();
     await clickAndConfirm("button[data-role=load-default]");
     expect(replaced).toHaveLength(1);
-    expect(document.body.textContent).toContain("Keymap file replaced");
+    expect(document.body.textContent).toContain("Keymap replaced");
     vi.spyOn(api, "importKeymap").mockResolvedValue(null);
     await clickAndConfirm("button[data-role=import]");
     expect(replaced).toHaveLength(1);

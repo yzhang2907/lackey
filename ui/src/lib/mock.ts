@@ -155,7 +155,7 @@ export const mock: Backend = {
     setNoiseReduction: async (level) => (state.power.noiseReduction = level),
     setDefaultAudioInput: async () => "alsa_input.usb-AU05_mock-00.analog-stereo",
     readDeviceKeys: async () => clone(FACTORY),
-    writeDeviceKeys: async () => ["Top key: written", "Middle key: written"],
+    writeDeviceKeys: async () => ["Top key: copied", "Middle key: copied"],
     importKeymap: async () => clone(state.keymap),
     exportKeymap: async () => "/tmp/keymap.json",
     loadDefaultKeymap: async () => clone((state.keymap = factoryKeymap())),

@@ -29,9 +29,9 @@ pub(crate) fn get_keymap(state: State<'_, App>) -> Result<serde_json::Value, Str
     let service = guard.as_ref().ok_or_else(service_not_running)?;
     let map = service.snapshot().keymap.ok_or_else(|| {
         tr!(
-            "还没有键位（等待接收器）",
+            "还没有读到键位，正在等接收器",
             "No keymap yet (waiting for the receiver)",
-            "まだキーマップがありません（レシーバー待ち）"
+            "まだキーマップがありません（レシーバーの接続待ち）"
         )
     })?;
     let bytes = map.to_json().map_err(|e| e.to_string())?;
@@ -85,9 +85,9 @@ pub(crate) fn startup_keymap(path: &Path) -> (Option<HostKeymap>, Option<String>
             (
                 None,
                 Some(tr!(
-                    "启动时读不了键位文件 {path}：{e}。现在用的是设备里的键位；原文件没动，在键位页保存时会先把它备份。",
-                    "Could not read the keymap file {path} at startup: {e}. Lackey is using the keys stored on the device; the file is untouched and will be backed up before you save on the Keymap page.",
-                    "起動時にキーマップファイル {path} を読み込めませんでした：{e}。いまはデバイスに保存されたキーを使っています。元のファイルはそのままで、キーマップ画面で保存するときに先にバックアップします。"
+                    "启动时没能读取键位文件 {path}：{e}。会先用设备里保存的按键。原文件没有改动，保存新键位时会先备份。",
+                    "Could not read the keymap file {path} at startup: {e}. Lackey will use the keys stored on the device for now. The file was not changed, and Lackey makes a backup of it when you save a new keymap.",
+                    "起動時にキーマップファイル {path} を読み込めませんでした：{e}。ひとまずデバイスに保存されたキーを使います。元のファイルは変更していません。新しいキーマップを保存するときは、先にバックアップを作成します。"
                 )),
             )
         }
@@ -103,14 +103,18 @@ fn install_keymap(state: &App, map: HostKeymap) -> Result<serde_json::Value, Str
     let guard = state.service.lock().map_err(|e| e.to_string())?;
     let service = guard.as_ref().ok_or_else(|| {
         tr!(
-            "设备服务未运行，文件未改动",
-            "The device service is not running; the file was not changed",
-            "デバイスサービスが動いていないため、ファイルは変更していません"
+            "Lackey 没连上设备，文件没有改动。请重启 Lackey。",
+            "Lackey is not talking to the device, so the file was not changed. Restart Lackey.",
+            "デバイスと通信できていないため、ファイルは変更していません。Lackey を再起動してください。"
         )
     })?;
     let normalized = write_keymap_file(&state.config_path, &map)?;
     if !service.send(Command::SetKeymap(map)) {
-        return Err(tr!("文件已替换，但设备线程已退出；重启 Lackey 后生效", "The file was replaced, but the device thread has stopped; restart Lackey to apply it", "ファイルは置き換えましたが、デバイスのスレッドが停止しています。Lackey を再起動すると反映されます"));
+        return Err(tr!(
+            "文件已替换，重启 Lackey 后生效。",
+            "The file was replaced. Restart Lackey to use it.",
+            "ファイルを置き換えました。反映するには Lackey を再起動してください。"
+        ));
     }
     Ok(normalized)
 }
@@ -155,9 +159,9 @@ fn backup_unreadable_keymap(path: &Path) -> Result<PathBuf, String> {
     let fail = |e: std::io::Error| {
         let path = path.display();
         tr!(
-            "{path} 读不了，备份它失败，没有覆盖：{e}",
-            "{path} could not be read and backing it up failed, so it was not overwritten: {e}",
-            "{path} を読み込めず、バックアップにも失敗したため上書きしていません：{e}"
+            "{path} 读不了，备份也失败了，所以没有覆盖：{e}",
+            "{path} could not be read or backed up, so it was not overwritten: {e}",
+            "{path} を読み込めず、バックアップもできなかったため、上書きしませんでした：{e}"
         )
     };
     let bytes = std::fs::read(path).map_err(fail)?;
@@ -213,9 +217,9 @@ pub(crate) async fn import_keymap(
     if size > 1 << 20 {
         let path = path.display();
         return Err(tr!(
-            "{path} 太大（{size} 字节），不像键位文件",
+            "{path} 太大（{size} 字节），应该不是键位文件",
             "{path} is too large ({size} bytes) to be a keymap file",
-            "{path} は大きすぎます（{size} バイト）。キーマップファイルではなさそうです"
+            "{path} はキーマップファイルとしては大きすぎます（{size} バイト）"
         ));
     }
     let bytes = std::fs::read(&path).map_err(|e| {
@@ -253,9 +257,9 @@ pub(crate) async fn export_keymap(
     let target = file.into_path().map_err(|e| e.to_string())?;
     if !state.config_path.exists() {
         return Err(tr!(
-            "还没有键位文件：先在键位页保存一次",
+            "还没有键位文件，请先在「键位」页保存一次",
             "No keymap file yet: save once on the Keymap page first",
-            "まだキーマップファイルがありません。先にキーマップ画面で一度保存してください"
+            "まだキーマップファイルがありません。先に「キーマップ」画面で一度保存してください"
         ));
     }
     std::fs::copy(&state.config_path, &target).map_err(|e| {

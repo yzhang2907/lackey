@@ -14,7 +14,7 @@ export type MacroStep = Tagged<{
 }>;
 /**
  * The known actions. A keymap written by a newer version may hold others; they
- * are kept as they are and shown as "Complex action".
+ * are kept as they are and shown as "Other action".
  */
 export type HostAction = Tagged<{
   keyboard: KeyEntry[];
@@ -88,6 +88,17 @@ export function effectiveLong(c: ControlActionMap): HostAction | null {
 }
 export const effectiveAction = (c: ControlActionMap, g: Gesture): HostAction | null =>
   g === "press" ? effectivePress(c) : g === "double" ? effectiveDouble(c) : effectiveLong(c);
+/** Whether a control has a toggle hold on any layer: it outlives layer changes, so all of them count. */
+export const hasToggleHold = (map: HostKeymap, index: number): boolean =>
+  [map, ...(map.layers ?? [])].some(({ controls }) =>
+    controls.some(
+      (c) =>
+        c.index === index &&
+        (c.pressBehavior === "toggle" ||
+          (c.doublePressBehavior === "toggle" && !!effectiveDouble(c)) ||
+          (c.longPressBehavior === "toggle" && !!effectiveLong(c))),
+    ),
+  );
 export const isRotation = (index: number) => index === 4 || index === 5;
 
 /** The four layer-switch actions; in QMK terms MO, TG, TO and OSL. */

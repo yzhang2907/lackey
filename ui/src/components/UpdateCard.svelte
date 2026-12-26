@@ -31,7 +31,7 @@
           ? t("Lackey does not look for updates yet")
           : us.reason === "fromSource"
             ? t("Running from source; updates are not automatic")
-            : t("Automatic updates are not supported for this install type");
+            : t("This installation cannot update itself");
       case "checking":
         return t("Checking…");
       case "upToDate":

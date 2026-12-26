@@ -125,9 +125,9 @@ impl Worker {
                     Ok(i) => i,
                     Err(e) => {
                         let error = tr!(
-                            "输入注入不可用，改为只记录：{e}",
-                            "Input injection unavailable; key events are only logged: {e}",
-                            "入力を送れないため、記録のみ行います：{e}"
+                            "Lackey 无法发送按键，设备暂时用不了：{e}",
+                            "Lackey cannot send keys, so the device does nothing for now: {e}",
+                            "Lackey からキーを送信できないため、現在デバイスは使えません：{e}"
                         );
                         self.fail(error.clone());
                         self.injector_retry = Some(InjectorRetry {
@@ -146,9 +146,9 @@ impl Worker {
                 Ok(api) => api,
                 Err(e) => {
                     self.fail(tr!(
-                        "HID 初始化失败：{e}",
-                        "HID initialization failed: {e}",
-                        "HID の初期化に失敗しました：{e}"
+                        "查找 USB 接收器时出错：{e}",
+                        "Could not look for the receiver on USB: {e}",
+                        "USB のレシーバーを検索できませんでした：{e}"
                     ));
                     if self.wait_or_stop(RETRY_INTERVAL) {
                         break;
@@ -172,9 +172,9 @@ impl Worker {
                 Ok(t) => t,
                 Err(e) => {
                     self.fail(tr!(
-                        "打开接收器失败：{e}",
+                        "连不上接收器：{e}",
                         "Could not open the receiver: {e}",
-                        "レシーバーを開けませんでした：{e}"
+                        "レシーバーに接続できませんでした：{e}"
                     ));
                     if self.wait_or_stop(RETRY_INTERVAL) {
                         break;

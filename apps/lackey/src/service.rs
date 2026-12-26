@@ -91,9 +91,9 @@ pub(crate) fn ask<T: Send + 'static>(
     rx.recv_timeout(std::time::Duration::from_secs(secs))
         .map_err(|_| {
             tr!(
-                "设备没有在限定时间内回复",
+                "设备没有响应",
                 "The device did not reply in time",
-                "デバイスが時間内に応答しませんでした"
+                "デバイスから応答がありませんでした"
             )
         })
 }
@@ -101,17 +101,17 @@ pub(crate) fn ask<T: Send + 'static>(
 /// Common error for commands when the device service is not up (or is restarting).
 pub(crate) fn service_not_running() -> String {
     tr!(
-        "设备服务未运行",
-        "The device service is not running",
-        "デバイスサービスが動いていません"
+        "Lackey 没连上设备，请重启 Lackey。",
+        "Lackey is not talking to the device. Restart Lackey.",
+        "デバイスと通信できていません。Lackey を再起動してください。"
     )
 }
 
 /// Common error when the device thread has exited and commands cannot be sent.
-pub(crate) fn device_thread_stopped() -> String {
+fn device_thread_stopped() -> String {
     tr!(
-        "设备线程已退出",
-        "The device thread has stopped",
-        "デバイスのスレッドが停止しています"
+        "Lackey 和设备断开了，请重启 Lackey。",
+        "Lackey stopped talking to the device. Restart Lackey.",
+        "デバイスとの通信が止まりました。Lackey を再起動してください。"
     )
 }

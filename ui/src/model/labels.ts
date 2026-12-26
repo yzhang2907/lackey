@@ -1,3 +1,4 @@
+import { platform, type Platform } from "../lib/platform";
 import type { HostAction, KeyEntry, Halo, NamedHostAction } from "./keymap";
 import { t, type Key } from "../lib/i18n";
 
@@ -59,19 +60,16 @@ const SPECIAL: Record<number, string> = {
   0x62: "KP 0",
   0x63: "KP .",
   0x65: "Menu",
+  // An error code in the HID standard, which Lackey sends as Fn.
+  0x01: "Fn",
 };
 /** Key names that are translated. */
 const TRANSLATED: Record<number, Key> = {
   0x00: "None",
-  0x01: "Invalid",
   0xe0: "Left Control",
   0xe1: "Left Shift",
-  0xe2: "Left Alt",
-  0xe3: "Left Super",
   0xe4: "Right Control",
   0xe5: "Right Shift",
-  0xe6: "Right Alt",
-  0xe7: "Right Super",
 };
 const MOUSE: Key[] = [
   "Left button",
@@ -79,10 +77,29 @@ const MOUSE: Key[] = [
   "Middle button",
   "Mouse 4",
   "Mouse 5",
-  "Wheel ↑",
-  "Wheel ↓",
+  "Wheel up",
+  "Wheel down",
 ];
-const MOD_SYMBOL: Record<number, string> = { 0xe0: "⌃", 0xe1: "⇧", 0xe2: "⌥", 0xe3: "⌘" };
+/** The modifiers whose names depend on the system, and the short names of the left ones in a combo. */
+const MODIFIERS: Record<Platform, { names: Record<number, Key>; short: Record<number, string> }> = {
+  macos: {
+    names: {
+      0xe2: "Left Option",
+      0xe3: "Left Command",
+      0xe6: "Right Option",
+      0xe7: "Right Command",
+    },
+    short: { 0xe0: "⌃", 0xe1: "⇧", 0xe2: "⌥", 0xe3: "⌘" },
+  },
+  windows: {
+    names: { 0xe2: "Left Alt", 0xe3: "Left Win", 0xe6: "Right Alt", 0xe7: "Right Win" },
+    short: { 0xe0: "Ctrl + ", 0xe1: "Shift + ", 0xe2: "Alt + ", 0xe3: "Win + " },
+  },
+  linux: {
+    names: { 0xe2: "Left Alt", 0xe3: "Left Super", 0xe6: "Right Alt", 0xe7: "Right Super" },
+    short: { 0xe0: "Ctrl + ", 0xe1: "Shift + ", 0xe2: "Alt + ", 0xe3: "Super + " },
+  },
+};
 
 export function keyName(e: KeyEntry): string {
   if (e.type === 7)
@@ -91,7 +108,8 @@ export function keyName(e: KeyEntry): string {
       : `${t("Mouse")} 0x${e.code.toString(16).padStart(2, "0")}`;
   if (e.type !== 2) return `${t("type ")}${e.type} 0x${e.code.toString(16).padStart(2, "0")}`;
   const c = e.code;
-  if (TRANSLATED[c]) return t(TRANSLATED[c]!);
+  const name = TRANSLATED[c] ?? MODIFIERS[platform()].names[c];
+  if (name) return t(name);
   if (SPECIAL[c]) return SPECIAL[c]!;
   if (c >= 0x04 && c <= 0x1d) return String.fromCharCode(65 + c - 4);
   if (c >= 0x1e && c <= 0x27) return String((c - 0x1d) % 10);
@@ -104,15 +122,24 @@ export function keyName(e: KeyEntry): string {
 export function entriesLabel(entries: KeyEntry[]): string {
   const active = entries.filter((e) => !(e.type === 2 && e.code === 0));
   if (!active.length) return t("None");
+  const { short } = MODIFIERS[platform()];
   const mods = active
-    .filter((e) => e.type === 2 && MOD_SYMBOL[e.code])
-    .map((e) => MOD_SYMBOL[e.code])
+    .filter((e) => e.type === 2 && short[e.code])
+    .map((e) => short[e.code])
     .join("");
   const rest = active
-    .filter((e) => !(e.type === 2 && MOD_SYMBOL[e.code]))
+    .filter((e) => !(e.type === 2 && short[e.code]))
     .map(keyName)
     .join(" + ");
-  return mods && rest ? `${mods}${rest}` : mods || rest;
+  // Modifiers alone have nothing to be joined to.
+  return rest ? mods + rest : mods.replace(/ \+ $/, "");
+}
+
+/** The label of a key stored on the device, where a lone 0x01 means that no key is stored. */
+export function storedKeyLabel(entries: [type: number, code: number][]): string {
+  const [first] = entries;
+  if (entries.length === 1 && first![0] === 2 && first![1] === 0x01) return t("None");
+  return entriesLabel(entries.map(([type, code]) => ({ type, code })));
 }
 
 /** Writes a delta as direction arrows plus values, e.g. `→20 ↓5`; shared by pointer moves and scrolling. */
@@ -155,5 +182,5 @@ export function actionLabel(
     const id = a.halo._0;
     return t("Halo “{name}”", { name: halos?.find((h) => h.id === id)?.name ?? id });
   }
-  return t("Complex action");
+  return t("Other action");
 }

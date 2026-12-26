@@ -19,10 +19,30 @@
     onCount: (n: number) => void;
   } = $props();
   const options = $derived([
-    ...(allowHold ? [{ value: "hold" as const, label: t("Hold") }] : []),
-    ...(allowToggle ? [{ value: "toggle" as const, label: t("Toggle hold") }] : []),
-    { value: "tap" as const, label: t("Tap once") },
-    { value: "burst" as const, label: t("Burst") },
+    ...(allowHold
+      ? [
+          {
+            value: "hold" as const,
+            label: t("Hold"),
+            title: t("Held for as long as you hold the button"),
+          },
+        ]
+      : []),
+    ...(allowToggle
+      ? [
+          {
+            value: "toggle" as const,
+            label: t("Toggle hold"),
+            title: t("Held until you press the button again"),
+          },
+        ]
+      : []),
+    {
+      value: "tap" as const,
+      label: t("Tap once"),
+      title: t("Pressed once, however long you hold the button"),
+    },
+    { value: "burst" as const, label: t("Burst"), title: t("Pressed several times in a row") },
   ]);
 </script>
 
@@ -34,7 +54,7 @@
           <Icon name="minus" size={14} />
         </button>
         {count}
-        {t("×")}
+        {t("x")}
         <button class="ghost small square" aria-label="+" onclick={() => onCount(count + 1)}>
           <Icon name="plus" size={14} />
         </button>

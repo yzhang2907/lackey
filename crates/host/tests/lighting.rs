@@ -56,7 +56,7 @@ fn brightness_above_20_is_rejected() {
     // The text follows the UI language, and is English when none is set
     assert_eq!(
         Error::InvalidLightingCount.to_string(),
-        "A backlight entry must cover four lights."
+        "The light settings of a layer must include all four lights."
     );
 }
 

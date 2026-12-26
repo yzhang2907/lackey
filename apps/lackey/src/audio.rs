@@ -17,16 +17,16 @@ fn vibe_source_from_pactl(ok: bool, stdout: &str, stderr: &str) -> Result<String
     if !ok {
         let stderr = stderr.trim();
         return Err(tr!(
-            "pactl 失败：{stderr}",
-            "pactl failed: {stderr}",
-            "pactl が失敗しました：{stderr}"
+            "查找麦克风失败（pactl）：{stderr}",
+            "Could not look for microphones (pactl): {stderr}",
+            "マイクを検索できませんでした（pactl）：{stderr}"
         ));
     }
     pick_vibe_source(stdout).ok_or_else(|| {
         tr!(
-            "没有找到 Vibe Key 的麦克风（本体开着吗？）",
-            "Vibe Key microphone not found (is the key unit on?)",
-            "Vibe Key のマイクが見つかりません（本体の電源は入っていますか？）"
+            "没找到设备的麦克风。请先打开设备电源，再试一次。",
+            "The device's microphone was not found. Turn the device on and try again.",
+            "デバイスのマイクが見つかりません。デバイスの電源を入れて、もう一度お試しください。"
         )
     })
 }
@@ -40,9 +40,9 @@ pub(crate) async fn set_default_audio_input() -> Result<String, String> {
             .output()
             .map_err(|e| {
                 tr!(
-                    "找不到 pactl：{e}",
-                    "pactl not found: {e}",
-                    "pactl が見つかりません：{e}"
+                    "无法运行 pactl，设置默认麦克风需要用到它：{e}",
+                    "Could not run pactl, which is needed to set the default microphone: {e}",
+                    "既定のマイクの設定に必要な pactl を実行できませんでした：{e}"
                 )
             })?;
         let name = vibe_source_from_pactl(
@@ -58,9 +58,9 @@ pub(crate) async fn set_default_audio_input() -> Result<String, String> {
             let stderr = String::from_utf8_lossy(&out.stderr);
             let stderr = stderr.trim();
             return Err(tr!(
-                "pactl set-default-source 失败：{stderr}",
-                "pactl set-default-source failed: {stderr}",
-                "pactl set-default-source が失敗しました：{stderr}"
+                "设置默认麦克风失败：{stderr}",
+                "Could not set the default microphone (pactl): {stderr}",
+                "既定のマイクに設定できませんでした（pactl）：{stderr}"
             ));
         }
         Ok(name)
@@ -94,7 +94,10 @@ mod tests {
         // No language is set in tests, so backend messages are in the default English
         assert_eq!(
             vibe_source_from_pactl(false, "", "Connection failure: Connection refused\n"),
-            Err("pactl failed: Connection failure: Connection refused".to_string())
+            Err(
+                "Could not look for microphones (pactl): Connection failure: Connection refused"
+                    .to_string()
+            )
         );
         assert_eq!(
             vibe_source_from_pactl(
@@ -102,7 +105,10 @@ mod tests {
                 "1\talsa_input.usb-Other-00.analog-stereo\tPipeWire\n",
                 ""
             ),
-            Err("Vibe Key microphone not found (is the key unit on?)".to_string())
+            Err(
+                "The device's microphone was not found. Turn the device on and try again."
+                    .to_string()
+            )
         );
         assert_eq!(
             vibe_source_from_pactl(

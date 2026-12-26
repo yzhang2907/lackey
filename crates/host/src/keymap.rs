@@ -198,15 +198,24 @@ impl HostKeymap {
         )
     }
 
-    /// Generate a base mapping from the six-slot table read from the device; entries are kept as
-    /// they are (including combos) and sorted by index.
+    /// Generate a base mapping from the six-slot table read from the device, sorted by index.
+    /// Entries are kept as they are (including combos), except that a lone 0x01, which is how the
+    /// device stores "no key", becomes "no action"; on the host 0x01 would press Fn.
     pub fn from_device_bindings(bindings: &[(u8, Vec<KeyEntry>)]) -> Result<HostKeymap, Error> {
         let mut sorted: Vec<&(u8, Vec<KeyEntry>)> = bindings.iter().collect();
         sorted.sort_by_key(|b| b.0);
         let map = HostKeymap::new(
             sorted
                 .into_iter()
-                .map(|(i, e)| ControlActionMap::new(*i, e.clone()))
+                .map(|(i, e)| {
+                    let empty = *e == [KeyEntry::new(0x01)];
+                    let entries = if empty {
+                        vec![KeyEntry::new(0)]
+                    } else {
+                        e.clone()
+                    };
+                    ControlActionMap::new(*i, entries)
+                })
                 .collect(),
         );
         map.validate()?;
@@ -385,7 +394,10 @@ impl HostKeymap {
                     if control.effective_press().is_momentary_layer()
                         && control.effective_double_press().is_some()
                     {
-                        return Err(Error::InvalidLayerAction);
+                        return Err(Error::HeldLayerWithDouble {
+                            control: index,
+                            layer: active.last().copied().unwrap_or(0),
+                        });
                     }
                 }
             }

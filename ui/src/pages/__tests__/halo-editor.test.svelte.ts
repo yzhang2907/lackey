@@ -45,7 +45,7 @@ describe("halo editor", () => {
     byText("Done")!.click();
     flushSync();
     expect(document.body.textContent).toContain("Name is required");
-    expect(document.body.textContent).toContain("At least one option is required");
+    expect(document.body.textContent).toContain("At least one slot needs an action");
     expect(closed).toEqual([]);
     setInput(document.querySelector("input[data-role=halo-name]") as HTMLInputElement, "Tools");
     (document.querySelectorAll("path.wedge")[2] as SVGElement).dispatchEvent(

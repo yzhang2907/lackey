@@ -56,9 +56,9 @@ impl Worker {
             }
             Err(e) => {
                 let error = tr!(
-                    "本体在线，但读不到键位，仍用出厂映射，稍后再试：{e}",
-                    "The key unit is online but its keymap could not be read; still using the factory mapping and will try again: {e}",
-                    "本体はオンラインですがキーマップを読み取れません。出荷時の割り当てのまま、後でもう一度試します：{e}"
+                    "读不到设备里保存的按键。先用默认键位，稍后会再试：{e}",
+                    "Could not read the keys stored on the device. Lackey uses the default keymap and will try again: {e}",
+                    "デバイスに保存されたキーを読み取れませんでした。既定のキーマップを使用し、あとで再試行します：{e}"
                 );
                 let report = self
                     .keymap_pending

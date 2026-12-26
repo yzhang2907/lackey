@@ -66,15 +66,15 @@ pub(crate) fn query_info(transport: &mut Transport) -> DeviceInfo {
         Ok(f) => match settings::parse_version(&f) {
             Ok(v) => info.firmware = Some(v.to_string()),
             Err(e) => info.errors.push(tr!(
-                "本体版本：{e}",
-                "Key unit version: {e}",
-                "本体のバージョン：{e}"
+                "设备版本：{e}",
+                "Device version: {e}",
+                "デバイスのバージョン：{e}"
             )),
         },
         Err(e) => info.errors.push(tr!(
-            "本体版本：{e}",
-            "Key unit version: {e}",
-            "本体のバージョン：{e}"
+            "设备版本：{e}",
+            "Device version: {e}",
+            "デバイスのバージョン：{e}"
         )),
     }
     match transport.transact(&settings::NOISE_REDUCTION_REQUEST, REPLY_TIMEOUT, |f| {
@@ -142,9 +142,9 @@ pub(crate) fn write_lighting(transport: &mut Transport, request: &[u8]) -> Resul
         .map(|_| ())
         .map_err(|e| {
             tr!(
-                "灯光写入未确认：{e}",
-                "Light write was not acknowledged: {e}",
-                "ライトの書き込みが確認されませんでした：{e}"
+                "设备没有确认灯光更改：{e}",
+                "The device did not confirm the light change: {e}",
+                "ライトの設定がデバイスに反映されたか確認できませんでした：{e}"
             )
         })
 }
@@ -163,9 +163,9 @@ pub(crate) fn set_lighting(
     let after = read_lighting(transport)?;
     if &after != desired {
         return Err(tr!(
-            "灯光写入后读回与期望不一致",
-            "Lights read back differently from what was written",
-            "ライトの読み戻しが書き込んだ値と一致しません"
+            "灯光没有改成功，设备上的灯光和设置的不一样",
+            "The device did not apply the light settings",
+            "ライトの設定がデバイスに反映されませんでした"
         ));
     }
     Ok(after)
@@ -203,9 +203,9 @@ pub(crate) fn query_power(transport: &mut Transport) -> PowerInfo {
     ) {
         Ok(v) => info.standby = Some(v),
         Err(e) => info.errors.push(tr!(
-            "待机状态：{e}",
-            "Standby state: {e}",
-            "スタンバイ状態：{e}"
+            "休眠状态：{e}",
+            "Sleep state: {e}",
+            "スリープ状態：{e}"
         )),
     }
     match read_u32(
@@ -215,9 +215,9 @@ pub(crate) fn query_power(transport: &mut Transport) -> PowerInfo {
     ) {
         Ok(v) => info.standby_delay = Some(v),
         Err(e) => info.errors.push(tr!(
-            "待机时间：{e}",
-            "Standby delay: {e}",
-            "スタンバイまで：{e}"
+            "休眠时间：{e}",
+            "Sleep time: {e}",
+            "スリープまでの時間：{e}"
         )),
     }
     match read_u32(
@@ -227,9 +227,9 @@ pub(crate) fn query_power(transport: &mut Transport) -> PowerInfo {
     ) {
         Ok(v) => info.sleep_delay = Some(v),
         Err(e) => info.errors.push(tr!(
-            "休眠延时：{e}",
-            "Sleep delay: {e}",
-            "スリープまで：{e}"
+            "关机时间：{e}",
+            "Power-off time: {e}",
+            "電源オフまでの時間：{e}"
         )),
     }
     match read_bool(
@@ -270,9 +270,9 @@ pub(crate) fn write_u32_setting(
     let actual = read_u32(transport, read_request, matches)?;
     if actual != expected {
         return Err(tr!(
-            "写入后读回为 {actual}，期望 {expected}",
-            "Read back {actual} after writing, expected {expected}",
-            "書き込み後の読み戻しが {actual} でした（期待値 {expected}）"
+            "设置没有生效：应为 {expected}，设备上是 {actual}",
+            "The device did not apply the new value: got {actual}, expected {expected}",
+            "設定がデバイスに反映されませんでした：設定した値 {expected}、デバイスの値 {actual}"
         ));
     }
     Ok(actual)
@@ -290,9 +290,9 @@ pub(crate) fn write_bool_setting(
     let actual = read_bool(transport, read_request, matches)?;
     if actual != expected {
         return Err(tr!(
-            "写入后读回为 {actual}，期望 {expected}",
-            "Read back {actual} after writing, expected {expected}",
-            "書き込み後の読み戻しが {actual} でした（期待値 {expected}）"
+            "设置没有生效：应为 {expected}，设备上是 {actual}",
+            "The device did not apply the new value: got {actual}, expected {expected}",
+            "設定がデバイスに反映されませんでした：設定した値 {expected}、デバイスの値 {actual}"
         ));
     }
     Ok(actual)
@@ -306,7 +306,7 @@ pub(crate) fn set_noise_reduction(
         return Err(tr!(
             "降噪等级只能是 0 或 1",
             "Noise reduction level must be 0 or 1",
-            "ノイズ低減のレベルは 0 か 1 です"
+            "ノイズ低減のレベルは 0 か 1 にしてください"
         ));
     }
     let (low, high) = settings::NOISE_REDUCTION_STUDIO_PARAMS;
@@ -322,9 +322,9 @@ pub(crate) fn set_noise_reduction(
     let actual = settings::parse_noise_reduction_setting(&frame).map_err(|e| e.to_string())?;
     if actual.level != level {
         return Err(tr!(
-            "写入后读回等级为 {}，期望 {level}",
-            "Read back level {} after writing, expected {level}",
-            "書き込み後の読み戻しレベルが {} でした（期待値 {level}）",
+            "降噪等级没有改成功：应为 {level}，设备上是 {}",
+            "The device did not apply the noise reduction level: got {}, expected {level}",
+            "ノイズ低減のレベルがデバイスに反映されませんでした：設定した値 {level}、デバイスの値 {}",
             actual.level
         ));
     }

@@ -18,7 +18,7 @@
   import UpdateCard from "../components/UpdateCard.svelte";
   import { platform } from "../lib/platform";
   import { getTheme, setTheme, type Theme } from "../lib/theme";
-  import { entriesLabel, CONTROL_NAMES } from "../model/labels";
+  import { storedKeyLabel, CONTROL_NAMES } from "../model/labels";
   import type { HostKeymap } from "../model/keymap";
 
   /** Settings page: every change is written to the device / settings file at once and read back; failures show in red below the row's name (§6 / §9); there is no save button. */
@@ -58,10 +58,10 @@
   ]);
   const POSITIONS = labels<HaloSettings["position"]>([
     ["pointer", "Around the pointer"],
-    ["center", "Screen centre"],
+    ["center", "Screen center"],
   ]);
   const CLOSE = labels<"tray" | "quit">([
-    ["tray", "Stay in tray"],
+    ["tray", "Keep running"],
     ["quit", "Quit"],
   ]);
   const minutes = (n: number) => (n === 0 ? t("Never") : `${n} ${t("min")}`);
@@ -198,12 +198,16 @@
   let question = $state<{ title: string; text: string; action: string; run: () => void } | null>(
     null,
   );
-  const askToReplaceKeymap = (action: string, run: () => Promise<HostKeymap | null>) => {
+  const askToReplaceKeymap = (
+    action: string,
+    run: () => Promise<HostKeymap | null>,
+    result = "",
+  ) => {
     question = {
       title: t("Replace your keymap?"),
-      text: t(
+      text: `${t(
         "This replaces all layers, lights, apps, macros and halos. To keep them, export the current file first.",
-      ),
+      )} ${result}`.trim(),
       action,
       run: () => replaceWith(run),
     };
@@ -212,7 +216,7 @@
     question = {
       title: t("Replace the keys stored on the device?"),
       text: t(
-        "The press actions of layer 0 are written to the device. It can store only keys and mouse buttons; where layer 0 has another action, it keeps its current key.",
+        "The press actions of layer 0 are written to the device. It can store only keys and mouse buttons. Any other action is skipped, and the device keeps its current key there. Where layer 0 has no action, the key on the device is cleared.",
       ),
       action: t("Copy from layer 0"),
       run: writeDevice,
@@ -239,25 +243,25 @@
 
 {#snippet audioHint()}
   <span data-role="audio-source" title={audioSource}>
-    {t("Set as the system default input")}
+    {t("This is now the default microphone")}
   </span>
 {/snippet}
 
 <div class="page">
-  <SettingSection title={t("Vibe Key")}>
+  <SettingSection title={t("Device")}>
     {#snippet action()}
       <button class="ghost small" onclick={load}>{t("Refresh")}</button>
     {/snippet}
     <SettingRow label={t("Firmware")} error={rowError.device}>
-      <span class="muted">{t("Key unit")}</span>
+      <span class="muted">{t("Device")}</span>
       <span class="mono">{info?.firmware ?? "—"}</span>
       <span class="muted second">{t("Receiver")}</span>
       <span class="mono">{info?.dongleFirmware ?? "—"}</span>
     </SettingRow>
-    <SettingRow label={t("Noise reduction")} error={rowError.noise}>
+    <SettingRow label={t("Microphone noise reduction")} error={rowError.noise}>
       <Switch
         role="noise"
-        label={t("Noise reduction")}
+        label={t("Microphone noise reduction")}
         checked={!!power?.noiseReduction}
         disabled={!online || power?.noiseReduction == null || busy.noise}
         onChange={setNoise}
@@ -270,7 +274,7 @@
         hint={audioSource && !rowError.audio ? audioHint : undefined}
       >
         <button data-role="default-input" disabled={busy.audio} onclick={setDefaultInput}>
-          {t("Set as default input")}
+          {t("Use as default microphone")}
         </button>
       </SettingRow>
     {/if}
@@ -278,14 +282,18 @@
       <details class="help">
         <summary>{t("Connection help")}</summary>
         <ol>
+          {#if platform() === "linux"}
+            <li>
+              {t("Linux needs a udev rule")}{colon()}<span class="mono">
+                /etc/udev/rules.d/70-lackey.rules
+              </span>{t(" (the .deb installs it; see packaging/linux for manual setup)")}
+            </li>
+            <li>{t("Replug the receiver after installing the rule")}</li>
+          {:else}
+            <li>{t("Plug in the receiver")}</li>
+          {/if}
           <li>
-            {t("Linux needs a udev rule")}{colon()}<span class="mono">
-              /etc/udev/rules.d/70-lackey.rules
-            </span>{t(" (the .deb installs it; see packaging/linux for manual setup)")}
-          </li>
-          <li>{t("Replug the receiver after installing the rule")}</li>
-          <li>
-            {t("Press any key to wake the unit from standby; holding the power key turns it off")}
+            {t("Press any key to wake the device; holding the power button turns it off")}
           </li>
         </ol>
       </details>
@@ -294,23 +302,24 @@
 
   <SettingSection title={t("Battery")}>
     <SettingRow
-      label={t("Let the device rest after")}
-      title={t("After this long without input, the device uses its own keys")}
-      hint={idle === 0 ? t("The device stays awake and its battery drains faster") : ""}
+      label={t("Go idle after")}
+      hint={idle === 0
+        ? t("The device stays awake and its battery drains faster")
+        : t("Saves battery. The next press wakes the device and sends the key stored on it")}
       error={rowError.idle}
     >
       <Select
         role="idle"
-        label={t("Let the device rest after")}
+        label={t("Go idle after")}
         options={IDLE}
         value={idle}
         onChange={setIdle}
       />
     </SettingRow>
-    <SettingRow label={t("Then go to standby after")} error={rowError.standby}>
+    <SettingRow label={t("Then sleep after")} error={rowError.standby}>
       <Select
         role="standby"
-        label={t("Then go to standby after")}
+        label={t("Then sleep after")}
         options={STANDBY}
         value={power?.standbyDelay}
         disabled={!online || power?.standbyDelay == null || busy.standby}
@@ -333,7 +342,7 @@
     <SettingRow
       label={t("Keys without Lackey")}
       hint={t(
-        "The device uses these when Lackey is not running, and for the first press after a rest",
+        "The device uses these when Lackey is not running, and for the first press after it goes idle",
       )}
       error={rowError.deviceKeys}
     >
@@ -353,7 +362,7 @@
         {#each deviceKeys as [index, entries]}
           <li>
             <span class="muted">{t(CONTROL_NAMES[index] ?? "")}</span>
-            <span>{entriesLabel(entries.map(([type, code]) => ({ type, code })))}</span>
+            <span>{storedKeyLabel(entries)}</span>
           </li>
         {/each}
       </ul>
@@ -365,7 +374,7 @@
     {/if}
   </SettingSection>
 
-  <SettingSection title={t("Halo wheel")}>
+  <SettingSection title={t("Halo")}>
     <SettingRow label={t("Position")}>
       <Segmented
         options={POSITIONS}
@@ -381,10 +390,10 @@
         onSelect={(size) => setHalo({ size })}
       />
     </SettingRow>
-    <SettingRow label={t("Auto close")}>
+    <SettingRow label={t("Close after")}>
       <Select
         role="halo-timeout"
-        label={t("Auto close")}
+        label={t("Close after")}
         options={HALO_TIMEOUT}
         value={halo.timeoutSeconds}
         onChange={(timeoutSeconds) => setHalo({ timeoutSeconds })}
@@ -401,12 +410,8 @@
       <button data-role="export" onclick={exportFile}>{t("Export…")}</button>
     </SettingRow>
     <SettingRow
-      label={t("Replace with")}
-      hint={dirty
-        ? t("Save or discard your changes first")
-        : replaced
-          ? t("Keymap file replaced")
-          : ""}
+      label={t("Replace keymap")}
+      hint={dirty ? t("Save or discard your changes first") : replaced ? t("Keymap replaced") : ""}
       error={rowError.replace}
     >
       <button
@@ -414,21 +419,26 @@
         disabled={dirty}
         onclick={() => askToReplaceKeymap(t("Choose file…"), api.importKeymap)}
       >
-        {t("File…")}
+        {t("Import file…")}
       </button>
       <button
         data-role="load-default"
         disabled={dirty}
         onclick={() => askToReplaceKeymap(t("Replace keymap"), api.loadDefaultKeymap)}
       >
-        {t("Default keymap…")}
+        {t("Reset to default…")}
       </button>
       <button
         data-role="from-device"
         disabled={dirty || !online}
-        onclick={() => askToReplaceKeymap(t("Replace keymap"), api.keymapFromDevice)}
+        onclick={() =>
+          askToReplaceKeymap(
+            t("Replace keymap"),
+            api.keymapFromDevice,
+            t("The new keymap has only the six actions stored on the device."),
+          )}
       >
-        {t("Keys stored on the device…")}
+        {t("Use the device's stored keys…")}
       </button>
     </SettingRow>
   </SettingSection>
@@ -462,7 +472,7 @@
         onChange={setAutostart}
       />
     </SettingRow>
-    <SettingRow label={t("On window close")} error={rowError.close}>
+    <SettingRow label={t("When you close the window")} error={rowError.close}>
       <Segmented
         role="close"
         options={CLOSE}

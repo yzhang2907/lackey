@@ -18,7 +18,7 @@ Lackey is at an early stage. It works on Linux. The macOS and Windows versions b
 - Switch between apps and run macros.
 - Open the halo, a round menu on the screen. Turn the knob to choose an item, then press the knob to run it.
 - Use layers, so that one button can do more than one job.
-- Set the lights, noise reduction, standby time and auto power-off time.
+- Set the lights, noise reduction, sleep time and auto power-off time.
 - Show the battery level.
 
 Some features depend on your system:
@@ -45,13 +45,13 @@ To change a button:
 
 1. Open the Keymap page and select a button.
 2. Choose an action.
-3. Click Save locally.
+3. Click Save.
 
 To make the top key hold Space until you press it again, select Top key, then Press. Choose Space, then choose Toggle hold.
 
 Lackey must be running for your settings to work. Run only one copy at a time. If two copies run, each press counts twice.
 
-On Linux, Lackey keeps your settings in `~/.config/lackey/keymap.json`. There are sample files in `docs/examples`. To try one, open the Settings page, find "Replace with" under "Keymap file", and click File. This replaces your current keymap, so export it first if you want to keep it.
+On Linux, Lackey keeps your settings in `~/.config/lackey/keymap.json`. There are sample files in `docs/examples`. To try one, open the Settings page, find "Replace keymap" under "Keymap file", and click "Import file". This replaces your current keymap, so export it first if you want to keep it.
 
 ![Settings page](docs/screenshots/settings-en.png)
 

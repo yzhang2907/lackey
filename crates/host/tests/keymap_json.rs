@@ -24,6 +24,11 @@ fn device_migration_preserves_combos_and_sorts_controls() {
         (0..6).collect::<Vec<u8>>()
     );
     assert_eq!(
+        map.controls[0].press,
+        vec![KeyEntry::new(0)],
+        "a lone 0x01 on the device means no key"
+    );
+    assert_eq!(
         map.controls[1].press,
         vec![KeyEntry::new(0xE3), KeyEntry::new(0x06)]
     );
@@ -473,4 +478,20 @@ fn halos_are_validated_and_referenced_by_id() {
         })
         .collect();
     assert_eq!(map.validate(), Err(Error::InvalidHalo));
+}
+
+#[test]
+fn a_layer_held_on_press_beside_a_double_names_the_key_and_the_layer() {
+    let mut map = keymap();
+    map.controls[0].press_action = Some(HostAction::MomentaryLayer(1));
+    map.controls[0].double_press_action = Some(HostAction::ToggleLayer(2));
+    let error = map.validate().unwrap_err();
+    assert_eq!(
+        error,
+        Error::HeldLayerWithDouble {
+            control: 0,
+            layer: 0
+        }
+    );
+    assert!(error.to_string().starts_with("Top key on layer 0:"));
 }

@@ -33,19 +33,22 @@ pub(crate) async fn write_device_keys(state: State<'_, App>) -> Result<Vec<Strin
     let map = {
         let guard = state.service.lock().map_err(|e| e.to_string())?;
         let service = guard.as_ref().ok_or_else(service_not_running)?;
-        service
-            .snapshot()
-            .keymap
-            .ok_or_else(|| tr!("还没有键位", "No keymap yet", "まだキーマップがありません"))?
+        service.snapshot().keymap.ok_or_else(|| {
+            tr!(
+                "还没有读到键位",
+                "No keymap yet",
+                "まだキーマップがありません"
+            )
+        })?
     };
     let mut report = Vec::new();
     for control in &map.controls {
         let name = lackey_proto::Control::name_of(control.index);
         let Some(HostAction::Keyboard(entries)) = Some(control.effective_press()) else {
             report.push(tr!(
-                "{name}：不是键盘动作，设备上的按键未改动",
-                "{name}: not a keyboard action, so the device's key was left unchanged",
-                "{name}：キーボード動作ではないため、デバイスのキーは変更していません"
+                "{name}：设备只能保存按键和鼠标键，所以设备上原来的按键不变",
+                "{name}: the device can store only keys and mouse buttons, so it keeps its current key",
+                "{name}：キーやマウスボタン以外の動作のため、デバイスのキーは変更していません"
             ));
             continue;
         };
@@ -75,13 +78,13 @@ pub(crate) async fn write_device_keys(state: State<'_, App>) -> Result<Vec<Strin
         )? {
             Ok(_) => report.push(tr!(
                 "{name}：已写入",
-                "{name}: written",
+                "{name}: copied",
                 "{name}：書き込みました"
             )),
             Err(e) => report.push(tr!(
                 "{name}：写入失败：{e}",
-                "{name}: writing failed: {e}",
-                "{name}：書き込みに失敗しました：{e}"
+                "{name}: copying failed: {e}",
+                "{name}：書き込めませんでした：{e}"
             )),
         }
     }

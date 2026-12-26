@@ -58,7 +58,7 @@
       application: { _0: target },
     });
     if (!saved) {
-      problems = [t("At most 16 apps")];
+      problems = [t("You can have at most 16 apps")];
       return;
     }
     draft = saved.draft;

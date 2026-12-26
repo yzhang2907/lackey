@@ -90,7 +90,7 @@ pub fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
             ),
             Event::Resumed => println!("Activity detected; control taken again."),
             Event::Error(text) => eprintln!("✗ {text}"),
-            Event::Stopped => println!("The device thread has stopped."),
+            Event::Stopped => println!("Lackey stopped talking to the device. Restart Lackey.."),
             _ => {}
         }),
     );

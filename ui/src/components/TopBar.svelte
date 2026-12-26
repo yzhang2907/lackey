@@ -27,9 +27,9 @@
       : !snapshot.connected
         ? t("Disconnected")
         : snapshot.paused
-          ? t("Idle, using the device's own keys")
+          ? t("Idle, press any key to wake")
           : snapshot.online === false
-            ? t("Key unit asleep or off")
+            ? t("Device asleep or off")
             : t("Connected"),
   );
   const ok = $derived(!!snapshot?.connected && snapshot.online !== false && !snapshot.paused);

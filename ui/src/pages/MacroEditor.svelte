@@ -77,7 +77,7 @@
     if (problems.length) return;
     const saved = saveLibraryItem(draft, existing, "macro", name, { macro: { _0: steps } });
     if (!saved) {
-      problems = [t("At most 16 macros")];
+      problems = [t("You can have at most 16 macros")];
       return;
     }
     draft = saved.draft;

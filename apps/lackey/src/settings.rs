@@ -8,7 +8,7 @@ use lackey_runtime::Command;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
-use crate::service::{device_thread_stopped, App};
+use crate::service::App;
 use crate::tray::refresh_tray_menu;
 use crate::{text, update};
 
@@ -124,22 +124,22 @@ fn merge_settings(
     let settings: AppSettings = serde_json::from_value(current).map_err(|e| {
         tr!(
             "设置格式无效：{e}",
-            "Invalid settings format: {e}",
-            "設定の形式が不正です：{e}"
+            "The settings are not valid: {e}",
+            "設定の形式が正しくありません：{e}"
         )
     })?;
     if !(1..=60).contains(&settings.halo.timeout_seconds) {
         return Err(tr!(
-            "光环自动关闭时间应为 1–60 秒",
-            "Halo wheel auto-close must be 1–60 s",
+            "光环的自动关闭时间必须在 1–60 秒之间",
+            "The halo must close after 1 to 60 s",
             "ハローを自動で閉じるまでの時間は 1–60 秒にしてください"
         ));
     }
     if settings.idle_minutes > 1440 {
         return Err(tr!(
-            "空闲时间最多 1440 分钟",
+            "待机最多只能设为 1440 分钟后",
             "Idle time can be at most 1440 minutes",
-            "アイドル時間は最大 1440 分です"
+            "アイドルにするまでの時間は 1440 分以内にしてください"
         ));
     }
     Ok(settings)
@@ -243,7 +243,11 @@ pub(crate) fn set_settings(
             settings.halo.timeout_seconds,
         )))
     {
-        return Err(device_thread_stopped());
+        return Err(tr!(
+            "设置已保存，重启 Lackey 后生效。",
+            "The setting was saved. Restart Lackey to use it.",
+            "設定を保存しました。反映するには Lackey を再起動してください。"
+        ));
     }
     Ok(settings)
 }

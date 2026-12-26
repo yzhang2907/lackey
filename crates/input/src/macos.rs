@@ -127,16 +127,16 @@ impl CgEventInjector {
         let prompt = !PROMPTED.swap(true, Ordering::Relaxed);
         if !accessibility_trusted(prompt) {
             return Err(io_err(&tr!(
-                "没有辅助功能权限：请在「系统设置 → 隐私与安全性 → 辅助功能」里允许 Lackey（如果列表里的 Lackey 已经是打开的，例如刚更新过，请先用「−」删掉再重新添加），授权后等两三秒再按一下键即可生效",
-                "No Accessibility permission: allow Lackey under System Settings → Privacy & Security → Accessibility (if Lackey is already listed and on, for example right after an update, remove it with \"−\" and add it again). After granting, wait a couple of seconds and press a key; it takes effect without a restart",
-                "アクセシビリティの権限がありません：「システム設定 → プライバシーとセキュリティ → アクセシビリティ」で Lackey を許可してください（一覧の Lackey がすでにオンの場合、たとえばアップデート直後は「−」で削除してから追加し直してください）。許可したら数秒待ってからキーを押すと有効になります"
+                "没有辅助功能权限。请打开「系统设置 → 隐私与安全性 → 辅助功能」，允许 Lackey（如果列表里的 Lackey 已经打开，比如刚更新过，请先用「−」删掉，再重新添加）。授权后等两三秒，再按一下键就能用，不用重启",
+                "Lackey needs the Accessibility permission. Allow it under System Settings > Privacy & Security > Accessibility. If Lackey is already listed and on, for example right after an update, remove it with \"-\" and add it again. Then wait a few seconds and press a key; no restart is needed",
+                "アクセシビリティの権限がありません。「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」で Lackey を許可してください（アップデート直後など、Lackey がすでにオンになっている場合は、「−」で削除してから追加し直してください）。許可したら、数秒待ってからキーを押してください。再起動は不要です"
             )));
         }
         let source = CGEventSource::new(CGEventSourceStateID::HIDSystemState).map_err(|()| {
             io_err(&tr!(
-                "无法创建 CGEventSource",
-                "Could not create a CGEventSource",
-                "CGEventSource を作成できません"
+                "系统没能准备好发送按键",
+                "Could not get ready to send keys",
+                "キーを送信する準備ができませんでした"
             ))
         })?;
         Ok(CgEventInjector {
@@ -172,9 +172,9 @@ impl CgEventInjector {
     ) -> Result<(), Error> {
         let event = CGEvent::new_keyboard_event(self.source.clone(), code, down).map_err(|()| {
             io_err(&tr!(
-                "无法创建键盘事件",
+                "系统没能生成按键操作",
                 "Could not create a keyboard event",
-                "キーボードイベントを作成できません"
+                "キーボードイベントを作成できませんでした"
             ))
         })?;
         // F keys need the function flag; modifiers themselves are handled by the system with
@@ -194,9 +194,9 @@ impl CgEventInjector {
     fn location(&self) -> Result<CGPoint, Error> {
         let probe = CGEvent::new(self.source.clone()).map_err(|()| {
             io_err(&tr!(
-                "无法读取指针位置",
+                "读不到指针的位置",
                 "Could not read the pointer position",
-                "ポインターの位置を取得できません"
+                "ポインターの位置を取得できませんでした"
             ))
         })?;
         Ok(probe.location())
@@ -216,9 +216,9 @@ impl CgEventInjector {
         let event = CGEvent::new_mouse_event(self.source.clone(), kind, point, cg_button).map_err(
             |()| {
                 io_err(&tr!(
-                    "无法创建鼠标事件",
+                    "系统没能生成鼠标操作",
                     "Could not create a mouse event",
-                    "マウスイベントを作成できません"
+                    "マウスイベントを作成できませんでした"
                 ))
             },
         )?;
@@ -280,9 +280,9 @@ impl Injector for CgEventInjector {
         )
         .map_err(|()| {
             io_err(&tr!(
-                "无法创建滚轮事件",
+                "系统没能生成滚动操作",
                 "Could not create a scroll event",
-                "スクロールイベントを作成できません"
+                "スクロールイベントを作成できませんでした"
             ))
         })?;
         event.post(CGEventTapLocation::HID);
@@ -300,9 +300,9 @@ impl Injector for CgEventInjector {
         let event = CGEvent::new_mouse_event(self.source.clone(), kind, point, CGMouseButton::Left)
             .map_err(|()| {
                 io_err(&tr!(
-                    "无法创建移动事件",
+                    "系统没能生成指针移动操作",
                     "Could not create a pointer-move event",
-                    "ポインター移動イベントを作成できません"
+                    "ポインター移動イベントを作成できませんでした"
                 ))
             })?;
         event.post(CGEventTapLocation::HID);

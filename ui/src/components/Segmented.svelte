@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
 
   /** One option picked from a short list, shown as a row of joined buttons. */
-  type Option = { value: V; label: string; title?: string };
+  type Option = { value: V; label: string; title?: string; disabled?: boolean };
   let {
     options,
     value,
@@ -35,7 +35,7 @@
       aria-pressed={o.value === value}
       data-value={o.value}
       title={o.title}
-      {disabled}
+      disabled={disabled || o.disabled}
       onclick={() => onSelect(o.value)}
     >
       {#if item}{@render item(o)}{:else}{o.label}{/if}

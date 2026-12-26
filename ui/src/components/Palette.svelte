@@ -115,7 +115,7 @@
   // One row per kind of layer switch, with a button for each layer.
   const LAYER_ROWS: { kind: LayerActionKind; name: Key; targets: number[]; hint?: Key }[] = [
     { kind: "momentaryLayer", name: "While held, use layer", targets: [1, 2, 3] },
-    { kind: "toggleLayer", name: "Turn on or off layer", targets: [1, 2, 3] },
+    { kind: "toggleLayer", name: "Turn layer on or off", targets: [1, 2, 3] },
     {
       kind: "toLayer",
       name: "Switch to layer",
@@ -275,6 +275,9 @@
           {/each}
         </div>
       {:else if category === "halo"}
+        <p class="muted">
+          {t("A ring menu on the screen. Turn the knob to choose, press it to confirm.")}
+        </p>
         <div class="cards">
           {#each visibleHalos as h (h.id)}
             <ItemCard

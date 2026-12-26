@@ -44,22 +44,28 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Hid(e) => f.write_str(&tr!("HID 错误：{e}", "HID error: {e}", "HID エラー：{e}")),
+            Error::Hid(e) => {
+                f.write_str(&tr!("USB 出错：{e}", "USB error: {e}", "USB エラー：{e}"))
+            }
             Error::NoDevice => f.write_str(&tr!(
-                "没有找到 Vibe Key 接收器的厂商通道接口",
-                "Vibe Key receiver not found (no vendor-channel interface)",
-                "Vibe Key レシーバーが見つかりません（ベンダーチャネルのインターフェースがありません）"
+                "没找到接收器。请插上接收器，或者换个 USB 口试试。",
+                "Receiver not found. Plug it in, or try another USB port.",
+                "レシーバーが見つかりません。レシーバーを挿すか、別の USB ポートをお試しください。"
             )),
             Error::Timeout => f.write_str(&tr!(
-                "设备没有在限定时间内回复",
+                "设备没有响应",
                 "The device did not reply in time",
-                "デバイスが時間内に応答しませんでした"
+                "デバイスから応答がありませんでした"
             )),
-            Error::Protocol(e) => f.write_str(&tr!("协议错误：{e}", "Protocol error: {e}", "プロトコルエラー：{e}")),
+            Error::Protocol(e) => f.write_str(&tr!(
+                "和设备收发数据时出错：{e}",
+                "Communication error: {e}",
+                "通信エラー：{e}"
+            )),
             Error::ReadbackMismatch { expected, actual } => f.write_str(&tr!(
-                "写入后读回不一致：期望 {expected:?}，实际 {actual:?}",
-                "Read-back after write does not match: expected {expected:?}, got {actual:?}",
-                "書き込み後の読み戻しが一致しません：期待値 {expected:?}、実際 {actual:?}"
+                "按键没有写对：应为 {expected:?}，设备上是 {actual:?}",
+                "The device did not store the new key: expected {expected:?}, got {actual:?}",
+                "キーがデバイスに正しく保存されませんでした：書き込み {expected:?}、デバイス側 {actual:?}"
             )),
         }
     }

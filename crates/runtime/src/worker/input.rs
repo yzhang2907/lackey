@@ -70,9 +70,9 @@ impl Worker {
                 HostAction::PointerMove(delta) => {
                     if let Err(e) = injector.pointer_move(delta.dx, delta.dy) {
                         errors.push(tr!(
-                            "{name}指针移动失败：{e}",
+                            "{name}：移动指针失败：{e}",
                             "{name}: moving the pointer failed: {e}",
-                            "{name}：ポインターを動かせませんでした：{e}"
+                            "{name}：ポインターを移動できませんでした：{e}"
                         ));
                     }
                 }
@@ -81,7 +81,7 @@ impl Worker {
                     // burst queue, so fast turning does not build up a backlog.
                     if let Err(e) = injector.wheel(-delta.dy, delta.dx) {
                         errors.push(tr!(
-                            "{name}滚动失败：{e}",
+                            "{name}：滚动失败：{e}",
                             "{name}: scrolling failed: {e}",
                             "{name}：スクロールできませんでした：{e}"
                         ));
@@ -91,9 +91,9 @@ impl Worker {
                     if let Some(runner) = self.runner.as_mut() {
                         if let Err(e) = runner.enqueue(index, other) {
                             errors.push(tr!(
-                                "{name}的动作无法排队：{e}",
-                                "{name}: the action could not be queued: {e}",
-                                "{name}：動作をキューに入れられませんでした：{e}"
+                                "{name}：动作执行失败：{e}",
+                                "{name}: the action could not start: {e}",
+                                "{name}：動作を実行できませんでした：{e}"
                             ));
                         }
                     }
@@ -105,9 +105,9 @@ impl Worker {
         for (index, e) in applied.failures {
             let name = Control::name_of(index);
             errors.push(tr!(
-                "{name}注入失败：{e}",
+                "{name}：发送按键失败：{e}",
                 "{name}: sending input failed: {e}",
-                "{name}：入力を送れませんでした：{e}"
+                "{name}：入力を送信できませんでした：{e}"
             ));
             self.router.cancel_index(index);
         }
@@ -135,7 +135,7 @@ impl Worker {
             let text = tr!(
                 "动作执行失败：{e}",
                 "Action failed: {e}",
-                "動作の実行に失敗しました：{e}"
+                "動作を実行できませんでした：{e}"
             );
             self.update(|s| s.last_error = Some(text.clone()));
             (self.on_event)(Event::Error(text));
@@ -149,9 +149,9 @@ impl Worker {
         };
         if let Err(e) = injector.repeat(Instant::now()) {
             self.fail(tr!(
-                "按键重复失败：{e}",
+                "按住的键没能连续输入：{e}",
                 "Could not repeat the held key: {e}",
-                "キーリピートを送れませんでした：{e}"
+                "キーリピートを送信できませんでした：{e}"
             ));
         }
     }
@@ -176,8 +176,8 @@ impl Worker {
             for (index, e) in self.bridge.release_all(injector.as_mut()) {
                 let name = Control::name_of(index);
                 self.fail(tr!(
-                    "{name}松开失败：{e}",
-                    "{name}: release failed: {e}",
+                    "{name}：松开按键失败：{e}",
+                    "{name}: releasing the key failed: {e}",
                     "{name}：キーを離せませんでした：{e}"
                 ));
             }

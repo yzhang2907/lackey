@@ -32,14 +32,14 @@ describe("combo recorder", () => {
     key(rec, "ShiftLeft");
     key(rec, "KeyA");
     flushSync();
-    expect(document.body.textContent).toContain("⇧⌘A");
+    expect(document.body.textContent).toContain("Shift + Super + A");
     key(rec, "MediaPlayPause");
     flushSync();
     expect(document.body.textContent).toContain("That key is not supported");
-    expect(document.body.textContent).toContain("⇧⌘A");
+    expect(document.body.textContent).toContain("Shift + Super + A");
     key(rec, "KeyB");
     flushSync();
-    expect(document.body.textContent).toContain("⇧⌘B");
+    expect(document.body.textContent).toContain("Shift + Super + B");
     assign.click();
     flushSync();
     expect(got).toEqual([
@@ -64,7 +64,7 @@ describe("combo recorder", () => {
     main.value = "40";
     main.dispatchEvent(new Event("change", { bubbles: true }));
     flushSync();
-    expect(document.body.textContent).toContain("⌃Enter");
+    expect(document.body.textContent).toContain("Ctrl + Enter");
     (document.querySelector("[data-role=combo-assign]") as HTMLButtonElement).click();
     flushSync();
     expect(got[0]).toEqual([

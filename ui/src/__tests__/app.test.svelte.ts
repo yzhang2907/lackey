@@ -39,7 +39,7 @@ describe("App", () => {
     await tick();
     flushSync();
     expect(document.body.textContent).toContain("Enter");
-    expect(document.body.textContent).toContain("Save locally");
+    expect(document.body.textContent).toContain("Save");
   });
 
   it("syncs the interface language to settings on start and on change", async () => {

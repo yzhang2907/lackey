@@ -56,9 +56,9 @@ pub fn open_default() -> Box<dyn Launcher> {
     {
         Box::new(Unavailable {
             reason: tr!(
-                "此平台的切换应用后端尚未实现",
-                "Switching apps is not implemented on this platform yet",
-                "このプラットフォームではアプリの切り替えがまだ実装されていません"
+                "暂不支持在这个系统上切换应用",
+                "Lackey cannot switch apps on this system yet",
+                "この OS でのアプリの切り替えには、まだ対応していません"
             ),
         })
     }
@@ -110,9 +110,9 @@ fn session_note(wayland_display: Option<&str>, session_type: Option<&str>) -> Op
         || session_type.is_some_and(|t| t.eq_ignore_ascii_case("wayland"));
     wayland.then(|| {
         tr!(
-            "Wayland 会话：只能列出 XWayland 窗口，原生 Wayland 应用请手填",
-            "Wayland session: only XWayland windows can be listed; enter native Wayland apps by hand",
-            "Wayland セッション：一覧に出せるのは XWayland のウィンドウだけです。ネイティブの Wayland アプリは手入力してください"
+            "Wayland 下只能列出 XWayland 窗口，原生 Wayland 应用请手动填写",
+            "On Wayland, only XWayland windows can be listed; enter other apps by hand",
+            "Wayland では、XWayland のウィンドウだけが一覧に表示されます。Wayland ネイティブのアプリは手動で入力してください"
         )
     })
 }
@@ -137,16 +137,16 @@ pub fn list_windows() -> WindowList {
                 error: Some(note.map_or_else(
                     || {
                         tr!(
-                            "连接 X 服务器失败：{e}",
+                            "连不上 X 服务器：{e}",
                             "Could not connect to the X server: {e}",
-                            "X サーバーに接続できません：{e}"
+                            "X サーバーに接続できませんでした：{e}"
                         )
                     },
                     |n| {
                         tr!(
-                            "{n}（X 连接失败：{e}）",
+                            "{n}（连不上 X 服务器：{e}）",
                             "{n} (X connection failed: {e})",
-                            "{n}（X への接続に失敗：{e}）"
+                            "{n}（X サーバーに接続できませんでした：{e}）"
                         )
                     },
                 )),
@@ -158,9 +158,9 @@ pub fn list_windows() -> WindowList {
         WindowList {
             windows: Vec::new(),
             error: Some(tr!(
-                "此平台还没有窗口列表",
-                "Window listing is not available on this platform yet",
-                "このプラットフォームではまだウィンドウ一覧を取得できません"
+                "暂不支持在这个系统上列出窗口",
+                "Lackey cannot list open windows on this system yet",
+                "この OS でのウィンドウの一覧表示には、まだ対応していません"
             )),
         }
     }
