@@ -5,15 +5,37 @@ import { api, resetMocks } from "../lib/tauri";
 import { setLang } from "../lib/i18n";
 
 let app: ReturnType<typeof mount> | undefined;
-afterEach(() => { if (app) unmount(app); app = undefined; document.body.innerHTML = ""; vi.restoreAllMocks(); });
+afterEach(() => {
+  if (app) unmount(app);
+  app = undefined;
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe("App", () => {
   it("loads the keymap for editing even when the receiver is not connected", async () => {
     setLang("en");
-    vi.spyOn(api, "snapshot").mockResolvedValue({ connected: false, online: null, battery: null, heartbeats: 0, echoes: 0, injected: 0, lastError: null, configPath: "x", paused: false, standby: null, link: null, activeLayers: [], effectiveLighting: null, version: "0.1.0" });
+    vi.spyOn(api, "snapshot").mockResolvedValue({
+      connected: false,
+      online: null,
+      battery: null,
+      heartbeats: 0,
+      echoes: 0,
+      injected: 0,
+      lastError: null,
+      configPath: "x",
+      paused: false,
+      standby: null,
+      link: null,
+      activeLayers: [],
+      effectiveLighting: null,
+      version: "0.1.0",
+    });
     app = mount(App, { target: document.body });
-    await tick(); await tick(); await tick();
+    await tick();
+    await tick();
+    await tick();
     flushSync();
     expect(document.body.textContent).toContain("Enter");
     expect(document.body.textContent).toContain("Save locally");
@@ -34,9 +56,26 @@ describe("App", () => {
 
   it("shows the backend's last error and lets the user dismiss it", async () => {
     setLang("en");
-    vi.spyOn(api, "snapshot").mockResolvedValue({ connected: false, online: null, battery: null, heartbeats: 0, echoes: 0, injected: 0, lastError: "HID init failed: test", configPath: "x", paused: false, standby: null, link: null, activeLayers: [], effectiveLighting: null, version: "0.1.0" });
+    vi.spyOn(api, "snapshot").mockResolvedValue({
+      connected: false,
+      online: null,
+      battery: null,
+      heartbeats: 0,
+      echoes: 0,
+      injected: 0,
+      lastError: "HID init failed: test",
+      configPath: "x",
+      paused: false,
+      standby: null,
+      link: null,
+      activeLayers: [],
+      effectiveLighting: null,
+      version: "0.1.0",
+    });
     app = mount(App, { target: document.body });
-    await tick(); await tick(); await tick();
+    await tick();
+    await tick();
+    await tick();
     flushSync();
     const bar = document.querySelector('[data-role="backend-error"]');
     expect(bar?.textContent).toContain("HID init failed: test");

@@ -1,12 +1,26 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { mount, unmount, flushSync } from "svelte";
 import UpdateCard from "../UpdateCard.svelte";
-import { api, resetMocks, setMockUpdate, emitMockUpdate, mockUpdateHandlerCount } from "../../lib/tauri";
+import {
+  api,
+  resetMocks,
+  setMockUpdate,
+  emitMockUpdate,
+  mockUpdateHandlerCount,
+} from "../../lib/tauri";
 import { setLang } from "../../lib/i18n";
 
 let app: ReturnType<typeof mount> | undefined;
-beforeEach(() => { setLang("en"); resetMocks(); });
-afterEach(() => { vi.restoreAllMocks(); if (app) unmount(app); app = undefined; document.body.innerHTML = ""; });
+beforeEach(() => {
+  setLang("en");
+  resetMocks();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  if (app) unmount(app);
+  app = undefined;
+  document.body.innerHTML = "";
+});
 
 /** Mount and wait for the async loads (state, settings, version) to settle. */
 async function render() {
@@ -14,8 +28,13 @@ async function render() {
   await new Promise((r) => setTimeout(r, 0));
   flushSync();
 }
-const button = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement | undefined;
-const click = (el: Element) => { (el as HTMLElement).click(); flushSync(); };
+const button = (name: string) =>
+  [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as
+    HTMLButtonElement | undefined;
+const click = (el: Element) => {
+  (el as HTMLElement).click();
+  flushSync();
+};
 const text = () => document.body.textContent ?? "";
 
 describe("update card", () => {
@@ -54,7 +73,9 @@ describe("update card", () => {
   it("auto-check toggle writes settings", async () => {
     const spy = vi.spyOn(api, "setSettings");
     await render();
-    const box = document.querySelector('input[type=checkbox][aria-label="Check for updates automatically"]') as HTMLInputElement;
+    const box = document.querySelector(
+      'input[type=checkbox][aria-label="Check for updates automatically"]',
+    ) as HTMLInputElement;
     expect(box.checked).toBe(true);
     click(box);
     expect(spy).toHaveBeenCalledWith({ updates: { autoCheck: false } });
@@ -75,7 +96,10 @@ describe("update card", () => {
   });
   it("renders the remaining states", async () => {
     const cases: [Parameters<typeof setMockUpdate>[0], string][] = [
-      [{ state: "error", message: "Download failed: network unreachable" }, "Download failed: network unreachable"],
+      [
+        { state: "error", message: "Download failed: network unreachable" },
+        "Download failed: network unreachable",
+      ],
       [{ state: "upToDate" }, "You're up to date"],
       [{ state: "checking" }, "Checking…"],
       [{ state: "installing" }, "Installing…"],
@@ -84,9 +108,12 @@ describe("update card", () => {
       setMockUpdate(s);
       await render();
       expect(text()).toContain(expected);
-      if (s.state === "checking" || s.state === "installing") expect(button("Check for updates")!.disabled).toBe(true);
+      if (s.state === "checking" || s.state === "installing")
+        expect(button("Check for updates")!.disabled).toBe(true);
       else expect(button("Check for updates")!.disabled).toBe(false);
-      unmount(app!); app = undefined; document.body.innerHTML = "";
+      unmount(app!);
+      app = undefined;
+      document.body.innerHTML = "";
     }
   });
   it("check button asks Rust and shows the result", async () => {
@@ -101,7 +128,9 @@ describe("update card", () => {
   it("auto-check toggle rolls the checkbox back and shows the error when saving fails", async () => {
     vi.spyOn(api, "setSettings").mockRejectedValueOnce("boom");
     await render();
-    const box = document.querySelector('input[type=checkbox][aria-label="Check for updates automatically"]') as HTMLInputElement;
+    const box = document.querySelector(
+      'input[type=checkbox][aria-label="Check for updates automatically"]',
+    ) as HTMLInputElement;
     click(box);
     await new Promise((r) => setTimeout(r, 0));
     flushSync();
@@ -120,7 +149,11 @@ describe("update card", () => {
   });
   it("a push arriving before updateStatus resolves is not overwritten by it", async () => {
     let resolve!: (s: Awaited<ReturnType<typeof api.updateStatus>>) => void;
-    vi.spyOn(api, "updateStatus").mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    vi.spyOn(api, "updateStatus").mockReturnValueOnce(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
     app = mount(UpdateCard, { target: document.body });
     await new Promise((r) => setTimeout(r, 0)); // wait for the subscription to register
     emitMockUpdate({ state: "installing" });
@@ -132,12 +165,14 @@ describe("update card", () => {
   it("unsubscribes on unmount", async () => {
     await render();
     expect(mockUpdateHandlerCount()).toBe(1);
-    unmount(app!); app = undefined;
+    unmount(app!);
+    app = undefined;
     expect(mockUpdateHandlerCount()).toBe(0);
   });
   it("unsubscribes when unmounted before subscribeUpdate resolves", async () => {
     app = mount(UpdateCard, { target: document.body });
-    unmount(app); app = undefined; // the subscription promise has not settled yet
+    unmount(app);
+    app = undefined; // the subscription promise has not settled yet
     await new Promise((r) => setTimeout(r, 0));
     expect(mockUpdateHandlerCount()).toBe(0);
   });
@@ -156,7 +191,11 @@ describe("update card", () => {
   it("an install failure shows the error once and the install button comes back", async () => {
     setMockUpdate({ state: "available", version: "0.2.0" });
     let reject!: (e: unknown) => void;
-    const install = vi.spyOn(api, "installUpdate").mockReturnValueOnce(new Promise((_, r) => { reject = r; }));
+    const install = vi.spyOn(api, "installUpdate").mockReturnValueOnce(
+      new Promise((_, r) => {
+        reject = r;
+      }),
+    );
     await render();
     click(button("Download and install")!);
     // Rust: downloading; on failure it puts the state back to "New version available", then ends the call with an error

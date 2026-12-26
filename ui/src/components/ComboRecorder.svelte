@@ -6,56 +6,159 @@
   import type { KeyEntry } from "../model/keymap";
 
   /** Recorder box: focus it and press real keys; modifiers accumulate, the main key is replaced. Modifiers can also be ticked and the main key chosen by hand. */
-  let { onAssign, assignLabel }: { onAssign: (entries: KeyEntry[]) => void; assignLabel?: string } = $props();
+  let { onAssign, assignLabel }: { onAssign: (entries: KeyEntry[]) => void; assignLabel?: string } =
+    $props();
   let mods = $state<Set<number>>(new Set());
   let main = $state<number | null>(null);
   let hint = $state("");
   const entries = $derived(comboEntries(mods, main));
-  const MAIN_KEYS = CATEGORIES.filter((c) => ["common", "letters", "fkeys", "keypad"].includes(c.id))
+  const MAIN_KEYS = CATEGORIES.filter((c) =>
+    ["common", "letters", "fkeys", "keypad"].includes(c.id),
+  )
     .flatMap((c) => c.keycaps ?? [])
     .filter((k) => !isModifier(k.entry.code) && k.entry.code > 1);
 
   function onKey(e: KeyboardEvent) {
     e.preventDefault();
-    if (e.code === "Escape") { mods = new Set(); main = null; hint = ""; return; }
+    if (e.code === "Escape") {
+      mods = new Set();
+      main = null;
+      hint = "";
+      return;
+    }
     const usage = usageFromCode(e.code);
-    if (usage === null) { hint = t("That key is not supported"); return; }
+    if (usage === null) {
+      hint = t("That key is not supported");
+      return;
+    }
     hint = "";
-    if (isModifier(usage)) { const s = new Set(mods); s.add(usage); mods = s; } else main = usage;
+    if (isModifier(usage)) {
+      const s = new Set(mods);
+      s.add(usage);
+      mods = s;
+    } else main = usage;
   }
-  function toggleMod(u: number) { const s = new Set(mods); if (s.has(u)) s.delete(u); else s.add(u); mods = s; }
-  function assign() { if (!entries.length) return; onAssign(entries); mods = new Set(); main = null; hint = ""; }
+  function toggleMod(u: number) {
+    const s = new Set(mods);
+    if (s.has(u)) s.delete(u);
+    else s.add(u);
+    mods = s;
+  }
+  function assign() {
+    if (!entries.length) return;
+    onAssign(entries);
+    mods = new Set();
+    main = null;
+    hint = "";
+  }
 </script>
 
 <div class="combo">
   <button class="rec" data-role="combo-rec" onkeydown={onKey}>
-    <span class="preview">{entries.length ? entriesLabel(entries) : t("Click here, then press the combo")}</span>
+    <span class="preview">
+      {entries.length ? entriesLabel(entries) : t("Click here, then press the combo")}
+    </span>
     <small class:bad={!!hint}>{hint || (entries.length ? t("Press Esc to clear") : "")}</small>
   </button>
   <div class="manual">
     {#each MODIFIER_USAGES as u}
-      <label class="chip" class:on={mods.has(u)}><input type="checkbox" data-mod={u} checked={mods.has(u)} onchange={() => toggleMod(u)} />{keyName({ type: 2, code: u })}</label>
+      <label class="chip" class:on={mods.has(u)}>
+        <input
+          type="checkbox"
+          data-mod={u}
+          checked={mods.has(u)}
+          onchange={() => toggleMod(u)}
+        />{keyName({ type: 2, code: u })}
+      </label>
     {/each}
-    <select data-role="combo-main" value={main === null ? "" : String(main)} onchange={(e) => { const v = (e.target as HTMLSelectElement).value; main = v === "" ? null : Number(v); }}>
+    <select
+      data-role="combo-main"
+      value={main === null ? "" : String(main)}
+      onchange={(e) => {
+        const v = (e.target as HTMLSelectElement).value;
+        main = v === "" ? null : Number(v);
+      }}
+    >
       <option value="">{t("Main key…")}</option>
       {#each MAIN_KEYS as k}<option value={String(k.entry.code)}>{keyName(k.entry)}</option>{/each}
     </select>
-    <button data-role="combo-assign" disabled={!entries.length} onclick={assign}>{assignLabel ?? t("Assign combo")}</button>
+    <button data-role="combo-assign" disabled={!entries.length} onclick={assign}>
+      {assignLabel ?? t("Assign combo")}
+    </button>
   </div>
 </div>
 
 <style>
-  .combo { display: flex; flex-direction: column; gap: 12px; }
-  .rec { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px; border: 1px dashed var(--line-strong); border-radius: var(--r-lg); background: var(--card); min-height: 80px; }
-  .rec:hover { background: var(--card); border-color: var(--muted); }
-  .rec:focus { outline: 2px solid var(--accent); border-color: transparent; }
-  .preview { font-size: 18px; font-weight: 600; }
-  .rec small { min-height: 18px; color: var(--muted); font-size: 12px; }
-  .rec small.bad { color: var(--bad); }
-  .manual { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; position: relative; }
-  .chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--card); cursor: pointer; user-select: none; }
-  .chip:hover { background: var(--card-on); }
-  .chip.on { background: var(--card-on); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
-  .chip input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
-  .chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .combo {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .rec {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 18px;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-lg);
+    background: var(--card);
+    min-height: 80px;
+  }
+  .rec:hover {
+    background: var(--card);
+    border-color: var(--muted);
+  }
+  .rec:focus {
+    outline: 2px solid var(--accent);
+    border-color: transparent;
+  }
+  .preview {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .rec small {
+    min-height: 18px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .rec small.bad {
+    color: var(--bad);
+  }
+  .manual {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    position: relative;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--card);
+    cursor: pointer;
+    user-select: none;
+  }
+  .chip:hover {
+    background: var(--card-on);
+  }
+  .chip.on {
+    background: var(--card-on);
+    color: var(--accent-ink);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .chip input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    margin: 0;
+  }
+  .chip:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 </style>

@@ -45,14 +45,28 @@ describe("hid codes", () => {
     expect(usageFromCode("")).toBeNull();
   });
   it("only produces codes Rust accepts", () => {
-    const codes = ["KeyA", "Digit5", "F13", "F24", "Numpad5", "ContextMenu", "MetaLeft", "Space", "ArrowDown"];
+    const codes = [
+      "KeyA",
+      "Digit5",
+      "F13",
+      "F24",
+      "Numpad5",
+      "ContextMenu",
+      "MetaLeft",
+      "Space",
+      "ArrowDown",
+    ];
     for (const c of codes) expect(isAllowedKeyboardCode(usageFromCode(c)!), c).toBe(true);
   });
   it("builds combo entries with sorted modifiers first", () => {
     expect(MODIFIER_USAGES).toEqual([0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7]);
     expect(isModifier(0xe3)).toBe(true);
     expect(isModifier(0x04)).toBe(false);
-    expect(comboEntries([0xe3, 0xe0, 0xe3], 0x04)).toEqual([{ type: 2, code: 0xe0 }, { type: 2, code: 0xe3 }, { type: 2, code: 0x04 }]);
+    expect(comboEntries([0xe3, 0xe0, 0xe3], 0x04)).toEqual([
+      { type: 2, code: 0xe0 },
+      { type: 2, code: 0xe3 },
+      { type: 2, code: 0x04 },
+    ]);
     expect(comboEntries([], 0x28)).toEqual([{ type: 2, code: 0x28 }]);
     expect(comboEntries([0xe1], null)).toEqual([{ type: 2, code: 0xe1 }]);
   });

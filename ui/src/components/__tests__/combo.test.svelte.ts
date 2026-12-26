@@ -5,14 +5,25 @@ import { setLang } from "../../lib/i18n";
 import type { KeyEntry } from "../../model/keymap";
 
 let app: ReturnType<typeof mount> | undefined;
-afterEach(() => { if (app) unmount(app); app = undefined; document.body.innerHTML = ""; });
-const key = (el: Element, code: string, extra: KeyboardEventInit = {}) => { const ev = new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true, ...extra }); el.dispatchEvent(ev); return ev; };
+afterEach(() => {
+  if (app) unmount(app);
+  app = undefined;
+  document.body.innerHTML = "";
+});
+const key = (el: Element, code: string, extra: KeyboardEventInit = {}) => {
+  const ev = new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true, ...extra });
+  el.dispatchEvent(ev);
+  return ev;
+};
 
 describe("combo recorder", () => {
   it("records modifiers + one main key, ignores unknown keys, assigns sorted entries", () => {
     setLang("en");
     const got: KeyEntry[][] = [];
-    app = mount(ComboRecorder, { target: document.body, props: { onAssign: (e: KeyEntry[]) => got.push(e) } });
+    app = mount(ComboRecorder, {
+      target: document.body,
+      props: { onAssign: (e: KeyEntry[]) => got.push(e) },
+    });
     flushSync();
     const rec = document.querySelector("[data-role=combo-rec]")!;
     const assign = document.querySelector("[data-role=combo-assign]") as HTMLButtonElement;
@@ -31,26 +42,45 @@ describe("combo recorder", () => {
     expect(document.body.textContent).toContain("⇧⌘B");
     assign.click();
     flushSync();
-    expect(got).toEqual([[{ type: 2, code: 0xe1 }, { type: 2, code: 0xe3 }, { type: 2, code: 0x05 }]]);
+    expect(got).toEqual([
+      [
+        { type: 2, code: 0xe1 },
+        { type: 2, code: 0xe3 },
+        { type: 2, code: 0x05 },
+      ],
+    ]);
     expect(assign.disabled).toBe(true);
   });
   it("supports manual modifiers and main key, and Escape clears", () => {
     setLang("en");
     const got: KeyEntry[][] = [];
-    app = mount(ComboRecorder, { target: document.body, props: { onAssign: (e: KeyEntry[]) => got.push(e) } });
+    app = mount(ComboRecorder, {
+      target: document.body,
+      props: { onAssign: (e: KeyEntry[]) => got.push(e) },
+    });
     flushSync();
     (document.querySelector("input[data-mod='224']") as HTMLInputElement).click();
     const main = document.querySelector("select[data-role=combo-main]") as HTMLSelectElement;
-    main.value = "40"; main.dispatchEvent(new Event("change", { bubbles: true }));
+    main.value = "40";
+    main.dispatchEvent(new Event("change", { bubbles: true }));
     flushSync();
     expect(document.body.textContent).toContain("⌃Enter");
     (document.querySelector("[data-role=combo-assign]") as HTMLButtonElement).click();
     flushSync();
-    expect(got[0]).toEqual([{ type: 2, code: 0xe0 }, { type: 2, code: 0x28 }]);
+    expect(got[0]).toEqual([
+      { type: 2, code: 0xe0 },
+      { type: 2, code: 0x28 },
+    ]);
     const rec = document.querySelector("[data-role=combo-rec]")!;
-    key(rec, "KeyC"); flushSync();
-    expect((document.querySelector("[data-role=combo-assign]") as HTMLButtonElement).disabled).toBe(false);
-    key(rec, "Escape"); flushSync();
-    expect((document.querySelector("[data-role=combo-assign]") as HTMLButtonElement).disabled).toBe(true);
+    key(rec, "KeyC");
+    flushSync();
+    expect((document.querySelector("[data-role=combo-assign]") as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+    key(rec, "Escape");
+    flushSync();
+    expect((document.querySelector("[data-role=combo-assign]") as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 });

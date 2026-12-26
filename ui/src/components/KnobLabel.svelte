@@ -1,16 +1,38 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
-  let { index, label, selected, onPick }: { index: 4 | 5; label: string; selected: boolean; onPick: () => void } = $props();
+  let {
+    index,
+    label,
+    selected,
+    onPick,
+  }: { index: 4 | 5; label: string; selected: boolean; onPick: () => void } = $props();
   const title = $derived(index === 4 ? t("Turn right") : t("Turn left"));
 </script>
+
 <button class="knob" class:on={selected} onclick={onPick}>
   {#if index === 5}<Icon name="turn-left" size={20} />{/if}
   <span><small>{title}</small>{label}</span>
   {#if index === 4}<Icon name="turn-right" size={20} />{/if}
 </button>
+
 <style>
-  .knob { background: var(--card); border-radius: var(--r-md); padding: 6px 10px; display: flex; align-items: center; gap: 8px; border: 1px solid transparent; }
-  .knob.on { border-color: var(--accent); }
-  .knob small { display: block; color: var(--muted); font-size: 12px; text-align: left; }
+  .knob {
+    background: var(--card);
+    border-radius: var(--r-md);
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid transparent;
+  }
+  .knob.on {
+    border-color: var(--accent);
+  }
+  .knob small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: left;
+  }
 </style>

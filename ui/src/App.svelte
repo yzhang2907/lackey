@@ -8,11 +8,23 @@
   import MacroEditor from "./pages/MacroEditor.svelte";
   import { api, subscribe, type UiSnapshot } from "./lib/tauri";
   import { lang, t } from "./lib/i18n";
-  import { initialDraft, loadSaved, assignAction, select, type Draft, type Selection } from "./model/draft";
+  import {
+    initialDraft,
+    loadSaved,
+    assignAction,
+    select,
+    type Draft,
+    type Selection,
+  } from "./model/draft";
 
   let page = $state<"keymap" | "settings" | "halo" | "macro">("keymap");
   // Halo / macro editor: remember which gesture it was opened from, and assign a newly created item back to it.
-  let editing = $state<{ kind: "halo" | "macro"; id: string | null; wasNew: boolean; returnTo: Selection } | null>(null);
+  let editing = $state<{
+    kind: "halo" | "macro";
+    id: string | null;
+    wasNew: boolean;
+    returnTo: Selection;
+  } | null>(null);
   function openHalo(id: string | null) {
     editing = { kind: "halo", id, wasNew: id === null, returnTo: draft.selection };
     page = "halo";
@@ -23,7 +35,8 @@
   }
   function closeEditor(savedId: string | null) {
     if (editing?.wasNew && savedId) {
-      const action = editing.kind === "halo" ? { halo: { _0: savedId } } : { library: { _0: savedId } };
+      const action =
+        editing.kind === "halo" ? { halo: { _0: savedId } } : { library: { _0: savedId } };
       draft = assignAction(select(draft, editing.returnTo), action);
     }
     editing = null;
@@ -42,7 +55,9 @@
   let snapshotSeq = 0;
   let appliedSnapshotSeq = 0;
   const currentError = $derived(eventError ?? snapshot?.lastError ?? null);
-  const shownError = $derived(currentError && currentError !== dismissedError ? currentError : null);
+  const shownError = $derived(
+    currentError && currentError !== dismissedError ? currentError : null,
+  );
 
   // Keymap requests are numbered too: a slow old request must not overwrite a new keymap with an old one. With unsaved changes, loadSaved only updates `saved` and leaves the draft alone.
   let keymapSeq = 0;
@@ -64,59 +79,145 @@
         appliedSnapshotSeq = request;
         // No new error event since the request was sent, so this snapshot is newer than the event and wins.
         if (seq === errorSeq) eventError = null;
-        snapshot = s; activeLayers = s.activeLayers ?? [];
+        snapshot = s;
+        activeLayers = s.activeLayers ?? [];
       }
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      console.error(e);
+    }
     // The keymap comes from the config file, whether or not the receiver is online: it must be editable offline too.
-    if (!draft.map) try { await loadKeymap(); } catch { /* no keymap yet (waiting for the receiver); try again next time */ }
+    if (!draft.map)
+      try {
+        await loadKeymap();
+      } catch {
+        /* no keymap yet (waiting for the receiver); try again next time */
+      }
   }
   onMount(() => {
     refresh();
     const timer = setInterval(refresh, 2000);
     // Save the UI language to settings.json, which the tray menu and notifications follow (a failure is only logged and does not affect the UI).
-    const syncLang = () => { api.setSettings({ lang: lang() }).catch((e) => console.error(e)); };
-    const relang = () => { langTick++; syncLang(); };
+    const syncLang = () => {
+      api.setSettings({ lang: lang() }).catch((e) => console.error(e));
+    };
+    const relang = () => {
+      langTick++;
+      syncLang();
+    };
     syncLang();
     window.addEventListener("lackey-lang", relang);
     let un: (() => void) | undefined;
     subscribe((e) => {
       // keymapChanged: device keys that could only be read once the key unit woke up, or a keymap that was just saved.
-      if (e.kind === "connected" || e.kind === "keymapChanged") loadKeymap().catch((err) => console.error(err));
+      if (e.kind === "connected" || e.kind === "keymapChanged")
+        loadKeymap().catch((err) => console.error(err));
       if (e.kind === "layers") activeLayers = e.active;
       // Tray menu / notification click: switch to the Settings page and scroll to the "Updates" section.
-      if (e.kind === "showUpdates") { editing = null; page = "settings"; tick().then(() => document.getElementById("updates")?.scrollIntoView()); }
+      if (e.kind === "showUpdates") {
+        editing = null;
+        page = "settings";
+        tick().then(() => document.getElementById("updates")?.scrollIntoView());
+      }
       // Don't wait for the next poll: show it right away, even if the same text was dismissed before.
-      if (e.kind === "error") { errorSeq++; eventError = e.text; dismissedError = null; }
-    }).then((u) => { un = u; });
-    return () => { clearInterval(timer); window.removeEventListener("lackey-lang", relang); un?.(); };
+      if (e.kind === "error") {
+        errorSeq++;
+        eventError = e.text;
+        dismissedError = null;
+      }
+    }).then((u) => {
+      un = u;
+    });
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("lackey-lang", relang);
+      un?.();
+    };
   });
 </script>
 
 {#key langTick}
-<div class="app">
-  <TopBar page={page === "settings" ? "settings" : "keymap"} {snapshot} dirty={draft.dirty} onNavigate={(p) => { editing = null; page = p; }} />
-  {#if shownError}
-    <div class="error" role="alert" data-role="backend-error"><span>{shownError}</span><button data-role="dismiss-error" aria-label={t("Dismiss")} title={t("Dismiss")} onclick={() => { dismissedError = shownError; }}><Icon name="close" size={14} /></button></div>
-  {/if}
-  <div class="view">
-  {#if page === "keymap"}
-    <Keymap bind:draft {snapshot} {activeLayers} onEditHalo={openHalo} onEditMacro={openMacro} />
-  {:else if page === "halo"}
-    <HaloEditor bind:draft haloId={editing?.id ?? null} onClose={closeEditor} />
-  {:else if page === "macro"}
-    <MacroEditor bind:draft itemId={editing?.id ?? null} onClose={closeEditor} />
-  {:else}
-    <Settings {snapshot} dirty={draft.dirty} onKeymapReplaced={(m) => { draft = loadSaved(initialDraft(), m); }} />
-  {/if}
+  <div class="app">
+    <TopBar
+      page={page === "settings" ? "settings" : "keymap"}
+      {snapshot}
+      dirty={draft.dirty}
+      onNavigate={(p) => {
+        editing = null;
+        page = p;
+      }}
+    />
+    {#if shownError}
+      <div class="error" role="alert" data-role="backend-error">
+        <span>{shownError}</span><button
+          data-role="dismiss-error"
+          aria-label={t("Dismiss")}
+          title={t("Dismiss")}
+          onclick={() => {
+            dismissedError = shownError;
+          }}
+        >
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+    {/if}
+    <div class="view">
+      {#if page === "keymap"}
+        <Keymap
+          bind:draft
+          {snapshot}
+          {activeLayers}
+          onEditHalo={openHalo}
+          onEditMacro={openMacro}
+        />
+      {:else if page === "halo"}
+        <HaloEditor bind:draft haloId={editing?.id ?? null} onClose={closeEditor} />
+      {:else if page === "macro"}
+        <MacroEditor bind:draft itemId={editing?.id ?? null} onClose={closeEditor} />
+      {:else}
+        <Settings
+          {snapshot}
+          dirty={draft.dirty}
+          onKeymapReplaced={(m) => {
+            draft = loadSaved(initialDraft(), m);
+          }}
+        />
+      {/if}
+    </div>
   </div>
-</div>
 {/key}
 
 <style>
   /* The top bar is fixed; page content scrolls inside .view (the Keymap page also fixes its stage and scrolls only the keycode palette). */
-  .app { display: flex; flex-direction: column; height: 100vh; }
-  .error { display: flex; align-items: center; gap: 12px; padding: 8px 22px; background: var(--bad-soft); color: var(--bad); font-size: 13px; border-bottom: 1px solid var(--line); }
-  .error span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .error button { background: none; color: inherit; padding: 2px 6px; }
-  .view { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  .error {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 22px;
+    background: var(--bad-soft);
+    color: var(--bad);
+    font-size: 13px;
+    border-bottom: 1px solid var(--line);
+  }
+  .error span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .error button {
+    background: none;
+    color: inherit;
+    padding: 2px 6px;
+  }
+  .view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
 </style>

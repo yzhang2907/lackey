@@ -37,6 +37,7 @@ jobs:
         working-directory: ui
         run: |
           npm ci
+          npm run format:check
           npm run check
           npm test
           npm run build

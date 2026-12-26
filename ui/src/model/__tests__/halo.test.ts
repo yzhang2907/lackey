@@ -7,7 +7,14 @@ const kb = (c: number) => ({ keyboard: { _0: [{ type: 2, code: c }] } });
 
 describe("halo editor model", () => {
   it("expands to 8 slots and collapses back to valid options in order", () => {
-    const h: Halo = { id: "x", name: "N", options: [{ label: "a", action: kb(4) }, { label: "b", action: kb(5) }] };
+    const h: Halo = {
+      id: "x",
+      name: "N",
+      options: [
+        { label: "a", action: kb(4) },
+        { label: "b", action: kb(5) },
+      ],
+    };
     const slots = slotsFrom(h);
     expect(slots).toHaveLength(8);
     expect(slots[1]).toEqual({ label: "b", action: kb(5) });
@@ -21,15 +28,37 @@ describe("halo editor model", () => {
   });
   it("reports problems in the current language", () => {
     const empty = slotsFrom(null);
-    const s = slotsFrom(null); s[2] = { label: " ", action: kb(4) }; s[3] = { label: "x".repeat(81), action: kb(5) };
+    const s = slotsFrom(null);
+    s[2] = { label: " ", action: kb(4) };
+    s[3] = { label: "x".repeat(81), action: kb(5) };
     const all = () => [...haloProblems("", empty), ...haloProblems("x".repeat(81), s)];
-    expect(all()).toEqual(["Name is required", "At least one option is required", "Name must be 80 characters or fewer", "Slot 3 has an action but no name", "The name of slot 4 must be 80 characters or fewer"]);
+    expect(all()).toEqual([
+      "Name is required",
+      "At least one option is required",
+      "Name must be 80 characters or fewer",
+      "Slot 3 has an action but no name",
+      "The name of slot 4 must be 80 characters or fewer",
+    ]);
     try {
       setLang("zh");
-      expect(all()).toEqual(["名称不能为空", "至少要有一个选项", "名称不能超过 80 字", "槽位 3 有动作但没有名称", "槽位 4 的名称不能超过 80 字"]);
+      expect(all()).toEqual([
+        "名称不能为空",
+        "至少要有一个选项",
+        "名称不能超过 80 字",
+        "槽位 3 有动作但没有名称",
+        "槽位 4 的名称不能超过 80 字",
+      ]);
       setLang("ja");
-      expect(all()).toEqual(["名前は必須です", "選択肢が 1 つ以上必要です", "名前は 80 文字以内にしてください", "スロット 3 には動作がありますが、名前がありません", "スロット 4 の名前は 80 文字以内にしてください"]);
-    } finally { setLang("en"); }
+      expect(all()).toEqual([
+        "名前は必須です",
+        "選択肢が 1 つ以上必要です",
+        "名前は 80 文字以内にしてください",
+        "スロット 3 には動作がありますが、名前がありません",
+        "スロット 4 の名前は 80 文字以内にしてください",
+      ]);
+    } finally {
+      setLang("en");
+    }
     expect(haloProblems("ok", [{ label: "a", action: kb(4) }, ...empty.slice(1)])).toEqual([]);
   });
 });

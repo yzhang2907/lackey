@@ -3,29 +3,92 @@
   import { t } from "../lib/i18n";
   import { CONTROL_NAMES } from "../model/labels";
   import type { LightEffect } from "../model/keymap";
-  let { lights, selectedIndex, onPick }: { lights: LightEffect[] | null; selectedIndex: number | null; onPick: (index: number) => void } = $props();
+  let {
+    lights,
+    selectedIndex,
+    onPick,
+  }: {
+    lights: LightEffect[] | null;
+    selectedIndex: number | null;
+    onPick: (index: number) => void;
+  } = $props();
   // Key 1's light (index 0) is not visible on the AU05, so its ring is not drawn on the rendering either.
-  const ring = (i: number) => (i === 0 ? "off" : lights?.[i]?.mode ?? "off");
+  const ring = (i: number) => (i === 0 ? "off" : (lights?.[i]?.mode ?? "off"));
   const glow = (i: number) => String(0.3 + 0.7 * ((lights?.[i]?.brightness ?? 0) / 20));
   // [index, centre x%, centre y%, diameter as a percentage of the width]
-  const SPOTS: [number, number, number, number][] = [[3, 49.7, 28.4, 70], [0, 49.7, 51.9, 37], [1, 49.7, 68.2, 37], [2, 49.7, 84.5, 37]];
+  const SPOTS: [number, number, number, number][] = [
+    [3, 49.7, 28.4, 70],
+    [0, 49.7, 51.9, 37],
+    [1, 49.7, 68.2, 37],
+    [2, 49.7, 84.5, 37],
+  ];
   const pct = (v: number) => `${v}%`;
 </script>
 
 <div class="device">
   <img src="/device.png" alt="" draggable="false" />
   {#each SPOTS as [i, x, y, d]}
-    <button class="spot" class:sel={selectedIndex === i} data-mode={ring(i)} style:--glow={glow(i)} style:left={pct(x - d / 2)} style:top={pct(y - d / 2 * 328 / 968)} style:width={pct(d)} style:height={pct(d * 328 / 968)} onclick={() => onPick(i)} aria-label={t(CONTROL_NAMES[i]!)}></button>
+    <button
+      class="spot"
+      class:sel={selectedIndex === i}
+      data-mode={ring(i)}
+      style:--glow={glow(i)}
+      style:left={pct(x - d / 2)}
+      style:top={pct(y - ((d / 2) * 328) / 968)}
+      style:width={pct(d)}
+      style:height={pct((d * 328) / 968)}
+      onclick={() => onPick(i)}
+      aria-label={t(CONTROL_NAMES[i]!)}
+    ></button>
   {/each}
 </div>
 
 <style>
-  .device { position: relative; width: 100px; margin: 0 auto; } /* 295px high; the stage layout is based on this height */
-  .device img { display: block; width: 100%; height: auto; user-select: none; }
-  .spot { position: absolute; padding: 0; background: transparent; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
-  .spot:hover { border-color: var(--accent-glow); background: transparent; }
-  .spot[data-mode="solid"] { box-shadow: 0 0 0 3px var(--accent), 0 0 14px 3px var(--accent-glow); opacity: var(--glow, 1); }
-  .spot[data-mode="breathe"] { box-shadow: 0 0 0 3px var(--accent), 0 0 14px 3px var(--accent-glow); animation: breathe 1.8s ease-in-out infinite; }
-  .spot.sel { border-color: var(--accent); }
-  @keyframes breathe { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+  .device {
+    position: relative;
+    width: 100px;
+    margin: 0 auto;
+  } /* 295px high; the stage layout is based on this height */
+  .device img {
+    display: block;
+    width: 100%;
+    height: auto;
+    user-select: none;
+  }
+  .spot {
+    position: absolute;
+    padding: 0;
+    background: transparent;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    cursor: pointer;
+  }
+  .spot:hover {
+    border-color: var(--accent-glow);
+    background: transparent;
+  }
+  .spot[data-mode="solid"] {
+    box-shadow:
+      0 0 0 3px var(--accent),
+      0 0 14px 3px var(--accent-glow);
+    opacity: var(--glow, 1);
+  }
+  .spot[data-mode="breathe"] {
+    box-shadow:
+      0 0 0 3px var(--accent),
+      0 0 14px 3px var(--accent-glow);
+    animation: breathe 1.8s ease-in-out infinite;
+  }
+  .spot.sel {
+    border-color: var(--accent);
+  }
+  @keyframes breathe {
+    0%,
+    100% {
+      opacity: 0.3;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
 </style>

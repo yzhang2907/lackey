@@ -1,28 +1,73 @@
-import type { Behavior, ControlActionMap, Gesture, Halo, HostAction, HostKeymap, KeyEntry, LayerLighting, LightEffect, NamedHostAction } from "./keymap";
+import type {
+  Behavior,
+  ControlActionMap,
+  Gesture,
+  Halo,
+  HostAction,
+  HostKeymap,
+  KeyEntry,
+  LayerLighting,
+  LightEffect,
+  NamedHostAction,
+} from "./keymap";
 import { CONTROL_NAMES } from "./labels";
 import { t, type Key } from "../lib/i18n";
 import { isLayerAction, isRotation } from "./keymap";
 
 export type Selection = { layer: number; index: number; gesture: Gesture };
-export type Draft = { saved: HostKeymap | null; map: HostKeymap | null; selection: Selection; dirty: boolean };
+export type Draft = {
+  saved: HostKeymap | null;
+  map: HostKeymap | null;
+  selection: Selection;
+  dirty: boolean;
+};
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const GKEY = { press: "press", double: "doublePress", long: "longPress" } as const;
-const AKEY = { press: "pressAction", double: "doublePressAction", long: "longPressAction" } as const;
-const BKEY = { press: "pressBehavior", double: "doublePressBehavior", long: "longPressBehavior" } as const;
-const CKEY = { press: "pressTapCount", double: "doublePressTapCount", long: "longPressTapCount" } as const;
+const AKEY = {
+  press: "pressAction",
+  double: "doublePressAction",
+  long: "longPressAction",
+} as const;
+const BKEY = {
+  press: "pressBehavior",
+  double: "doublePressBehavior",
+  long: "longPressBehavior",
+} as const;
+const CKEY = {
+  press: "pressTapCount",
+  double: "doublePressTapCount",
+  long: "longPressTapCount",
+} as const;
 
-export const initialDraft = (): Draft => ({ saved: null, map: null, selection: { layer: 0, index: 0, gesture: "press" }, dirty: false });
+export const initialDraft = (): Draft => ({
+  saved: null,
+  map: null,
+  selection: { layer: 0, index: 0, gesture: "press" },
+  dirty: false,
+});
 
 /** A new saved config arrived: with unsaved changes, only update `saved` and leave the draft alone. */
 export function loadSaved(d: Draft, map: HostKeymap): Draft {
   return { ...d, saved: clone(map), map: d.dirty && d.map ? d.map : clone(map) };
 }
 export const select = (d: Draft, selection: Selection): Draft => ({ ...d, selection });
-export const revert = (d: Draft): Draft => ({ ...d, map: d.saved ? clone(d.saved) : null, dirty: false });
-export const markSaved = (d: Draft): Draft => ({ ...d, saved: d.map ? clone(d.map) : null, dirty: false });
+export const revert = (d: Draft): Draft => ({
+  ...d,
+  map: d.saved ? clone(d.saved) : null,
+  dirty: false,
+});
+export const markSaved = (d: Draft): Draft => ({
+  ...d,
+  saved: d.map ? clone(d.map) : null,
+  dirty: false,
+});
 
-export function controlAt(map: HostKeymap, layer: number, index: number): ControlActionMap | undefined {
+export function controlAt(
+  map: HostKeymap,
+  layer: number,
+  index: number,
+): ControlActionMap | undefined {
   if (layer === 0) return map.controls.find((c) => c.index === index);
   return map.layers?.find((l) => l.id === layer)?.controls.find((c) => c.index === index);
 }
@@ -33,9 +78,27 @@ export function resolvedControl(map: HostKeymap, layer: number, index: number): 
   const over = layer === 0 ? undefined : controlAt(map, layer, index);
   if (!over) return base;
   const inh = new Set(over.inheritedGestures ?? []);
-  if (!inh.has("press")) Object.assign(base, { press: over.press, pressAction: over.pressAction, pressBehavior: over.pressBehavior, pressTapCount: over.pressTapCount });
-  if (!inh.has("doublePress")) Object.assign(base, { doublePress: over.doublePress, doublePressAction: over.doublePressAction, doublePressBehavior: over.doublePressBehavior, doublePressTapCount: over.doublePressTapCount });
-  if (!inh.has("longPress")) Object.assign(base, { longPress: over.longPress, longPressAction: over.longPressAction, longPressBehavior: over.longPressBehavior, longPressTapCount: over.longPressTapCount });
+  if (!inh.has("press"))
+    Object.assign(base, {
+      press: over.press,
+      pressAction: over.pressAction,
+      pressBehavior: over.pressBehavior,
+      pressTapCount: over.pressTapCount,
+    });
+  if (!inh.has("doublePress"))
+    Object.assign(base, {
+      doublePress: over.doublePress,
+      doublePressAction: over.doublePressAction,
+      doublePressBehavior: over.doublePressBehavior,
+      doublePressTapCount: over.doublePressTapCount,
+    });
+  if (!inh.has("longPress"))
+    Object.assign(base, {
+      longPress: over.longPress,
+      longPressAction: over.longPressAction,
+      longPressBehavior: over.longPressBehavior,
+      longPressTapCount: over.longPressTapCount,
+    });
   return base;
 }
 
@@ -44,9 +107,20 @@ function writable(map: HostKeymap, layer: number, index: number): ControlActionM
   if (layer === 0) return map.controls.find((c) => c.index === index)!;
   map.layers ??= [];
   let l = map.layers.find((x) => x.id === layer);
-  if (!l) { l = { id: layer, controls: [] }; map.layers.push(l); map.layers.sort((a, b) => a.id - b.id); }
+  if (!l) {
+    l = { id: layer, controls: [] };
+    map.layers.push(l);
+    map.layers.sort((a, b) => a.id - b.id);
+  }
   let c = l.controls.find((x) => x.index === index);
-  if (!c) { c = { index, press: [{ type: 2, code: 0 }], inheritedGestures: ["press", "doublePress", "longPress"] }; l.controls.push(c); }
+  if (!c) {
+    c = {
+      index,
+      press: [{ type: 2, code: 0 }],
+      inheritedGestures: ["press", "doublePress", "longPress"],
+    };
+    l.controls.push(c);
+  }
   return c;
 }
 
@@ -59,42 +133,67 @@ function mutate(d: Draft, f: (map: HostKeymap, c: ControlActionMap, g: Gesture) 
   if (!f(map, c, gesture)) return d;
   return { ...d, map, dirty: true };
 }
-const uninherit = (c: ControlActionMap, g: Gesture) => { c.inheritedGestures = (c.inheritedGestures ?? []).filter((x) => x !== GKEY[g]); if (!c.inheritedGestures.length) delete c.inheritedGestures; };
+const uninherit = (c: ControlActionMap, g: Gesture) => {
+  c.inheritedGestures = (c.inheritedGestures ?? []).filter((x) => x !== GKEY[g]);
+  if (!c.inheritedGestures.length) delete c.inheritedGestures;
+};
 
-export const assignEntries = (d: Draft, entries: KeyEntry[]) => mutate(d, (_m, c, g) => {
-  uninherit(c, g); (c as any)[GKEY[g]] = entries; delete (c as any)[AKEY[g]]; return true;
-});
-export const assignAction = (d: Draft, action: HostAction) => mutate(d, (_m, c, g) => {
-  // Layer switches can only go on keys and the knob press; MO also cannot go on a double press (same as Rust's validation).
-  if (isLayerAction(action) && isRotation(d.selection.index)) return false;
-  if ("momentaryLayer" in action && g === "double") return false;
-  uninherit(c, g); (c as any)[AKEY[g]] = action; if (g !== "press") delete (c as any)[GKEY[g]]; return true;
-});
-export const clearGesture = (d: Draft) => mutate(d, (_m, c, g) => {
-  uninherit(c, g); delete (c as any)[AKEY[g]];
-  if (g === "press") c.press = [{ type: 2, code: 0 }]; else delete (c as any)[GKEY[g]];
-  return true;
-});
-export const setTransparent = (d: Draft) => mutate(d, (_m, c, g) => {
-  if (d.selection.layer === 0) return false;
-  delete (c as any)[AKEY[g]]; if (g !== "press") delete (c as any)[GKEY[g]];
-  const set = new Set(c.inheritedGestures ?? []); set.add(GKEY[g]);
-  c.inheritedGestures = (["press", "doublePress", "longPress"] as const).filter((k) => set.has(k));
-  return true;
-});
-export const setBehavior = (d: Draft, b: Behavior) => mutate(d, (_m, c, g) => {
-  // Rotation has no release event and no "next press": neither hold nor toggle hold works (same as Rust's validation).
-  if (isRotation(d.selection.index) && (b === "hold" || b === "toggle")) return false;
-  if (g === "double" && b === "hold") return false;
-  (c as any)[BKEY[g]] = b; return true;
-});
-export const setTapCount = (d: Draft, n: number) => mutate(d, (_m, c, g) => {
-  (c as any)[CKEY[g]] = Math.min(20, Math.max(2, Math.round(n))); return true;
-});
+export const assignEntries = (d: Draft, entries: KeyEntry[]) =>
+  mutate(d, (_m, c, g) => {
+    uninherit(c, g);
+    (c as any)[GKEY[g]] = entries;
+    delete (c as any)[AKEY[g]];
+    return true;
+  });
+export const assignAction = (d: Draft, action: HostAction) =>
+  mutate(d, (_m, c, g) => {
+    // Layer switches can only go on keys and the knob press; MO also cannot go on a double press (same as Rust's validation).
+    if (isLayerAction(action) && isRotation(d.selection.index)) return false;
+    if ("momentaryLayer" in action && g === "double") return false;
+    uninherit(c, g);
+    (c as any)[AKEY[g]] = action;
+    if (g !== "press") delete (c as any)[GKEY[g]];
+    return true;
+  });
+export const clearGesture = (d: Draft) =>
+  mutate(d, (_m, c, g) => {
+    uninherit(c, g);
+    delete (c as any)[AKEY[g]];
+    if (g === "press") c.press = [{ type: 2, code: 0 }];
+    else delete (c as any)[GKEY[g]];
+    return true;
+  });
+export const setTransparent = (d: Draft) =>
+  mutate(d, (_m, c, g) => {
+    if (d.selection.layer === 0) return false;
+    delete (c as any)[AKEY[g]];
+    if (g !== "press") delete (c as any)[GKEY[g]];
+    const set = new Set(c.inheritedGestures ?? []);
+    set.add(GKEY[g]);
+    c.inheritedGestures = (["press", "doublePress", "longPress"] as const).filter((k) =>
+      set.has(k),
+    );
+    return true;
+  });
+export const setBehavior = (d: Draft, b: Behavior) =>
+  mutate(d, (_m, c, g) => {
+    // Rotation has no release event and no "next press": neither hold nor toggle hold works (same as Rust's validation).
+    if (isRotation(d.selection.index) && (b === "hold" || b === "toggle")) return false;
+    if (g === "double" && b === "hold") return false;
+    (c as any)[BKEY[g]] = b;
+    return true;
+  });
+export const setTapCount = (d: Draft, n: number) =>
+  mutate(d, (_m, c, g) => {
+    (c as any)[CKEY[g]] = Math.min(20, Math.max(2, Math.round(n)));
+    return true;
+  });
 
 // ---- Per-layer backlight ----
 
-export const DEFAULT_LIGHTING: LayerLighting = { lights: Array.from({ length: 4 }, () => ({ mode: "off" as const, brightness: 0 })) };
+export const DEFAULT_LIGHTING: LayerLighting = {
+  lights: Array.from({ length: 4 }, () => ({ mode: "off" as const, brightness: 0 })),
+};
 
 /** The layer's own record, else Layer 0's record, else null (lights untouched). */
 export function effectiveLighting(map: HostKeymap, layer: number): LayerLighting | null {
@@ -111,7 +210,10 @@ export function setLightEffect(d: Draft, light: number, patch: Partial<LightEffe
   const layer = d.selection.layer;
   const record: LayerLighting = clone(effectiveLighting(map, layer) ?? DEFAULT_LIGHTING);
   const cur = record.lights[light]!;
-  record.lights[light] = { mode: patch.mode ?? cur.mode, brightness: Math.min(20, Math.max(0, Math.round(patch.brightness ?? cur.brightness))) };
+  record.lights[light] = {
+    mode: patch.mode ?? cur.mode,
+    brightness: Math.min(20, Math.max(0, Math.round(patch.brightness ?? cur.brightness))),
+  };
   writeLighting(map, layer, record);
   return { ...d, map, dirty: true };
 }
@@ -143,10 +245,17 @@ export function clearBaseLighting(d: Draft): Draft {
 }
 
 function writeLighting(map: HostKeymap, layer: number, record: LayerLighting) {
-  if (layer === 0) { map.lighting = record; return; }
+  if (layer === 0) {
+    map.lighting = record;
+    return;
+  }
   map.layers ??= [];
   let l = map.layers.find((x) => x.id === layer);
-  if (!l) { l = { id: layer, controls: [] }; map.layers.push(l); map.layers.sort((a, b) => a.id - b.id); }
+  if (!l) {
+    l = { id: layer, controls: [] };
+    map.layers.push(l);
+    map.layers.sort((a, b) => a.id - b.id);
+  }
   l.lighting = record;
 }
 
@@ -162,14 +271,23 @@ export function upsertHalo(d: Draft, halo: Halo): Draft {
   const map = clone(d.map);
   map.halos ??= [];
   const i = map.halos.findIndex((h) => h.id === halo.id);
-  if (i >= 0) map.halos[i] = clone(halo); else map.halos.push(clone(halo));
+  if (i >= 0) map.halos[i] = clone(halo);
+  else map.halos.push(clone(halo));
   return { ...d, map, dirty: true };
 }
 
-const GESTURE_NAME = { press: "Press", double: "Double", long: "Long press" } as const satisfies Record<Gesture, Key>;
+const GESTURE_NAME = {
+  press: "Press",
+  double: "Double",
+  long: "Long press",
+} as const satisfies Record<Gesture, Key>;
 
 /** Which gesture actions satisfy isRef: base layer first, then the other layers; with includeHalos, halo slots are scanned too. Labels are in the current language. */
-function actionReferences(map: HostKeymap, isRef: (a: HostAction | null | undefined) => boolean, includeHalos: boolean): string[] {
+function actionReferences(
+  map: HostKeymap,
+  isRef: (a: HostAction | null | undefined) => boolean,
+  includeHalos: boolean,
+): string[] {
   const refs: string[] = [];
   const scan = (controls: ControlActionMap[], prefix: string) => {
     for (const c of controls) {
@@ -181,14 +299,22 @@ function actionReferences(map: HostKeymap, isRef: (a: HostAction | null | undefi
     }
   };
   scan(map.controls, "");
-  if (includeHalos) for (const h of map.halos ?? []) h.options.forEach((o, i) => { if (isRef(o.action)) refs.push(t("Halo “{name}” slot {n}", { name: h.name, n: i + 1 })); });
+  if (includeHalos)
+    for (const h of map.halos ?? [])
+      h.options.forEach((o, i) => {
+        if (isRef(o.action)) refs.push(t("Halo “{name}” slot {n}", { name: h.name, n: i + 1 }));
+      });
   for (const l of map.layers ?? []) scan(l.controls, `${t("Layer")} ${l.id} › `);
   return refs;
 }
 
 /** What uses this halo: base-layer gesture actions, other halos' slots, and each layer's gesture actions. */
 export function haloReferences(map: HostKeymap, id: string): string[] {
-  return actionReferences(map, (a) => !!a && "halo" in a && (a as { halo: { _0: string } }).halo._0 === id, true);
+  return actionReferences(
+    map,
+    (a) => !!a && "halo" in a && (a as { halo: { _0: string } }).halo._0 === id,
+    true,
+  );
 }
 
 export function deleteHalo(d: Draft, id: string): { draft: Draft; blockedBy: string[] } {
@@ -212,11 +338,14 @@ export function haloActionAllowed(action: HostAction, editingId: string | null):
 
 export const newUuid = (): string => crypto.randomUUID();
 
-const kindOf = (item: NamedHostAction): "application" | "macro" | null => ("application" in item.action ? "application" : "macro" in item.action ? "macro" : null);
+const kindOf = (item: NamedHostAction): "application" | "macro" | null =>
+  "application" in item.action ? "application" : "macro" in item.action ? "macro" : null;
 
 /** Library items of one kind, sorted by slot. */
 export function libraryItems(map: HostKeymap, kind: "application" | "macro"): NamedHostAction[] {
-  return (map.actionLibrary ?? []).filter((i) => kindOf(i) === kind).sort((a, b) => a.slot - b.slot);
+  return (map.actionLibrary ?? [])
+    .filter((i) => kindOf(i) === kind)
+    .sort((a, b) => a.slot - b.slot);
 }
 
 /** The lowest free slot 0–15 among items of the same kind; null when full. */
@@ -238,7 +367,11 @@ export function upsertLibraryItem(d: Draft, item: NamedHostAction): Draft {
 
 /** What uses this library item: gesture actions on the base and other layers (halo options cannot reference the library, so they are not scanned). */
 export function libraryReferences(map: HostKeymap, id: string): string[] {
-  return actionReferences(map, (a) => !!a && "library" in a && (a as { library: { _0: string } }).library._0 === id, false);
+  return actionReferences(
+    map,
+    (a) => !!a && "library" in a && (a as { library: { _0: string } }).library._0 === id,
+    false,
+  );
 }
 
 export function deleteLibraryItem(d: Draft, id: string): { draft: Draft; blockedBy: string[] } {

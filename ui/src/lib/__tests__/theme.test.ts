@@ -1,7 +1,15 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { resolveTheme, applyTheme, setTheme, getTheme } from "../theme";
 
-afterEach(() => { document.documentElement.removeAttribute("data-theme"); document.documentElement.classList.remove("light-system"); try { localStorage.removeItem("lackey.theme"); } catch { /* */ } });
+afterEach(() => {
+  document.documentElement.removeAttribute("data-theme");
+  document.documentElement.classList.remove("light-system");
+  try {
+    localStorage.removeItem("lackey.theme");
+  } catch {
+    /* */
+  }
+});
 
 describe("theme", () => {
   it("defaults to dark unless a valid preference was saved", () => {
@@ -12,7 +20,10 @@ describe("theme", () => {
   });
   it("follows a light OS only in system mode", () => {
     const listeners: ((e: unknown) => void)[] = [];
-    (window as unknown as { matchMedia: unknown }).matchMedia = () => ({ matches: true, addEventListener: (_: string, f: (e: unknown) => void) => listeners.push(f) });
+    (window as unknown as { matchMedia: unknown }).matchMedia = () => ({
+      matches: true,
+      addEventListener: (_: string, f: (e: unknown) => void) => listeners.push(f),
+    });
     applyTheme("system");
     expect(document.documentElement.classList.contains("light-system")).toBe(true);
     applyTheme("dark");

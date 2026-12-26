@@ -8,9 +8,14 @@ import type { HostKeymap } from "../../model/keymap";
 import { setLang } from "../../lib/i18n";
 import { api } from "../../lib/tauri";
 
-const load = (): HostKeymap => JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/halo-menu.json"), "utf8"));
+const load = (): HostKeymap =>
+  JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/halo-menu.json"), "utf8"));
 let app: ReturnType<typeof mount> | undefined;
-afterEach(() => { if (app) unmount(app); app = undefined; document.body.innerHTML = ""; });
+afterEach(() => {
+  if (app) unmount(app);
+  app = undefined;
+  document.body.innerHTML = "";
+});
 const buttons = () => [...document.querySelectorAll("button")] as HTMLButtonElement[];
 const byText = (text: string) => buttons().find((b) => b.textContent?.trim() === text);
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -19,7 +24,18 @@ describe("Keymap save and revert", () => {
   it("revert restores the saved map and save persists through the bridge", async () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
-    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        snapshot: null,
+      },
+    });
     flushSync();
     expect(byText("Save locally")!.disabled).toBe(true);
     byText("Esc")!.click();
@@ -32,7 +48,8 @@ describe("Keymap save and revert", () => {
     byText("Esc")!.click();
     flushSync();
     byText("Save locally")!.click();
-    await tick(); await tick();
+    await tick();
+    await tick();
     flushSync();
     expect(draft.v.dirty).toBe(false);
     expect(document.body.textContent).toContain("Saved");

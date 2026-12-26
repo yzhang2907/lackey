@@ -4,13 +4,25 @@ import HaloWheel from "../HaloWheel.svelte";
 import { setLang } from "../../lib/i18n";
 
 let app: ReturnType<typeof mount> | undefined;
-afterEach(() => { if (app) unmount(app); app = undefined; document.body.innerHTML = ""; });
+afterEach(() => {
+  if (app) unmount(app);
+  app = undefined;
+  document.body.innerHTML = "";
+});
 const kb = (c: number) => ({ keyboard: { _0: [{ type: 2, code: c }] } });
 
 describe("halo wheel", () => {
   it("draws one wedge per option, highlights the selection and names it in the centre", () => {
     setLang("en");
-    const halo = { id: "m", name: "Main menu", options: [{ label: "One", action: kb(4) }, { label: "Two", action: kb(5) }, { label: "Three", action: kb(6) }] };
+    const halo = {
+      id: "m",
+      name: "Main menu",
+      options: [
+        { label: "One", action: kb(4) },
+        { label: "Two", action: kb(5) },
+        { label: "Three", action: kb(6) },
+      ],
+    };
     app = mount(HaloWheel, { target: document.body, props: { halo, selected: 1, size: 360 } });
     flushSync();
     expect(document.querySelectorAll("path.wedge")).toHaveLength(3);
@@ -21,7 +33,10 @@ describe("halo wheel", () => {
     expect(svg.getAttribute("width")).toBe("360");
   });
   it("renders nothing without a halo", () => {
-    app = mount(HaloWheel, { target: document.body, props: { halo: null, selected: 0, size: 280 } });
+    app = mount(HaloWheel, {
+      target: document.body,
+      props: { halo: null, selected: 0, size: 280 },
+    });
     flushSync();
     expect(document.querySelectorAll("path.wedge")).toHaveLength(0);
   });

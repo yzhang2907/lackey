@@ -23,10 +23,18 @@ export function applyTheme(theme: Theme) {
 }
 
 export function getTheme(): Theme {
-  try { return resolveTheme(localStorage.getItem("lackey.theme")); } catch { return "dark"; }
+  try {
+    return resolveTheme(localStorage.getItem("lackey.theme"));
+  } catch {
+    return "dark";
+  }
 }
 
 export function setTheme(theme: Theme) {
-  try { localStorage.setItem("lackey.theme", theme); } catch { /* ignore */ }
+  try {
+    localStorage.setItem("lackey.theme", theme);
+  } catch {
+    /* ignore */
+  }
   applyTheme(theme);
 }

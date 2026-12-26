@@ -34,7 +34,7 @@
 
 ## 3. Tech stack
 
-Rust workspace + Tauri 2. The frontend is in `ui/`: Svelte 5 + Vite + TypeScript (`npm test` / `npm run check`). The debug build `cargo run -p lackey-app --no-default-features` loads the Vite dev server at `http://localhost:5177` (run `npm run dev` first). `cargo build --release -p lackey-app` (default feature `custom-protocol`) and `cargo tauri build` embed `ui/dist`; the latter runs `npm run build` itself, the former needs a manual `npm run build` first. **Every cargo command (including `cargo test` / `cargo clippy`) requires `ui/dist` to exist**, otherwise `build.rs` stops with an error that says so. For the crate layout and data flow see `docs/01-architecture.md`.
+Rust workspace + Tauri 2. The frontend is in `ui/`: Svelte 5 + Vite + TypeScript (`npm test` / `npm run check` / `npm run format`, which CI checks). The debug build `cargo run -p lackey-app --no-default-features` loads the Vite dev server at `http://localhost:5177` (run `npm run dev` first). `cargo build --release -p lackey-app` (default feature `custom-protocol`) and `cargo tauri build` embed `ui/dist`; the latter runs `npm run build` itself, the former needs a manual `npm run build` first. **Every cargo command (including `cargo test` / `cargo clippy`) requires `ui/dist` to exist**, otherwise `build.rs` stops with an error that says so. For the crate layout and data flow see `docs/01-architecture.md`.
 In-app updates are off: `UPDATES_ENABLED` in `apps/lackey/src/update.rs` and `bundle.createUpdaterArtifacts` in `tauri.conf.json` are both false. `docs/04-releasing.md` says what is needed to turn them on.
 Platform-specific code is allowed only in the platform modules of `crates/input`, `crates/wm` and `crates/hid`, and in `apps/lackey`.
 

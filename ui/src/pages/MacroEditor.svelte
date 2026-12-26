@@ -4,15 +4,38 @@
   import { api, type WindowInfo } from "../lib/tauri";
   import ComboRecorder from "../components/ComboRecorder.svelte";
   import Icon from "../components/Icon.svelte";
-  import { stepLabel, stepKind, macroProblems, moveStep, removeStep, insertStep } from "../model/macro";
-  import { newUuid, nextSlot, upsertLibraryItem, deleteLibraryItem, libraryItems, type Draft } from "../model/draft";
+  import {
+    stepLabel,
+    stepKind,
+    macroProblems,
+    moveStep,
+    removeStep,
+    insertStep,
+  } from "../model/macro";
+  import {
+    newUuid,
+    nextSlot,
+    upsertLibraryItem,
+    deleteLibraryItem,
+    libraryItems,
+    type Draft,
+  } from "../model/draft";
   import type { MacroStep, NamedHostAction, ApplicationTarget, KeyEntry } from "../model/keymap";
 
   /** Create / edit a macro in the library: step list on the left, add combos / apps / waits on the right. Written back to the draft in one go on save. */
-  let { draft = $bindable(), itemId, onClose }: { draft: Draft; itemId: string | null; onClose: (savedId: string | null) => void } = $props();
+  let {
+    draft = $bindable(),
+    itemId,
+    onClose,
+  }: { draft: Draft; itemId: string | null; onClose: (savedId: string | null) => void } = $props();
   // svelte-ignore state_referenced_locally
-  const existing = itemId ? (draft.map?.actionLibrary ?? []).find((i) => i.id === itemId) ?? null : null;
-  const initialSteps: MacroStep[] = existing && "macro" in existing.action ? JSON.parse(JSON.stringify((existing.action as { macro: { _0: MacroStep[] } }).macro._0)) : [];
+  const existing = itemId
+    ? ((draft.map?.actionLibrary ?? []).find((i) => i.id === itemId) ?? null)
+    : null;
+  const initialSteps: MacroStep[] =
+    existing && "macro" in existing.action
+      ? JSON.parse(JSON.stringify((existing.action as { macro: { _0: MacroStep[] } }).macro._0))
+      : [];
   let name = $state(existing?.name ?? "");
   let steps = $state<MacroStep[]>(initialSteps);
   let selected = $state<number | null>(null);
@@ -23,10 +46,16 @@
   let blocked = $state<string[]>([]);
   const apps = $derived(draft.map ? libraryItems(draft.map, "application") : []);
   const ICON: Record<string, string> = { keyboard: "keyboard", application: "app", delay: "clock" };
-  const appClass = (a: NamedHostAction) => (a.action as { application: { _0: ApplicationTarget } }).application._0.bundleIdentifier;
+  const appClass = (a: NamedHostAction) =>
+    (a.action as { application: { _0: ApplicationTarget } }).application._0.bundleIdentifier;
   onMount(async () => {
-    try { const r = await api.listWindows(); windows = r.windows; listError = r.error ?? ""; }
-    catch (e) { listError = String(e); }
+    try {
+      const r = await api.listWindows();
+      windows = r.windows;
+      listError = r.error ?? "";
+    } catch (e) {
+      listError = String(e);
+    }
   });
 
   /** Insert a new step after the selected one (at the end if none is selected), and select it. */
@@ -37,22 +66,49 @@
     problems = [];
   }
   // Macro steps cannot reference the library, so copy the app's contents in.
-  const addApp = (a: NamedHostAction) => add({ application: { _0: JSON.parse(JSON.stringify((a.action as { application: { _0: ApplicationTarget } }).application._0)) } });
-  const addWindow = (w: WindowInfo) => add({ application: { _0: { bundleIdentifier: w.class, path: w.exe, name: [...(w.title || w.class)].slice(0, 200).join("") } } });
+  const addApp = (a: NamedHostAction) =>
+    add({
+      application: {
+        _0: JSON.parse(
+          JSON.stringify((a.action as { application: { _0: ApplicationTarget } }).application._0),
+        ),
+      },
+    });
+  const addWindow = (w: WindowInfo) =>
+    add({
+      application: {
+        _0: {
+          bundleIdentifier: w.class,
+          path: w.exe,
+          name: [...(w.title || w.class)].slice(0, 200).join(""),
+        },
+      },
+    });
   const addKeys = (entries: KeyEntry[]) => add({ keyboard: { _0: entries } });
   function save() {
     problems = macroProblems(name, steps);
     if (problems.length) return;
     const id = existing?.id ?? newUuid();
     const slot = existing?.slot ?? nextSlot(draft.map!, "macro");
-    if (slot === null) { problems = [t("At most 16 macros")]; return; }
-    draft = upsertLibraryItem(draft, { id, name: name.trim(), slot, action: { macro: { _0: steps } } });
+    if (slot === null) {
+      problems = [t("At most 16 macros")];
+      return;
+    }
+    draft = upsertLibraryItem(draft, {
+      id,
+      name: name.trim(),
+      slot,
+      action: { macro: { _0: steps } },
+    });
     onClose(id);
   }
   function remove() {
     if (!existing) return;
     const r = deleteLibraryItem(draft, existing.id);
-    if (r.blockedBy.length) { blocked = r.blockedBy; return; }
+    if (r.blockedBy.length) {
+      blocked = r.blockedBy;
+      return;
+    }
     draft = r.draft;
     onClose(null);
   }
@@ -60,7 +116,9 @@
 
 <div class="page">
   <header>
-    <button class="back" onclick={() => onClose(null)} title={t("Back")} aria-label={t("Back")}><Icon name="back" size={18} /></button>
+    <button class="back" onclick={() => onClose(null)} title={t("Back")} aria-label={t("Back")}>
+      <Icon name="back" size={18} />
+    </button>
     <h2>{existing ? t("Edit macro") : t("New macro")}</h2>
     <input data-role="macro-name" placeholder={t("Macro name")} bind:value={name} />
   </header>
@@ -70,11 +128,47 @@
       <ol>
         {#each steps as s, i}
           <li data-step={i} class:on={i === selected}>
-            <button class="row" onclick={() => (selected = i)}><span class="n">{i + 1}</span><span class="ic"><Icon name={ICON[stepKind(s)] ?? "macro"} size={14} /></span><span class="lbl">{stepLabel(s)}</span></button>
+            <button class="row" onclick={() => (selected = i)}>
+              <span class="n">{i + 1}</span><span class="ic">
+                <Icon name={ICON[stepKind(s)] ?? "macro"} size={14} />
+              </span><span class="lbl">{stepLabel(s)}</span>
+            </button>
             <span class="ops">
-              <button data-role="step-up" aria-label={t("Move up")} title={t("Move up")} disabled={i === 0} onclick={() => { steps = moveStep(steps, i, -1); selected = i - 1; }}><Icon name="up" size={12} /></button>
-              <button data-role="step-down" aria-label={t("Move down")} title={t("Move down")} disabled={i === steps.length - 1} onclick={() => { steps = moveStep(steps, i, 1); selected = i + 1; }}><Icon name="down" size={12} /></button>
-              <button data-role="step-remove" aria-label={t("Delete")} title={t("Delete")} onclick={() => { steps = removeStep(steps, i); selected = null; }}><Icon name="close" size={12} /></button>
+              <button
+                data-role="step-up"
+                aria-label={t("Move up")}
+                title={t("Move up")}
+                disabled={i === 0}
+                onclick={() => {
+                  steps = moveStep(steps, i, -1);
+                  selected = i - 1;
+                }}
+              >
+                <Icon name="up" size={12} />
+              </button>
+              <button
+                data-role="step-down"
+                aria-label={t("Move down")}
+                title={t("Move down")}
+                disabled={i === steps.length - 1}
+                onclick={() => {
+                  steps = moveStep(steps, i, 1);
+                  selected = i + 1;
+                }}
+              >
+                <Icon name="down" size={12} />
+              </button>
+              <button
+                data-role="step-remove"
+                aria-label={t("Delete")}
+                title={t("Delete")}
+                onclick={() => {
+                  steps = removeStep(steps, i);
+                  selected = null;
+                }}
+              >
+                <Icon name="close" size={12} />
+              </button>
             </span>
           </li>
         {/each}
@@ -83,20 +177,44 @@
     </div>
     <div class="adders">
       <h4>{t("Combo")}</h4>
-      <div title={t("Keys pressed on the device are recorded too")}><ComboRecorder assignLabel={t("Add as step")} onAssign={addKeys} /></div>
+      <div title={t("Keys pressed on the device are recorded too")}>
+        <ComboRecorder assignLabel={t("Add as step")} onAssign={addKeys} />
+      </div>
       <h4>{t("App")}</h4>
       <div class="cards">
-        {#each apps as a (a.id)}<button data-add-app={a.id} onclick={() => addApp(a)}><b>{a.name}</b><small>{appClass(a)}</small></button>{/each}
-        {#each windows as w (w.class)}<button data-add-window={w.class} onclick={() => addWindow(w)}><b>{w.title || w.class}</b><small>{w.class}</small></button>{/each}
+        {#each apps as a (a.id)}<button data-add-app={a.id} onclick={() => addApp(a)}>
+            <b>{a.name}</b><small>{appClass(a)}</small>
+          </button>{/each}
+        {#each windows as w (w.class)}<button
+            data-add-window={w.class}
+            onclick={() => addWindow(w)}
+          >
+            <b>{w.title || w.class}</b><small>{w.class}</small>
+          </button>{/each}
         {#if listError}<span class="muted">{listError}</span>{/if}
       </div>
       <h4>{t("Wait")}</h4>
-      <div class="delay"><input type="number" data-role="delay-seconds" min="0.05" max="10" step="0.05" bind:value={delay} /> {t("s")} <button data-role="add-delay" onclick={() => add({ delay: { _0: Number(delay) } })}>{t("Add wait")}</button></div>
+      <div class="delay">
+        <input
+          type="number"
+          data-role="delay-seconds"
+          min="0.05"
+          max="10"
+          step="0.05"
+          bind:value={delay}
+        />
+        {t("s")}
+        <button data-role="add-delay" onclick={() => add({ delay: { _0: Number(delay) } })}>
+          {t("Add wait")}
+        </button>
+      </div>
     </div>
   </section>
   <footer>
     {#if problems.length}<span class="bad">{problems.join(sentenceSep())}</span>{/if}
-    {#if blocked.length}<span class="bad">{t("Cannot delete, referenced by")}{colon()}{blocked.join(listSep())}</span>{/if}
+    {#if blocked.length}<span class="bad">
+        {t("Cannot delete, referenced by")}{colon()}{blocked.join(listSep())}
+      </span>{/if}
     {#if existing}<button class="danger" onclick={remove}>{t("Delete macro")}</button>{/if}
     <button class="ghost" onclick={() => onClose(null)}>{t("Cancel")}</button>
     <button class="primary" onclick={save}>{t("Done")}</button>
@@ -104,32 +222,161 @@
 </div>
 
 <style>
-  .page { display: flex; flex-direction: column; min-height: 100%; }
-  header { display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-bottom: 1px solid var(--line); }
-  header h2 { margin: 0; font-size: 16px; }
-  header input { flex: 0 0 260px; }
-  .back { background: none; padding: 4px 8px; }
-  .back:hover { background: var(--card); }
-  .body { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 16px 22px; align-items: start; flex: 1; }
-  ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  li { display: flex; align-items: center; gap: 6px; background: var(--card); border-radius: var(--r-md); padding: 4px 8px 4px 4px; border: 1px solid transparent; }
-  li.on { border-color: var(--accent); }
-  .row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; text-align: left; }
-  .n { color: var(--muted); font-family: var(--mono); width: 22px; }
-  .ic { width: 20px; text-align: center; color: var(--muted); }
-  .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ops { display: flex; gap: 4px; opacity: 0; transition: opacity 120ms; }
-  li:hover .ops, li.on .ops, li:focus-within .ops { opacity: 1; }
-  .ops button { padding: 2px 8px; }
-  h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
-  h4:first-child { margin-top: 0; }
-  .cards { display: flex; flex-wrap: wrap; gap: 8px; }
-  .cards button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 160px; padding: 6px 10px; text-align: left; }
-  .cards b { font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cards small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
-  .delay { display: flex; align-items: center; gap: 8px; }
-  .delay input { width: 90px; }
-  .muted { color: var(--muted); font-size: 13px; }
-  footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--bg); }
-  .bad { color: var(--bad); margin-right: auto; font-size: 13px; }
+  .page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--line);
+  }
+  header h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+  header input {
+    flex: 0 0 260px;
+  }
+  .back {
+    background: none;
+    padding: 4px 8px;
+  }
+  .back:hover {
+    background: var(--card);
+  }
+  .body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    padding: 16px 22px;
+    align-items: start;
+    flex: 1;
+  }
+  ol {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--card);
+    border-radius: var(--r-md);
+    padding: 4px 8px 4px 4px;
+    border: 1px solid transparent;
+  }
+  li.on {
+    border-color: var(--accent);
+  }
+  .row {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: none;
+    text-align: left;
+  }
+  .n {
+    color: var(--muted);
+    font-family: var(--mono);
+    width: 22px;
+  }
+  .ic {
+    width: 20px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .lbl {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ops {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+  li:hover .ops,
+  li.on .ops,
+  li:focus-within .ops {
+    opacity: 1;
+  }
+  .ops button {
+    padding: 2px 8px;
+  }
+  h4 {
+    margin: 14px 0 6px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  h4:first-child {
+    margin-top: 0;
+  }
+  .cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cards button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    width: 160px;
+    padding: 6px 10px;
+    text-align: left;
+  }
+  .cards b {
+    font-weight: 600;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cards small {
+    color: var(--muted);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 140px;
+  }
+  .delay {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .delay input {
+    width: 90px;
+  }
+  .muted {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 22px;
+    border-top: 1px solid var(--line);
+    position: sticky;
+    bottom: 0;
+    background: var(--bg);
+  }
+  .bad {
+    color: var(--bad);
+    margin-right: auto;
+    font-size: 13px;
+  }
 </style>

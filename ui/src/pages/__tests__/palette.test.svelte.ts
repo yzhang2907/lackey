@@ -9,9 +9,14 @@ import { initialDraft, loadSaved, controlAt, select, type Draft } from "../../mo
 import type { HostKeymap } from "../../model/keymap";
 import { setLang } from "../../lib/i18n";
 
-const load = (): HostKeymap => JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/halo-menu.json"), "utf8"));
+const load = (): HostKeymap =>
+  JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/halo-menu.json"), "utf8"));
 let app: ReturnType<typeof mount> | undefined;
-afterEach(() => { if (app) unmount(app); app = undefined; document.body.innerHTML = ""; });
+afterEach(() => {
+  if (app) unmount(app);
+  app = undefined;
+  document.body.innerHTML = "";
+});
 const buttons = () => [...document.querySelectorAll("button")] as HTMLButtonElement[];
 const byText = (text: string) => buttons().find((b) => b.textContent?.trim() === text);
 
@@ -19,7 +24,18 @@ describe("Keymap palette", () => {
   it("assigns a keycap to the selected gesture and marks the draft dirty", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
-    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        snapshot: null,
+      },
+    });
     flushSync();
     expect(document.body.textContent).toContain("Top key › Press");
     byText("Enter")!.click();
@@ -31,9 +47,22 @@ describe("Keymap palette", () => {
   it("hides hold for rotation, disables Layer for rotation, and assigns pointer moves", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
-    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        snapshot: null,
+      },
+    });
     flushSync();
-    buttons().find((b) => b.textContent?.includes("Turn right"))!.click();
+    buttons()
+      .find((b) => b.textContent?.includes("Turn right"))!
+      .click();
     flushSync();
     expect(byText("Hold")).toBeUndefined();
     expect(byText("Tap once")!.classList.contains("on")).toBe(true);
@@ -42,27 +71,57 @@ describe("Keymap palette", () => {
     flushSync();
     byText("→")!.click();
     flushSync();
-    expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({ pointerMove: { _0: { dx: 20, dy: 0 } } });
+    expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({
+      pointerMove: { _0: { dx: 20, dy: 0 } },
+    });
   });
   it("offers toggle hold for keys, including double press, and hides it for rotation", () => {
     setLang("en");
-    const draft = $state<{ v: Draft }>({ v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "double" }) });
-    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
+    const draft = $state<{ v: Draft }>({
+      v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "double" }),
+    });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        snapshot: null,
+      },
+    });
     flushSync();
     expect(byText("Hold")).toBeUndefined();
     byText("Toggle hold")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 0)!.doublePressBehavior).toBe("toggle");
     expect(byText("Toggle hold")!.classList.contains("on")).toBe(true);
-    buttons().find((b) => b.textContent?.includes("Turn right"))!.click();
+    buttons()
+      .find((b) => b.textContent?.includes("Turn right"))!
+      .click();
     flushSync();
     expect(byText("Toggle hold")).toBeUndefined();
     expect(byText("Tap once")!.classList.contains("on")).toBe(true);
   });
   it("keeps the Layer panel on double press with MO disabled and assigns TG / TO / OSL", () => {
     setLang("en");
-    const draft = $state<{ v: Draft }>({ v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "double" }) });
-    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
+    const draft = $state<{ v: Draft }>({
+      v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "double" }),
+    });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        snapshot: null,
+      },
+    });
     flushSync();
     byText("Layer")!.click();
     flushSync();
@@ -80,8 +139,21 @@ describe("Keymap palette", () => {
   });
   it("assigns a fast scroll with the chosen notches from the Mouse panel", () => {
     setLang("en");
-    const draft = $state<{ v: Draft }>({ v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 4, gesture: "press" }) });
-    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
+    const draft = $state<{ v: Draft }>({
+      v: select(loadSaved(initialDraft(), load()), { layer: 0, index: 4, gesture: "press" }),
+    });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        snapshot: null,
+      },
+    });
     flushSync();
     byText("Mouse")!.click();
     flushSync();
@@ -92,24 +164,41 @@ describe("Keymap palette", () => {
     flushSync();
     byText("↓")!.click();
     flushSync();
-    expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({ scroll: { _0: { dx: 0, dy: 5 } } });
+    expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({
+      scroll: { _0: { dx: 0, dy: 5 } },
+    });
     // Input outside 1–10 is clamped, so no value that Rust would reject is written.
     input.value = "40";
     input.dispatchEvent(new Event("input"));
     flushSync();
     byText("←")!.click();
     flushSync();
-    expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({ scroll: { _0: { dx: -10, dy: 0 } } });
+    expect(controlAt(draft.v.map!, 0, 4)!.pressAction).toEqual({
+      scroll: { _0: { dx: -10, dy: 0 } },
+    });
   });
   it("leaves the Layer panel when a rotation gets selected", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
-    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        snapshot: null,
+      },
+    });
     flushSync();
     byText("Layer")!.click();
     flushSync();
     expect(byText("MO(1)")).toBeTruthy();
-    buttons().find((b) => b.textContent?.includes("Turn right"))!.click();
+    buttons()
+      .find((b) => b.textContent?.includes("Turn right"))!
+      .click();
     flushSync();
     expect(byText("MO(1)")).toBeUndefined();
     expect(byText("Enter")).toBeTruthy();
@@ -121,7 +210,24 @@ describe("Palette action mode", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     const got: HostAction[] = [];
-    app = mount(Palette, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, halos: draft.v.map!.halos!, apps: [], macros: [], mode: "action", onAction: (a: HostAction) => got.push(a), excludeHalo: "main", crumb: "Slot 1" } });
+    app = mount(Palette, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        halos: draft.v.map!.halos!,
+        apps: [],
+        macros: [],
+        mode: "action",
+        onAction: (a: HostAction) => got.push(a),
+        excludeHalo: "main",
+        crumb: "Slot 1",
+      },
+    });
     flushSync();
     expect(byText("Layer")).toBeUndefined();
     expect(byText("Hold")).toBeUndefined();
@@ -145,7 +251,19 @@ describe("Palette action mode", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     const edits: (string | null)[] = [];
-    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null, onEditHalo: (id: string | null) => edits.push(id) } });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        snapshot: null,
+        onEditHalo: (id: string | null) => edits.push(id),
+      },
+    });
     flushSync();
     byText("Halo")!.click();
     flushSync();
@@ -159,13 +277,28 @@ describe("Palette action mode", () => {
   it("clears or inherits the selected gesture from the crumb-row quick buttons", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
-    app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
+    app = mount(Keymap, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        snapshot: null,
+      },
+    });
     flushSync();
     expect(byText("Transparent")).toBeUndefined(); // the base layer has no "Transparent"
     byText("Clear")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 0)!.press).toEqual([{ type: 2, code: 0 }]);
-    ([...document.querySelectorAll(".seg button")].find((b) => b.textContent?.trim() === "1") as HTMLButtonElement).click();
+    (
+      [...document.querySelectorAll(".seg button")].find(
+        (b) => b.textContent?.trim() === "1",
+      ) as HTMLButtonElement
+    ).click();
     flushSync();
     byText("Transparent")!.click();
     flushSync();

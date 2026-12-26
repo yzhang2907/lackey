@@ -7,12 +7,39 @@ import { api, resetMocks } from "../../lib/tauri";
 
 let app: ReturnType<typeof mount> | undefined;
 beforeEach(() => resetMocks());
-afterEach(() => { if (app) unmount(app); app = undefined; document.body.innerHTML = ""; vi.restoreAllMocks(); });
+afterEach(() => {
+  if (app) unmount(app);
+  app = undefined;
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const settle = async () => { await tick(); await tick(); flushSync(); };
-const snapshot: UiSnapshot = { connected: true, online: true, battery: [60, 3791, false], heartbeats: 12, echoes: 11, injected: 0, lastError: null, configPath: "/tmp/keymap.json", paused: false, standby: false, link: true, activeLayers: [], effectiveLighting: null, version: "0.1.0" };
+const settle = async () => {
+  await tick();
+  await tick();
+  flushSync();
+};
+const snapshot: UiSnapshot = {
+  connected: true,
+  online: true,
+  battery: [60, 3791, false],
+  heartbeats: 12,
+  echoes: 11,
+  injected: 0,
+  lastError: null,
+  configPath: "/tmp/keymap.json",
+  paused: false,
+  standby: false,
+  link: true,
+  activeLayers: [],
+  effectiveLighting: null,
+  version: "0.1.0",
+};
 const q = <T extends Element>(sel: string) => document.querySelector(sel) as T;
-const change = (el: HTMLSelectElement, v: string) => { el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); };
+const change = (el: HTMLSelectElement, v: string) => {
+  el.value = v;
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+};
 
 describe("Settings page", () => {
   it("shows firmware, lighting, power and general cards from the bridge", async () => {
@@ -38,7 +65,8 @@ describe("Settings page", () => {
     expect(spy.mock.calls[0]![0].mode).toBe(1);
     expect(spy.mock.calls[0]![0].lights).toHaveLength(4);
     const range = q<HTMLInputElement>("input[data-role=all-on]");
-    range.value = "7"; range.dispatchEvent(new Event("change", { bubbles: true }));
+    range.value = "7";
+    range.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
     expect(spy.mock.calls[1]![0].brightness).toBe(7);
     // Off / All on are master switches; only Work lets the layer backlight take effect.
@@ -58,7 +86,8 @@ describe("Settings page", () => {
     expect(sleep).toHaveBeenCalledWith(7200);
     expect(standby).toHaveBeenCalledWith(120);
     const noiseSw = q<HTMLInputElement>("input[data-role=noise]");
-    noiseSw.click(); await settle();
+    noiseSw.click();
+    await settle();
     expect(noise).toHaveBeenCalledWith(0);
     // The microphone card has no "Capture" row: that flag cannot be changed and does not reflect whether recording works.
     expect(document.querySelector("input[data-role=mic]")).toBeNull();
@@ -95,7 +124,11 @@ describe("Settings page", () => {
     setLang("en");
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
-    ([...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Large") as HTMLButtonElement).click();
+    (
+      [...document.querySelectorAll("button")].find(
+        (b) => b.textContent?.trim() === "Large",
+      ) as HTMLButtonElement
+    ).click();
     await settle();
     expect((await api.getSettings()).halo.size).toBe("large");
     change(q<HTMLSelectElement>("select[data-role=halo-timeout]"), "10");
@@ -111,7 +144,10 @@ describe("Settings page", () => {
   it("replaces the keymap file from import / default / device, and guards unsaved edits", async () => {
     setLang("en");
     const replaced: unknown[] = [];
-    app = mount(Settings, { target: document.body, props: { snapshot, onKeymapReplaced: (m: unknown) => replaced.push(m) } });
+    app = mount(Settings, {
+      target: document.body,
+      props: { snapshot, onKeymapReplaced: (m: unknown) => replaced.push(m) },
+    });
     await settle();
     q<HTMLButtonElement>("button[data-role=load-default]").click();
     await settle();
@@ -134,7 +170,9 @@ describe("Settings page", () => {
     q<HTMLButtonElement>("button[data-role=export]").click();
     await settle();
     expect(document.body.textContent).toContain("/home/u/keymap.json");
-    unmount(app); app = undefined; document.body.innerHTML = "";
+    unmount(app);
+    app = undefined;
+    document.body.innerHTML = "";
     app = mount(Settings, { target: document.body, props: { snapshot, dirty: true } });
     await settle();
     expect(q<HTMLButtonElement>("button[data-role=import]").disabled).toBe(true);
@@ -150,15 +188,22 @@ describe("Settings page", () => {
     await settle();
     const noise = q<HTMLInputElement>("input[data-role=noise]");
     expect(noise.checked).toBe(true);
-    noise.click(); await settle();
+    noise.click();
+    await settle();
     expect(noise.checked).toBe(true);
     expect(document.body.textContent).toContain("The receiver is not connected");
     const sleep = q<HTMLSelectElement>("select[data-role=sleep]");
-    change(sleep, "7200"); await settle();
+    change(sleep, "7200");
+    await settle();
     expect(sleep.value).toBe("3600");
     expect(document.body.textContent).toContain("did not reply in time");
-    unmount(app); app = undefined; document.body.innerHTML = "";
-    app = mount(Settings, { target: document.body, props: { snapshot: { ...snapshot, connected: false } } });
+    unmount(app);
+    app = undefined;
+    document.body.innerHTML = "";
+    app = mount(Settings, {
+      target: document.body,
+      props: { snapshot: { ...snapshot, connected: false } },
+    });
     await settle();
     expect(document.body.textContent).toContain("Connection help");
     expect(q<HTMLInputElement>("input[data-role=noise]").disabled).toBe(true);

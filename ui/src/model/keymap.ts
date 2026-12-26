@@ -46,7 +46,11 @@ export type LightMode = "off" | "solid" | "breathe";
 export type LightEffect = { mode: LightMode; brightness: number };
 /** Four lights: key 1, key 2, key 3, knob (key 1's light is not visible on the AU05). */
 export type LayerLighting = { lights: LightEffect[] };
-export type HostLayer = { id: number; controls: ControlActionMap[]; lighting?: LayerLighting | null };
+export type HostLayer = {
+  id: number;
+  controls: ControlActionMap[];
+  lighting?: LayerLighting | null;
+};
 export type NamedHostAction = { id: string; name: string; slot: number; action: HostAction };
 export type HaloOption = { label: string; action: HostAction };
 export type Halo = { id: string; name: string; options: HaloOption[] };
@@ -79,6 +83,11 @@ export function effectiveLong(c: ControlActionMap): HostAction | null {
 export const isRotation = (index: number) => index === 4 || index === 5;
 
 /** Key names and display abbreviations (QMK terms) of the four layer-switch actions. */
-export const LAYER_ACTIONS = { momentaryLayer: "MO", toggleLayer: "TG", toLayer: "TO", oneShotLayer: "OSL" } as const;
+export const LAYER_ACTIONS = {
+  momentaryLayer: "MO",
+  toggleLayer: "TG",
+  toLayer: "TO",
+  oneShotLayer: "OSL",
+} as const;
 export type LayerActionKind = keyof typeof LAYER_ACTIONS;
 export const isLayerAction = (a: HostAction): boolean => actionKind(a) in LAYER_ACTIONS;

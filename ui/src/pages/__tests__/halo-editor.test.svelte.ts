@@ -7,19 +7,39 @@ import { initialDraft, loadSaved, type Draft } from "../../model/draft";
 import type { HostKeymap } from "../../model/keymap";
 import { setLang } from "../../lib/i18n";
 
-const load = (): HostKeymap => JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/halo-menu.json"), "utf8"));
+const load = (): HostKeymap =>
+  JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/examples/halo-menu.json"), "utf8"));
 let app: ReturnType<typeof mount> | undefined;
-afterEach(() => { if (app) unmount(app); app = undefined; document.body.innerHTML = ""; });
+afterEach(() => {
+  if (app) unmount(app);
+  app = undefined;
+  document.body.innerHTML = "";
+});
 const buttons = () => [...document.querySelectorAll("button")] as HTMLButtonElement[];
 const byText = (t: string) => buttons().find((b) => b.textContent?.trim() === t);
-const setInput = (el: HTMLInputElement, v: string) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
+const setInput = (el: HTMLInputElement, v: string) => {
+  el.value = v;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+};
 
 describe("halo editor", () => {
   it("creates a halo from the palette and reports problems before saving", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     const closed: (string | null)[] = [];
-    app = mount(HaloEditor, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, haloId: null, onClose: (id: string | null) => closed.push(id) } });
+    app = mount(HaloEditor, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        haloId: null,
+        onClose: (id: string | null) => closed.push(id),
+      },
+    });
     flushSync();
     expect(document.querySelectorAll("path.wedge")).toHaveLength(8);
     byText("Done")!.click();
@@ -28,26 +48,47 @@ describe("halo editor", () => {
     expect(document.body.textContent).toContain("At least one option is required");
     expect(closed).toEqual([]);
     setInput(document.querySelector("input[data-role=halo-name]") as HTMLInputElement, "Tools");
-    (document.querySelectorAll("path.wedge")[2] as SVGElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    (document.querySelectorAll("path.wedge")[2] as SVGElement).dispatchEvent(
+      new MouseEvent("click", { bubbles: true }),
+    );
     flushSync();
     expect(document.body.textContent).toContain("Slot 3");
     byText("Enter")!.click();
     flushSync();
-    setInput(document.querySelectorAll("input[data-role=slot-label]")[2] as HTMLInputElement, "Confirm");
+    setInput(
+      document.querySelectorAll("input[data-role=slot-label]")[2] as HTMLInputElement,
+      "Confirm",
+    );
     byText("Done")!.click();
     flushSync();
     expect(closed).toEqual(["halo-1"]);
     const h = draft.v.map!.halos!.find((x) => x.id === "halo-1")!;
     expect(h.name).toBe("Tools");
-    expect(h.options).toEqual([{ label: "Confirm", action: { keyboard: { _0: [{ type: 2, code: 0x28 }] } } }]);
+    expect(h.options).toEqual([
+      { label: "Confirm", action: { keyboard: { _0: [{ type: 2, code: 0x28 }] } } },
+    ]);
   });
   it("edits an existing halo, moves slots, and saves", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     const closed: (string | null)[] = [];
-    app = mount(HaloEditor, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, haloId: "main", onClose: (id: string | null) => closed.push(id) } });
+    app = mount(HaloEditor, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        haloId: "main",
+        onClose: (id: string | null) => closed.push(id),
+      },
+    });
     flushSync();
-    expect((document.querySelector("input[data-role=halo-name]") as HTMLInputElement).value).toBe(load().halos![0]!.name);
+    expect((document.querySelector("input[data-role=halo-name]") as HTMLInputElement).value).toBe(
+      load().halos![0]!.name,
+    );
     ([...document.querySelectorAll("button[data-role=slot-down]")][0] as HTMLButtonElement).click();
     flushSync();
     byText("Done")!.click();
@@ -58,7 +99,19 @@ describe("halo editor", () => {
   it("blocks deleting a referenced halo", () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
-    app = mount(HaloEditor, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, haloId: "more", onClose: () => {} } });
+    app = mount(HaloEditor, {
+      target: document.body,
+      props: {
+        get draft() {
+          return draft.v;
+        },
+        set draft(d: Draft) {
+          draft.v = d;
+        },
+        haloId: "more",
+        onClose: () => {},
+      },
+    });
     flushSync();
     byText("Delete halo")!.click();
     flushSync();

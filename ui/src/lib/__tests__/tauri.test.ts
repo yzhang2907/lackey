@@ -12,7 +12,9 @@ describe("tauri bridge (mock mode in jsdom)", () => {
   });
   it("validates and saves in memory", async () => {
     const map = await api.getKeymap();
-    await expect(api.validateKeymap({ ...map, controls: map.controls.slice(0, 5) })).rejects.toMatch(/six controls/);
+    await expect(
+      api.validateKeymap({ ...map, controls: map.controls.slice(0, 5) }),
+    ).rejects.toMatch(/six controls/);
     map.doublePressWindow = 0.3;
     await api.saveKeymap(map);
     expect((await api.getKeymap()).doublePressWindow).toBe(0.3);
@@ -23,8 +25,22 @@ describe("tauri bridge (mock mode in jsdom)", () => {
   });
   it("mock validation rejects bad lighting like Rust does", async () => {
     const map = await api.getKeymap();
-    await expect(api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 21 }, { mode: "off", brightness: 0 }, { mode: "off", brightness: 0 }, { mode: "off", brightness: 0 }] } })).rejects.toMatch(/between 0 and 20/);
-    await expect(api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 1 }] } })).rejects.toMatch(/four lights/);
+    await expect(
+      api.validateKeymap({
+        ...map,
+        lighting: {
+          lights: [
+            { mode: "solid", brightness: 21 },
+            { mode: "off", brightness: 0 },
+            { mode: "off", brightness: 0 },
+            { mode: "off", brightness: 0 },
+          ],
+        },
+      }),
+    ).rejects.toMatch(/between 0 and 20/);
+    await expect(
+      api.validateKeymap({ ...map, lighting: { lights: [{ mode: "solid", brightness: 1 }] } }),
+    ).rejects.toMatch(/four lights/);
   });
   it("mock window list has classes", async () => {
     const r = await api.listWindows();
