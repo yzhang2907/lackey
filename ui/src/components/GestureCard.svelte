@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, type Key } from "../lib/i18n";
+  import type { IconName } from "../lib/icons";
   import Icon from "./Icon.svelte";
   import { actionLabel } from "../model/labels";
   import { isInherited, resolvedControl, type Selection } from "../model/draft";
@@ -20,7 +21,7 @@
   const NAMES: Record<Gesture, Key> = { press: "Press", double: "Double", long: "Long press" };
 </script>
 
-{#snippet cell(index: number, gesture: Gesture, name: string, icon?: string)}
+{#snippet cell(index: number, gesture: Gesture, name: string, icon?: IconName)}
   {@const { layer } = selection}
   {@const action = effectiveAction(resolvedControl(map, layer, index), gesture)}
   {@const label = actionLabel(action, null, map.halos, map.actionLibrary)}

@@ -3,6 +3,7 @@
   import KeyGrid from "./KeyGrid.svelte";
   import OutputModeSegment from "./OutputModeSegment.svelte";
   import ComboRecorder from "./ComboRecorder.svelte";
+  import type { IconName } from "../lib/icons";
   import Icon from "./Icon.svelte";
   import ItemCard from "./ItemCard.svelte";
   import { CATEGORIES, type CategoryId } from "../model/codes";
@@ -130,11 +131,11 @@
   ];
   // Rust rejects a layer that is active while held on a double press.
   const blocked = (kind: LayerActionKind) => kind === "momentaryLayer" && sel.gesture === "double";
-  const ARROWS: [string, number, number][] = [
-    ["↑", 0, -1],
-    ["↓", 0, 1],
-    ["←", -1, 0],
-    ["→", 1, 0],
+  const ARROWS: [IconName, string, number, number][] = [
+    ["up", "↑", 0, -1],
+    ["down", "↓", 0, 1],
+    ["left", "←", -1, 0],
+    ["right", "→", 1, 0],
   ];
   const MAX_POINTER_STEP = 1000;
   // Input outside the range is clamped, so no value that Rust would reject is written.
@@ -171,8 +172,10 @@
 {#snippet arrows(role: string, name: string, onMove: (dx: number, dy: number) => void)}
   <span>{name}</span>
   <span class="tiles" data-role={role}>
-    {#each ARROWS as [symbol, dx, dy]}
-      <button aria-label={`${name} ${symbol}`} onclick={() => onMove(dx, dy)}>{symbol}</button>
+    {#each ARROWS as [icon, symbol, dx, dy]}
+      <button aria-label={`${name} ${symbol}`} onclick={() => onMove(dx, dy)}>
+        <Icon name={icon} />
+      </button>
     {/each}
   </span>
 {/snippet}

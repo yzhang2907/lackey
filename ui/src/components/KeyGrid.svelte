@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { IconName } from "../lib/icons";
+  import Icon from "./Icon.svelte";
   import { keyName } from "../model/labels";
   import type { Keycap } from "../model/codes";
   import type { KeyEntry } from "../model/keymap";
@@ -8,6 +10,14 @@
     onPick,
   }: { keycaps: Keycap[]; current: KeyEntry[] | null; onPick: (entries: KeyEntry[]) => void } =
     $props();
+  /** Keys that show an icon, by the label they have in running text. */
+  const KEY_ICONS: Record<string, IconName> = {
+    "⌫": "backspace",
+    "↑": "up",
+    "↓": "down",
+    "←": "left",
+    "→": "right",
+  };
   const isOn = (k: Keycap) =>
     !!current &&
     current.length === 1 &&
@@ -18,8 +28,14 @@
 <div class="grid">
   {#each keycaps as k}
     {@const label = keyName(k.entry)}
-    <button class:on={isOn(k)} class:long={label.length > 8} onclick={() => onPick([k.entry])}>
-      {label}
+    {@const icon = KEY_ICONS[label]}
+    <button
+      class:on={isOn(k)}
+      class:long={label.length > 8}
+      aria-label={icon && label}
+      onclick={() => onPick([k.entry])}
+    >
+      {#if icon}<Icon name={icon} />{:else}{label}{/if}
     </button>
   {/each}
 </div>

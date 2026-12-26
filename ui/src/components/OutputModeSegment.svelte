@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
   import type { Behavior } from "../model/keymap";
+  import Icon from "./Icon.svelte";
   import Segmented from "./Segmented.svelte";
   let {
     behavior,
@@ -29,8 +30,14 @@
   {#snippet extra()}
     {#if behavior === "burst"}
       <span class="count">
-        <button class="ghost small square" onclick={() => onCount(count - 1)}>−</button>{count}
-        {t("×")}<button class="ghost small square" onclick={() => onCount(count + 1)}>+</button>
+        <button class="ghost small square" aria-label="−" onclick={() => onCount(count - 1)}>
+          <Icon name="minus" size={14} />
+        </button>
+        {count}
+        {t("×")}
+        <button class="ghost small square" aria-label="+" onclick={() => onCount(count + 1)}>
+          <Icon name="plus" size={14} />
+        </button>
       </span>
     {/if}
   {/snippet}

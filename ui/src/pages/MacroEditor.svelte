@@ -6,6 +6,7 @@
   import AppCard from "../components/AppCard.svelte";
   import ComboRecorder from "../components/ComboRecorder.svelte";
   import EditorPage from "../components/EditorPage.svelte";
+  import type { IconName } from "../lib/icons";
   import Icon from "../components/Icon.svelte";
   import ReorderButtons from "../components/ReorderButtons.svelte";
   import {
@@ -43,7 +44,11 @@
   let problems = $state<string[]>([]);
   let blockedBy = $state<string[]>([]);
   const apps = $derived(draft.map ? libraryItems(draft.map, "application") : []);
-  const ICON: Record<string, string> = { keyboard: "keyboard", application: "app", delay: "clock" };
+  const ICON: Record<string, IconName> = {
+    keyboard: "keyboard",
+    application: "app",
+    delay: "clock",
+  };
 
   /** Insert a new step after the selected one (at the end if none is selected), and select it. */
   function add(step: MacroStep) {

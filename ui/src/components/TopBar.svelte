@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, type Key } from "../lib/i18n";
   import type { UiSnapshot } from "../lib/tauri";
+  import { batteryIcon, type IconName } from "../lib/icons";
   import Icon from "./Icon.svelte";
   type Tab = "keymap" | "lights" | "settings";
   let {
@@ -15,7 +16,7 @@
     unsaved: { [tab in Tab]?: boolean };
     onNavigate: (p: Tab) => void;
   } = $props();
-  const TABS: { id: Tab; name: Key; icon: string }[] = [
+  const TABS: { id: Tab; name: Key; icon: IconName }[] = [
     { id: "keymap", name: "Keymap", icon: "keyboard" },
     { id: "lights", name: "Lights", icon: "lights" },
     { id: "settings", name: "Settings", icon: "settings" },
@@ -62,7 +63,7 @@
   <div class="status">
     <div class="state" class:ok>{status}</div>
     {#if snapshot?.battery?.[0] != null}<div>
-        <Icon name="battery" size={15} level={snapshot.battery[0]} />
+        <Icon name={batteryIcon(snapshot.battery[0])} />
         {snapshot.battery[0]}%
       </div>{/if}
   </div>
