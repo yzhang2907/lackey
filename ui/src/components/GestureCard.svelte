@@ -79,6 +79,9 @@
     flex-direction: row;
     gap: var(--s-2);
   }
+  .g.turn span {
+    margin-left: var(--s-2);
+  }
   .g:hover {
     background: var(--hover);
   }
@@ -100,6 +103,8 @@
   .g small {
     font-size: var(--fs-note);
   }
+  /* On one line, both texts have the same size, so they sit at the same height. */
+  .g.turn small,
   .g span {
     font-size: var(--fs-control);
   }

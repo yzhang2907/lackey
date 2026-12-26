@@ -35,9 +35,9 @@
   // Leader lines: the controls of a card, their height on the picture, and the middle of the card.
   const LEADERS: [number[], number, number][] = [
     [[3, 4, 5], 84, 50],
-    [[0], 153, 137],
+    [[0], 151, 137],
     [[1], 201, 201],
-    [[2], 249, 265],
+    [[2], 248, 265],
   ];
   const layer = $derived(draft.selection.layer);
   const lights = $derived(draft.map ? (effectiveLighting(draft.map, layer)?.lights ?? null) : null);

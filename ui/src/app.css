@@ -72,8 +72,8 @@
   --warn: #fbbf24;
   --bad: #ff8a82;
   --bad-soft: rgba(255, 138, 130, 0.12);
-  /* The mark of the selected control and the light rings on the device picture, which looks the same in both themes. */
-  --device-ink: #1c1c1e;
+  /* The outline of the selected control and the lights on the device picture, which looks the same in both themes. */
+  --device-accent: #c2602f;
   --lamp: #da8f6c;
   --lamp-glow: rgba(218, 143, 108, 0.55);
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.45);

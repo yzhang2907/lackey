@@ -99,7 +99,12 @@ describe.each([
   });
 });
 
+it("has a visible outline on the device picture", () => {
+  // The lightest part of the picture, the face of a key.
+  expect(contrast(dark["device-accent"]!, parse("#f4f4f4"))).toBeGreaterThan(3);
+});
+
 it("gives the light theme its own value for every colour except the device picture's", () => {
   const shared = Object.keys(dark).filter((name) => !(name in lightOnly));
-  expect(shared).toEqual(["device-ink", "lamp", "lamp-glow"]);
+  expect(shared).toEqual(["device-accent", "lamp", "lamp-glow"]);
 });
