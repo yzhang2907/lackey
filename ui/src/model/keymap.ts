@@ -68,6 +68,8 @@ export type HostKeymap = {
   actionLibrary?: NamedHostAction[];
   halos?: Halo[];
   lighting?: LayerLighting | null;
+  /** Light up a control while its toggle hold is on. */
+  toggleHoldLights?: boolean;
   doublePressWindow: number;
   longPressThreshold: number;
 };

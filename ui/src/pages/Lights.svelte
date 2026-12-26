@@ -13,6 +13,7 @@
     setFollowBase,
     setLightEffect,
     setLighting,
+    setToggleHoldLights,
     type Draft,
   } from "../model/draft";
   import type { LightMode } from "../model/keymap";
@@ -112,7 +113,18 @@
       </div>
     {/each}
   {/snippet}
-  <LightPresets {lighting} onPick={(l) => (draft = setLighting(draft, l))} />
+  <div class="lower">
+    <LightPresets {lighting} onPick={(l) => (draft = setLighting(draft, l))} />
+    <label class="hold">
+      {t("Light up a key while its toggle hold is on")}
+      <Switch
+        role="toggle-hold-lights"
+        label={t("Light up a key while its toggle hold is on")}
+        checked={!!draft.map?.toggleHoldLights}
+        onChange={(on) => (draft = setToggleHoldLights(draft, on))}
+      />
+    </label>
+  </div>
 </DevicePage>
 
 <style>
@@ -131,6 +143,27 @@
   }
   .error {
     color: var(--bad);
+  }
+  /* The column is as wide as the device and its cards above. */
+  .lower {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 748px;
+    align-content: start;
+    justify-content: center;
+    gap: var(--s-4);
+    min-height: 0;
+    padding: var(--s-4) var(--s-5);
+    overflow-y: auto;
+    border-top: 1px solid var(--line);
+  }
+  .hold {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--s-3) var(--s-4);
+    background: var(--card);
+    border-radius: var(--r-lg);
   }
   .light {
     display: grid;

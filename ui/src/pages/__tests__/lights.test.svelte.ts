@@ -3,7 +3,7 @@ import { mount, unmount, flushSync } from "svelte";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import Lights from "../Lights.svelte";
-import { initialDraft, loadSaved, type Draft } from "../../model/draft";
+import { initialDraft, loadSaved, unsavedParts, type Draft } from "../../model/draft";
 import type { HostKeymap } from "../../model/keymap";
 import { setLang } from "../../lib/i18n";
 import { resetMocks } from "../../lib/mock";
@@ -103,6 +103,14 @@ describe("Lights page", () => {
     const { lights } = draft.v.map!.layers!.find((l) => l.id === 2)!.lighting!;
     expect(lights.map((l) => l.mode)).toEqual(["off", "off", "off", "solid"]);
     expect(q("[data-preset].on").textContent!.trim()).toBe("Knob only");
+  });
+  it("sets whether a toggle hold lights up its key", async () => {
+    const draft = await open();
+    click(q("input[data-role=toggle-hold-lights]"));
+    expect(draft.v.map!.toggleHoldLights).toBe(true);
+    expect(unsavedParts(draft.v)).toEqual({ keymap: false, lights: true });
+    click(q("input[data-role=toggle-hold-lights]"));
+    expect(draft.v.dirty).toBe(false);
   });
   it("turns the device's lights off and on without touching the keymap", async () => {
     const draft = await open();

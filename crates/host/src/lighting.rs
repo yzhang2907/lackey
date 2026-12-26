@@ -32,6 +32,25 @@ pub struct LightEffect {
     pub brightness: u8,
 }
 
+impl LightEffect {
+    pub const OFF: LightEffect = LightEffect {
+        mode: LightMode::Off,
+        brightness: 0,
+    };
+
+    /// The effect that marks a toggle hold: solid at full brightness, or breathing where the light
+    /// is solid already, so the change can always be seen.
+    const fn marked(self) -> LightEffect {
+        LightEffect {
+            mode: match self.mode {
+                LightMode::Solid => LightMode::Breathe,
+                LightMode::Off | LightMode::Breathe => LightMode::Solid,
+            },
+            brightness: LayerLighting::MAX_BRIGHTNESS,
+        }
+    }
+}
+
 /// The four lights of a layer: key 1, key 2, key 3, knob.
 ///
 /// Deserialization first accepts an array of any length, and the length is checked in
@@ -68,6 +87,20 @@ impl From<LayerLighting> for LayerLightingWire {
 
 impl LayerLighting {
     pub const MAX_BRIGHTNESS: u8 = 20;
+    pub const OFF: LayerLighting = LayerLighting {
+        lights: [LightEffect::OFF; 4],
+    };
+
+    /// These lights with those of the given controls marked. Lights and the controls that can be
+    /// held have the same indices.
+    pub fn with_marked(mut self, controls: impl IntoIterator<Item = u8>) -> LayerLighting {
+        for index in controls {
+            if let Some(light) = self.lights.get_mut(usize::from(index)) {
+                *light = light.marked();
+            }
+        }
+        self
+    }
 
     pub fn validate(&self) -> Result<(), Error> {
         if self

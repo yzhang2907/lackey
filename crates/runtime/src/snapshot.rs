@@ -32,7 +32,7 @@ pub struct Snapshot {
     pub link: Option<bool>,
     /// MO layers currently held, bottom to top; empty means only the base layer.
     pub active_layers: Vec<u8>,
-    /// Effective backlight for the current set of active layers; `None` = leave the lights alone.
+    /// Lights for the active layers and the toggle holds; `None` = leave the lights alone.
     pub effective_lighting: Option<LayerLighting>,
 }
 

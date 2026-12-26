@@ -101,6 +101,7 @@ impl Worker {
             }
         }
         self.injector = Some(injector);
+        let failed = !applied.failures.is_empty();
         for (index, e) in applied.failures {
             let name = Control::name_of(index);
             errors.push(tr!(
@@ -109,6 +110,10 @@ impl Worker {
                 "{name}：入力を送れませんでした：{e}"
             ));
             self.router.cancel_index(index);
+        }
+        if failed {
+            // Canceling a control can end its layer or its toggle hold.
+            self.refresh_layers();
         }
         for text in errors {
             self.fail(text);

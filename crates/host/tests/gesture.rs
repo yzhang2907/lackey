@@ -634,10 +634,13 @@ fn toggle_single_press_latches_after_the_double_press_window() {
 fn toggle_long_press_latches_at_threshold_and_survives_release() {
     let mut r = router(toggle_map(false, true));
     r.receive(down(0), 0.0);
+    assert_eq!(r.toggle_held().count(), 0);
     assert_eq!(r.advance(0.5), vec![begin(0, long())]);
     assert_eq!(r.receive(up(0), 1.0), vec![]);
     assert_eq!(r.advance(100.0), vec![]);
+    assert_eq!(r.toggle_held().collect::<Vec<_>>(), [0]);
     assert_eq!(r.receive(down(0), 101.0), vec![end(0)]);
+    assert_eq!(r.toggle_held().count(), 0);
     assert_eq!(r.advance(102.0), vec![]);
     assert_eq!(r.receive(up(0), 103.0), vec![]);
 }

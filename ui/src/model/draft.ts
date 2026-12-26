@@ -248,6 +248,15 @@ export function setLighting(d: Draft, lighting: LayerLighting): Draft {
   return withMap(d, map);
 }
 
+/** Whether a control lights up while its toggle hold is on, on every layer. */
+export function setToggleHoldLights(d: Draft, on: boolean): Draft {
+  if (!d.map) return d;
+  const map = clone(d.map);
+  if (on) map.toggleHoldLights = true;
+  else delete map.toggleHoldLights;
+  return withMap(d, map);
+}
+
 /** Non-base layers: follow Layer 0 = delete this layer's record; don't follow = create one from the effective backlight. */
 export function setFollowBase(d: Draft, follow: boolean): Draft {
   if (!d.map || d.selection.layer === 0) return d;

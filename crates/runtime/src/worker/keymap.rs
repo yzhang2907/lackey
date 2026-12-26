@@ -70,7 +70,8 @@ impl Worker {
         }
     }
 
-    /// Refresh the set of active layers: snapshot, event, backlight scheduling.
+    /// Refresh what follows from the gesture state, that is, the active layers and the toggle
+    /// holds: snapshot, event, backlight scheduling.
     pub(super) fn refresh_layers(&mut self) {
         let layers = self.router.active_layers();
         let snapshot = self.snapshot();
@@ -78,7 +79,7 @@ impl Worker {
         let desired = snapshot
             .keymap
             .as_ref()
-            .and_then(|m| m.effective_lighting(&layers).copied());
+            .and_then(|m| m.lights_to_show(&layers, self.router.toggle_held()));
         self.lighting.note(desired, Instant::now());
         self.update(|s| {
             s.active_layers = layers.clone();

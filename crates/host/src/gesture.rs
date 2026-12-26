@@ -124,6 +124,11 @@ impl GestureRouter {
         layers.into_iter().collect()
     }
 
+    /// Controls whose toggle hold is on (ascending).
+    pub fn toggle_held(&self) -> impl Iterator<Item = u8> + '_ {
+        self.latched.keys().copied()
+    }
+
     /// Switch configs: an identical config changes nothing; otherwise cancel all actions in
     /// progress, clear the locked layers and quarantine controls that are still held.
     pub fn configure(&mut self, configuration: Option<HostKeymap>) -> Vec<Transition> {

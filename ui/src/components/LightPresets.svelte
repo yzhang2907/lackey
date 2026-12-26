@@ -53,20 +53,8 @@
 
 <style>
   section {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    align-items: center;
+    display: grid;
     gap: var(--s-3);
-    min-height: 0;
-    padding: var(--s-4) var(--s-5);
-    overflow-y: auto;
-    border-top: 1px solid var(--line);
-  }
-  /* As wide as the device and its cards above. */
-  h3,
-  .tiles {
-    width: 748px;
   }
   .tiles {
     display: grid;

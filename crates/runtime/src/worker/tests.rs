@@ -430,3 +430,23 @@ fn a_toggled_hold_ends_when_the_link_drops_or_the_keymap_is_saved() {
         assert_eq!(rig.take_keys(), vec![(0x28, true)]);
     }
 }
+
+#[test]
+fn a_toggle_hold_lights_its_control_until_it_ends() {
+    let mut map = test_keymap();
+    map.controls[1].press_behavior = lackey_host::LongPressBehavior::Toggle;
+    map.toggle_hold_lights = true;
+    let mut rig = Rig::new();
+    rig.worker.set_keymap(map);
+    let modes = |rig: &Rig| {
+        let lighting = rig.worker.snapshot().effective_lighting.unwrap();
+        lighting.lights.map(|l| l.mode)
+    };
+    use lackey_host::LightMode::{Off, Solid};
+    assert_eq!(modes(&rig), [Off; 4]);
+    rig.key(Control::Key2, true);
+    rig.key(Control::Key2, false);
+    assert_eq!(modes(&rig), [Off, Solid, Off, Off]);
+    rig.key(Control::Key2, true);
+    assert_eq!(modes(&rig), [Off; 4]);
+}
