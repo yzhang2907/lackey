@@ -32,6 +32,7 @@
       this={onPick ? "button" : "span"}
       class="bare spot"
       class:sel={selectedIndex === i}
+      data-control={i}
       data-mode={mode(i)}
       style:--glow={glow(i)}
       style:left={pct(x - d / 2)}
@@ -61,11 +62,11 @@
     border-radius: 50%;
   }
   button.spot:hover {
-    border-color: var(--lamp-glow);
+    border-color: var(--device-hover);
   }
   .spot.sel,
   button.spot.sel:hover {
-    border-color: var(--device-accent);
+    border-color: var(--device-own);
   }
   /* The light is a soft glow, and has its own element so that its opacity leaves the outline alone. */
   .spot::before {

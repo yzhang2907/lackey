@@ -55,7 +55,7 @@
     background: transparent;
     overflow: hidden;
   }
-  /* The overlay is drawn over any wallpaper, so it does not follow the theme, but uses the colours of the main UI's dark theme. */
+  /* The overlay is drawn over any wallpaper, so it does not follow the theme, but uses the colours of the main UI's dark theme. The choice has the colour of the knob. */
   .wheel {
     position: relative;
     font:
@@ -65,7 +65,7 @@
       "PingFang SC",
       system-ui,
       sans-serif;
-    color: #ececee;
+    color: #eef2f5;
   }
   .wheel:lang(ja) {
     font-family:
@@ -73,20 +73,20 @@
       sans-serif;
   }
   .wedge {
-    fill: rgba(28, 28, 30, 0.92);
-    stroke: rgba(236, 236, 238, 0.16);
+    fill: rgba(28, 35, 43, 0.92);
+    stroke: rgba(238, 242, 245, 0.16);
     stroke-width: 1.5;
     transition: fill 90ms;
   }
   .wedge.sel {
-    fill: #e6a688;
+    fill: #ffc940;
   }
   .label {
-    fill: #ececee;
+    fill: #eef2f5;
     pointer-events: none;
   }
   .label.sel {
-    fill: #1c1c1e;
+    fill: #1c232b;
     font-weight: 700;
   }
   .center {
@@ -94,8 +94,8 @@
     left: 50%;
     transform: translate(-50%, -50%);
     border-radius: 50%;
-    background: rgba(22, 22, 24, 0.96);
-    border: 2px solid rgba(230, 166, 136, 0.6);
+    background: rgba(22, 28, 34, 0.96);
+    border: 2px solid rgba(255, 201, 64, 0.6);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -111,8 +111,8 @@
   }
   .hint span {
     display: inline-block;
-    color: rgba(236, 236, 238, 0.75);
-    background: rgba(28, 28, 30, 0.85);
+    color: rgba(238, 242, 245, 0.75);
+    background: rgba(28, 35, 43, 0.85);
     font-size: 12px;
     line-height: 20px;
     padding: 0 12px;

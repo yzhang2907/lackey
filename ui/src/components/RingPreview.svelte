@@ -14,7 +14,7 @@
     INNER = 72;
 </script>
 
-<svg class="ring" width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+<svg class="ring" data-control="3" width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
   {#each slots as s, i}
     <path
       class="wedge"
@@ -56,14 +56,14 @@
     fill: var(--control);
   }
   .wedge.sel {
-    fill: var(--accent);
+    fill: var(--own);
   }
   /* Mouse clicks do not take focus (see onmousedown); keyboard focus is shown with a stroke instead of a bounding-box outline. */
   .wedge:focus {
     outline: none;
   }
   .wedge:focus-visible {
-    stroke: var(--accent);
+    stroke: var(--own);
     stroke-width: 3;
   }
   .name {

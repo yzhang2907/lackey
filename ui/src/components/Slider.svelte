@@ -55,7 +55,11 @@
     --end: calc(8px + var(--part) * (100% - 16px));
     height: var(--s-1);
     border-radius: var(--r-full);
-    background: linear-gradient(to right, var(--accent) var(--end), var(--switch-off) var(--end));
+    background: linear-gradient(
+      to right,
+      var(--own, var(--accent)) var(--end),
+      var(--switch-off) var(--end)
+    );
   }
   input::-webkit-slider-thumb {
     appearance: none;

@@ -36,14 +36,12 @@
 
 <header>
   <div class="logo">
-    <!-- Halo logo: a ring with a centre dot, not a menu button. -->
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <circle cx="9" cy="9" r="6.5" fill="none" stroke="var(--accent)" stroke-width="2" /><circle
-        cx="9"
-        cy="9"
-        r="2"
-        fill="var(--accent)"
-      />
+    <!-- The app icon without its plate: the knob above the three keys. -->
+    <svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="21" r="17" fill="var(--knob)" />
+      <rect x="6" y="44" width="15" height="15" rx="3.6" fill="var(--top-key)" />
+      <rect x="24.5" y="44" width="15" height="15" rx="3.6" fill="var(--middle-key)" />
+      <rect x="43" y="44" width="15" height="15" rx="3.6" fill="var(--bottom-key)" />
     </svg>
     Lackey
   </div>
@@ -84,7 +82,7 @@
     display: flex;
     align-items: center;
     gap: var(--s-2);
-    font-weight: 600;
+    font: var(--font-brand);
     user-select: none;
   }
   nav {

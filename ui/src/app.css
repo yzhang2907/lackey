@@ -30,7 +30,15 @@
   --font:
     var(--fs-body) / 1.5 -apple-system, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", system-ui,
     sans-serif;
+  /* Only for the name of the app: Nunito has no Chinese or Japanese characters. */
+  --font-brand: 800 20px / 1 Nunito, -apple-system, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", Menlo, monospace;
+}
+@font-face {
+  font-family: Nunito;
+  font-weight: 200 1000;
+  font-display: block;
+  src: url("/fonts/Nunito.ttf") format("truetype");
 }
 :root:lang(ja) {
   --font:
@@ -39,43 +47,53 @@
 }
 
 /* Colours are named by role, and both themes define the same names. Surfaces get
-   lighter towards the viewer: page, card, popover. `lib/__tests__/contrast.test.ts`
-   checks the text contrast of both themes. */
+   lighter towards the viewer: page, card, popover. The interface itself is slate;
+   the bright colours belong to the four controls of the device, see [data-control].
+   `lib/__tests__/contrast.test.ts` checks the contrast of both themes. */
 :root {
-  --page: #1b1b1d;
-  --card: #262629;
-  --popover: #2c2c30;
-  --line: #38383d;
+  --page: #1c232b;
+  --card: #28313b;
+  --popover: #2f3944;
+  --line: #3a4551;
   /* A control is a key cap: a flat face with a thin edge and a lower lip. */
-  --control: #35353a;
-  --control-hover: #3e3e44;
-  --control-line: #48484f;
-  --control-lip: #121214;
+  --control: #37424e;
+  --control-hover: #414d5a;
+  --control-line: #4a5765;
+  --control-lip: #11161b;
   /* A text field has an edge but no lip. */
-  --field: #161618;
+  --field: #161c22;
   /* The groove of segments. */
-  --track: #161618;
-  --switch-off: #5a5a62;
-  --thumb: #ededf0;
+  --track: #161c22;
+  --switch-off: #5c6977;
+  --thumb: #eef2f5;
   /* Laid over any surface. */
   --hover: rgba(255, 255, 255, 0.06);
   --selected: rgba(255, 255, 255, 0.09);
   --scrim: rgba(0, 0, 0, 0.55);
-  --text: #ededf0;
-  --text-2: #c8c8ce;
-  --muted: #a3a3ac;
-  /* The clay of the app icon: the main button, what is selected, links to the device. */
-  --accent: #e6a688;
-  --accent-hover: #edb79d;
-  --on-accent: #1c1c1e;
+  --text: #eef2f5;
+  --text-2: #c7d0d8;
+  --muted: #a9b5c0;
+  /* The main button, switches, what is selected where no control is involved. */
+  --accent: #eef2f5;
+  --accent-hover: #ffffff;
+  --on-accent: #1c232b;
+  /* The controls of the device, as in the app icon. */
+  --knob: #ffc940;
+  --top-key: #ff7a6b;
+  --middle-key: #56b8ff;
+  --bottom-key: #5fd6a0;
   --ok: #7ee787;
   --warn: #fbbf24;
-  --bad: #ff8a82;
-  --bad-soft: rgba(255, 138, 130, 0.12);
-  /* The outline of the selected control and the lights on the device picture, which looks the same in both themes. */
-  --device-accent: #c2602f;
-  --lamp: #da8f6c;
-  --lamp-glow: rgba(218, 143, 108, 0.55);
+  --bad: #ff948c;
+  --bad-soft: rgba(255, 148, 140, 0.12);
+  /* On the device picture, which looks the same in both themes: outlines of the controls, and lights. */
+  --device-knob: #a06400;
+  --device-top-key: #c93a2b;
+  --device-middle-key: #1470bd;
+  --device-bottom-key: #11794a;
+  --device-hover: rgba(28, 35, 43, 0.3);
+  --lamp: #ffb224;
+  --lamp-glow: rgba(255, 178, 36, 0.55);
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.45);
   /* Native parts such as the list of a select. */
   color-scheme: dark;
@@ -83,33 +101,63 @@
 /* Light: chosen explicitly, or "follow the system" with a light system. */
 :root[data-theme="light"],
 :root[data-theme="system"].light-system {
-  --page: #ebebed;
-  --card: #f8f8f9;
+  --page: #e2e7eb;
+  --card: #f8fafb;
   --popover: #ffffff;
-  --line: #d6d6da;
+  --line: #c9d1d8;
   --control: #ffffff;
-  --control-hover: #f3f3f5;
-  --control-line: #cdcdd3;
-  --control-lip: #b9b9c0;
+  --control-hover: #eff3f6;
+  --control-line: #c0cad2;
+  --control-lip: #a9b5bf;
   --field: #ffffff;
-  --track: #dedee2;
-  --switch-off: #a9a9b1;
+  --track: #d3dae0;
+  --switch-off: #93a0ac;
   --thumb: #ffffff;
-  --hover: rgba(28, 28, 30, 0.05);
-  --selected: rgba(28, 28, 30, 0.09);
-  --scrim: rgba(28, 28, 30, 0.35);
-  --text: #1c1c1e;
-  --text-2: #3f3f45;
-  --muted: #5a5a62;
-  --accent: #a34f2a;
-  --accent-hover: #8f4423;
+  --hover: rgba(28, 35, 43, 0.05);
+  --selected: rgba(28, 35, 43, 0.09);
+  --scrim: rgba(28, 35, 43, 0.35);
+  --text: #1c232b;
+  --text-2: #3b4651;
+  --muted: #51606d;
+  --accent: #1c232b;
+  --accent-hover: #333e49;
   --on-accent: #ffffff;
-  --ok: #176f31;
+  --knob: #a06400;
+  --top-key: #c93a2b;
+  --middle-key: #1470bd;
+  --bottom-key: #11794a;
+  --ok: #156a2e;
   --warn: #855000;
   --bad: #b91c28;
   --bad-soft: rgba(185, 28, 40, 0.08);
-  --shadow-pop: 0 10px 30px rgba(28, 28, 30, 0.18);
+  --shadow-pop: 0 10px 30px rgba(28, 35, 43, 0.18);
   color-scheme: light;
+}
+
+/* What belongs to a control of the device has its colour: set data-control to the
+   index of the control and use --own, or --device-own on the picture. Selection
+   rings inside change with it. */
+[data-control] {
+  --ring: inset 0 0 0 2px var(--own);
+}
+[data-control="0"] {
+  --own: var(--top-key);
+  --device-own: var(--device-top-key);
+}
+[data-control="1"] {
+  --own: var(--middle-key);
+  --device-own: var(--device-middle-key);
+}
+[data-control="2"] {
+  --own: var(--bottom-key);
+  --device-own: var(--device-bottom-key);
+}
+/* The press and the two turns of the knob. */
+[data-control="3"],
+[data-control="4"],
+[data-control="5"] {
+  --own: var(--knob);
+  --device-own: var(--device-knob);
 }
 
 * {

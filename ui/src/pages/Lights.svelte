@@ -98,7 +98,7 @@
   {#snippet cards()}
     {#each [3, 0, 1, 2] as i}
       {@const light = lighting?.lights[i]}
-      <div class="light">
+      <div class="light" data-control={i}>
         <span>{t(LIGHT_NAMES[i]!)}</span>
         <Segmented options={OPTIONS} value={light?.mode} onSelect={(mode) => setMode(i, mode)} />
         {#if light && light.mode !== "off"}

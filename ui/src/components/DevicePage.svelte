@@ -84,8 +84,10 @@
       <svg class="leader" viewBox="0 0 48 295" width="48" height="295" aria-hidden="true">
         {#each LEADERS as [indices, from, to]}
           {@const sel = selectedIndex !== null && indices.includes(selectedIndex)}
-          <path d={`M0 ${from} H12 L36 ${to} H48`} class:sel />
-          <circle cx="0" cy={from} r="2.5" class:sel />
+          <g data-control={indices[0]} class:sel>
+            <path d={`M0 ${from} H12 L36 ${to} H48`} />
+            <circle cx="0" cy={from} r="2.5" />
+          </g>
         {/each}
       </svg>
       <div class="cards">{@render cards()}</div>
@@ -150,20 +152,15 @@
   }
   .leader path {
     fill: none;
-    stroke: var(--switch-off);
+    stroke: var(--own);
     stroke-width: 1.5;
     stroke-linejoin: round;
     stroke-linecap: round;
-    transition: stroke 120ms;
   }
   .leader circle {
-    fill: var(--switch-off);
-    transition: fill 120ms;
+    fill: var(--own);
   }
-  .leader path.sel {
-    stroke: var(--accent);
-  }
-  .leader circle.sel {
-    fill: var(--accent);
+  .leader .sel path {
+    stroke-width: 2.5;
   }
 </style>

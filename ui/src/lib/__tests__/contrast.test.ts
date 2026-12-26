@@ -61,7 +61,7 @@ const TEXT: [string, string[]][] = [
     "muted",
     ["page", "card", "field", "popover", "control", "track", "hover/page", "selected/card"],
   ],
-  ["on-accent", ["accent", "accent-hover"]],
+  ["on-accent", ["accent", "accent-hover", "knob"]],
   ["ok", ["track", "control"]],
   ["warn", ["page"]],
   ["bad", ["page", "card", "popover", "bad-soft/page"]],
@@ -69,8 +69,13 @@ const TEXT: [string, string[]][] = [
 /** Marks that are not text need less: WCAG 1.4.11. */
 const MARKS: [string, string[]][] = [
   ["accent", ["page", "card", "popover", "control", "track"]],
+  ["knob", ["page", "card", "control"]],
+  ["top-key", ["page", "card", "control"]],
+  ["middle-key", ["page", "card", "control"]],
+  ["bottom-key", ["page", "card", "control"]],
   ["ok", ["page"]],
 ];
+const ON_PICTURE = ["device-knob", "device-top-key", "device-middle-key", "device-bottom-key"];
 
 describe.each([
   ["dark", dark],
@@ -99,12 +104,13 @@ describe.each([
   });
 });
 
-it("has a visible outline on the device picture", () => {
+it("has visible outlines on the device picture", () => {
   // The lightest part of the picture, the face of a key.
-  expect(contrast(dark["device-accent"]!, parse("#f4f4f4"))).toBeGreaterThan(3);
+  const face = parse("#f4f4f4");
+  expect(ON_PICTURE.filter((name) => contrast(dark[name]!, face) < 3)).toEqual([]);
 });
 
 it("gives the light theme its own value for every colour except the device picture's", () => {
   const shared = Object.keys(dark).filter((name) => !(name in lightOnly));
-  expect(shared).toEqual(["device-accent", "lamp", "lamp-glow"]);
+  expect(shared).toEqual([...ON_PICTURE, "device-hover", "lamp", "lamp-glow"]);
 });

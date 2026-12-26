@@ -177,7 +177,7 @@
   </span>
 {/snippet}
 
-<section class="panel">
+<section class="panel" data-control={actionMode ? undefined : sel.index}>
   <nav class="cats">
     {#each CATEGORIES as c, i}
       {#if i === 5}<hr />{/if}
@@ -368,7 +368,7 @@
     color: var(--text);
   }
   .cats button.on :global(.icon) {
-    color: var(--accent);
+    color: var(--own, var(--accent));
   }
   .cats hr {
     flex: none;

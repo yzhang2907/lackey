@@ -1,6 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Linux / Windows tray icon: the terracotta disc is its own background, readable on both dark and light taskbars. Generate 64x64.png with `cargo tauri icon apps/lackey/icons/tray.svg --png 64 -o <temp dir>` and rename it to tray.png. -->
-  <circle cx="32" cy="32" r="31" fill="#d98f6c"/>
-  <circle cx="32" cy="32" r="20" fill="#f5f5f7"/>
-  <circle cx="32" cy="20.5" r="4" fill="#a85a32"/>
+  <!-- Linux / Windows tray icon: the slate plate is its own background, readable on both dark and light taskbars. Generate a 64x64 PNG with `cargo tauri icon` (option "png" set to 64) and rename it to tray.png. -->
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="#28313b"/>
+  <g transform="translate(8 8.375) scale(0.75)">
+    <circle cx="32" cy="21" r="17" fill="#ffc940"/>
+    <rect x="6" y="44" width="15" height="15" rx="3.6" fill="#ff7a6b"/>
+    <rect x="24.5" y="44" width="15" height="15" rx="3.6" fill="#56b8ff"/>
+    <rect x="43" y="44" width="15" height="15" rx="3.6" fill="#5fd6a0"/>
+  </g>
 </svg>

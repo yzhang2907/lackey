@@ -39,7 +39,7 @@
   </button>
 {/snippet}
 
-<div class="card">
+<div class="card" data-control={index}>
   {#if index === 3}
     <div class="turns">
       {@render cell(5, "press", t("Turn left"), "turn-left")}
