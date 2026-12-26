@@ -37,13 +37,16 @@
   const TRIGGERS: [LightMode, Key][] = [
     ["press", "Press"],
     ["toggleHold", "Toggle hold"],
+    ["turn", "Turn"],
   ];
   const labelled = (modes: [LightMode, Key][]) =>
     modes.map(([value, name]) => ({ value, label: t(name) }));
   // "Trigger on" stands for all triggers, and picks the first one.
   const FIRST_TRIGGER = TRIGGERS[0]![0];
   const MODE_OPTIONS = labelled([...MODES, [FIRST_TRIGGER, "Trigger on"]]);
-  const TRIGGER_OPTIONS = labelled(TRIGGERS);
+  const KNOB = 3;
+  const KNOB_TRIGGERS = labelled(TRIGGERS);
+  const KEY_TRIGGERS = KNOB_TRIGGERS.filter(({ value }) => value !== "turn");
   const isTrigger = (mode?: LightMode) => TRIGGERS.some(([value]) => value === mode);
   const layer = $derived(draft.selection.layer);
   const lighting = $derived(draft.map ? effectiveLighting(draft.map, layer) : null);
@@ -106,11 +109,12 @@
     </div>
   {/snippet}
   {#snippet cards()}
-    {#each [3, 0, 1, 2] as i}
+    {#each [KNOB, 0, 1, 2] as i}
       {@const light = lighting?.lights[i]}
       <div class="light" data-control={i}>
         <span>{t(LIGHT_NAMES[i]!)}</span>
         <Segmented
+          dense
           options={MODE_OPTIONS}
           value={isTrigger(light?.mode) ? FIRST_TRIGGER : light?.mode}
           onSelect={(mode) => {
@@ -120,8 +124,9 @@
         {#if light && isTrigger(light.mode)}
           <div class="triggers">
             <Segmented
+              dense
               role="trigger"
-              options={TRIGGER_OPTIONS}
+              options={i === KNOB ? KNOB_TRIGGERS : KEY_TRIGGERS}
               value={light.mode}
               onSelect={(mode) => setMode(i, mode)}
             />

@@ -212,6 +212,7 @@ impl Worker {
             if layers_changed {
                 self.refresh_layers();
             }
+            self.expire_turn(Instant::now());
             self.pump_runner(now);
             self.pump_repeat();
             if !self.paused {
@@ -385,6 +386,9 @@ impl Worker {
             self.retry_injector();
             let now = self.now();
             (self.on_event)(Event::Key(event, now));
+            if event.pressed && event.control.is_rotation() {
+                self.note_turn(Instant::now());
+            }
             if self.intercept_for_halo(event) {
                 return false;
             }

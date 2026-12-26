@@ -186,7 +186,7 @@ fn triggers_are_solid_while_active_and_off_otherwise() {
             brightness: 12,
         }),
     };
-    let shown = |pressed: &[u8], held: &[u8]| lighting.resolve(pressed, held).lights;
+    let shown = |pressed: &[u8], held: &[u8]| lighting.resolve(pressed, held, false).lights;
     assert_eq!(shown(&[], &[]).map(|l| l.mode), [Off, Off, Breathe, Off]);
     assert_eq!(
         shown(&[0, 1, 2], &[0]).map(|l| l.mode),
@@ -200,13 +200,25 @@ fn triggers_are_solid_while_active_and_off_otherwise() {
 }
 
 #[test]
+fn turn_is_solid_only_while_the_knob_turns() {
+    use LightMode::{Off, Solid};
+    let lighting = effects(LightMode::Turn, 20);
+    let shown = |turning| lighting.resolve(&[3], &[3], turning).lights.map(|l| l.mode);
+    assert_eq!(shown(false), [Off; 4]);
+    assert_eq!(shown(true), [Solid; 4]);
+}
+
+#[test]
 fn triggers_round_trip_by_name() {
     let mut map = HostKeymap::default_keymap();
     let mut lighting = effects(LightMode::Press, 20);
     lighting.lights[1].mode = LightMode::ToggleHold;
+    lighting.lights[3].mode = LightMode::Turn;
     map.lighting = Some(lighting);
     let json = String::from_utf8(map.to_json().unwrap()).unwrap();
-    assert!(json.contains(r#""mode":"press""#) && json.contains(r#""mode":"toggleHold""#));
+    for name in ["press", "toggleHold", "turn"] {
+        assert!(json.contains(&format!(r#""mode":"{name}""#)), "{name}");
+    }
     let back = HostKeymap::from_json(json.as_bytes()).unwrap();
     assert_eq!(back.lighting, Some(lighting));
 }

@@ -459,3 +459,33 @@ fn triggered_lights_follow_presses_and_toggle_holds() {
     rig.key(Control::Key2, true);
     assert_eq!(modes(&rig), [Off; 4]);
 }
+
+#[test]
+fn a_light_triggered_by_turning_stays_on_until_the_knob_stops() {
+    use crate::lighting::TURN_LINGER;
+    use lackey_host::LightMode::{Off, Solid, Turn};
+    let mut map = test_keymap();
+    map.lighting = Some(lackey_host::LayerLighting {
+        lights: [Off, Off, Off, Turn].map(|mode| lackey_host::LightEffect {
+            mode,
+            brightness: 20,
+        }),
+    });
+    let mut rig = Rig::new();
+    rig.worker.set_keymap(map);
+    let knob = |rig: &Rig| rig.worker.snapshot().effective_lighting.unwrap().lights[3].mode;
+    assert_eq!(knob(&rig), Off);
+    rig.key(Control::KnobRight, true);
+    rig.key(Control::KnobRight, false);
+    assert_eq!(
+        knob(&rig),
+        Solid,
+        "the end of a notch is not the end of turning"
+    );
+    let first = rig.worker.last_turn.unwrap();
+    rig.worker.note_turn(first + TURN_LINGER / 2);
+    rig.worker.expire_turn(first + TURN_LINGER);
+    assert_eq!(knob(&rig), Solid, "every notch extends it");
+    rig.worker.expire_turn(first + TURN_LINGER * 2);
+    assert_eq!(knob(&rig), Off);
+}

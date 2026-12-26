@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
-/// What a light does. The first three are the device's `kind` 0 / 1 / 2; with the others the light
-/// is off until its control is in the named state, and solid while it is.
+/// What a light does. The first three are the device's `kind` 0 / 1 / 2; the others are triggers:
+/// the light is solid while the trigger is active, and off otherwise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum LightMode {
@@ -18,13 +18,15 @@ pub enum LightMode {
     Press,
     /// Lit while a toggle hold of the control is on.
     ToggleHold,
+    /// Lit while the knob is turning, whichever light this is.
+    Turn,
 }
 
 impl LightMode {
     /// The device's `kind`; a trigger that has not been resolved counts as off.
     pub const fn kind(self) -> u8 {
         match self {
-            LightMode::Off | LightMode::Press | LightMode::ToggleHold => 0,
+            LightMode::Off | LightMode::Press | LightMode::ToggleHold | LightMode::Turn => 0,
             LightMode::Solid => 1,
             LightMode::Breathe => 2,
         }
@@ -76,13 +78,15 @@ impl LayerLighting {
     pub const MAX_BRIGHTNESS: u8 = 20;
 
     /// These lights with every trigger replaced by what it shows now: solid if the light's control
-    /// is in the given set, else off. Lights and the controls that have one share their indices.
-    pub fn resolve(mut self, pressed: &[u8], toggle_held: &[u8]) -> LayerLighting {
+    /// is in the given set, or for `Turn` if the knob is turning, else off. Lights and the controls
+    /// that have one share their indices.
+    pub fn resolve(mut self, pressed: &[u8], toggle_held: &[u8], turning: bool) -> LayerLighting {
         for (index, light) in (0u8..).zip(self.lights.iter_mut()) {
             let on = match light.mode {
                 LightMode::Off | LightMode::Solid | LightMode::Breathe => continue,
                 LightMode::Press => pressed.contains(&index),
                 LightMode::ToggleHold => toggle_held.contains(&index),
+                LightMode::Turn => turning,
             };
             light.mode = if on { LightMode::Solid } else { LightMode::Off };
         }

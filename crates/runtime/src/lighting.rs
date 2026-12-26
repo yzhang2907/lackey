@@ -7,6 +7,9 @@ use lackey_host::LayerLighting;
 // Wired up in the device thread (see refresh_layers in worker/keymap.rs and the connection loop in
 // worker/session.rs).
 pub(crate) const DEBOUNCE: Duration = Duration::from_millis(100);
+/// How long after its last notch the knob still counts as turning. A notch is only a pulse, and a
+/// whole run of turning takes one write to light up and one to go dark.
+pub(crate) const TURN_LINGER: Duration = Duration::from_millis(300);
 /// After a failed write, wait at least this long before trying the same value again (does not apply
 /// when the layer really changed).
 pub(crate) const RETRY_BACKOFF: Duration = Duration::from_secs(10);

@@ -49,8 +49,9 @@ export type ControlActionMap = {
   longPressTapCount?: number;
   inheritedGestures?: ("press" | "doublePress" | "longPress")[];
 };
-/** With the last two the light is off until its control is pressed or its toggle hold is on. */
-export type LightMode = "off" | "solid" | "breathe" | "press" | "toggleHold";
+/** With the last three the light is off until its control is pressed, its toggle hold is on, or the
+ * knob turns. */
+export type LightMode = "off" | "solid" | "breathe" | "press" | "toggleHold" | "turn";
 export type LightEffect = { mode: LightMode; brightness: number };
 /** Four lights: key 1, key 2, key 3, knob (key 1's light is not visible on the AU05). */
 export type LayerLighting = { lights: LightEffect[] };

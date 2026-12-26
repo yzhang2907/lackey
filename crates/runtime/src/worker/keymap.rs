@@ -6,6 +6,7 @@ use lackey_host::HostKeymap;
 use lackey_i18n::tr;
 
 use super::Worker;
+use crate::lighting::TURN_LINGER;
 use crate::snapshot::{clear_error_if, keymap_installed};
 use crate::Event;
 
@@ -70,8 +71,25 @@ impl Worker {
         }
     }
 
-    /// Refresh what follows from the gesture state, that is, the active layers, the pressed
-    /// controls and the toggle holds: snapshot, event, backlight scheduling.
+    /// The knob has moved by one notch. An open halo menu takes the notch, but the lights show it.
+    pub(super) fn note_turn(&mut self, now: Instant) {
+        self.last_turn = Some(now);
+        self.refresh_layers();
+    }
+
+    /// Turn the lights triggered by turning off once the knob has stopped.
+    pub(super) fn expire_turn(&mut self, now: Instant) {
+        if self
+            .last_turn
+            .is_some_and(|t| now.duration_since(t) >= TURN_LINGER)
+        {
+            self.last_turn = None;
+            self.refresh_layers();
+        }
+    }
+
+    /// Refresh what follows from the state of the controls, that is, the active layers, the pressed
+    /// controls, the toggle holds and a turning knob: snapshot, event, backlight scheduling.
     pub(super) fn refresh_layers(&mut self) {
         let layers = self.router.active_layers();
         let snapshot = self.snapshot();
@@ -83,7 +101,7 @@ impl Worker {
             .map(|lighting| {
                 let pressed: Vec<u8> = self.router.pressed().collect();
                 let toggle_held: Vec<u8> = self.router.toggle_held().collect();
-                lighting.resolve(&pressed, &toggle_held)
+                lighting.resolve(&pressed, &toggle_held, self.last_turn.is_some())
             });
         self.lighting.note(desired, Instant::now());
         self.update(|s| {

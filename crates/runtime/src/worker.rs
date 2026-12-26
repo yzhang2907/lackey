@@ -41,6 +41,8 @@ pub(crate) struct Worker {
     last_activity: Instant,
     paused: bool,
     lighting: LightingScheduler,
+    /// The last notch of the knob, while it still counts as turning.
+    last_turn: Option<Instant>,
     /// A device keymap read is still owed; kept across reconnects, and void once the user sets a
     /// keymap.
     keymap_pending: Option<PendingKeymap>,
@@ -87,6 +89,7 @@ impl Worker {
             last_activity: Instant::now(),
             paused: false,
             lighting: LightingScheduler::new(),
+            last_turn: None,
             keymap_pending: None,
         }
     }

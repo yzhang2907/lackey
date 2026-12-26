@@ -124,6 +124,18 @@ describe("Lights page", () => {
     click(rows()[2]!.querySelector("button[data-value=off]")!);
     expect(trigger()).toBeNull();
   });
+  it("offers turning as a trigger for the knob only", async () => {
+    const draft = await open();
+    const values = (row: number) => {
+      click(rows()[row]!.querySelector("button[data-value=press]")!);
+      const buttons = rows()[row]!.querySelectorAll<HTMLElement>("[data-role=trigger] button");
+      return [...buttons].map((b) => b.dataset.value);
+    };
+    expect(values(1)).toEqual(["press", "toggleHold"]);
+    expect(values(0)).toEqual(["press", "toggleHold", "turn"]);
+    click(rows()[0]!.querySelector("button[data-value=turn]")!);
+    expect(draft.v.map!.lighting!.lights[3]).toEqual({ mode: "turn", brightness: 20 });
+  });
   it("turns the device's lights off and on without touching the keymap", async () => {
     const draft = await open();
     const set = vi.spyOn(api, "setLighting");

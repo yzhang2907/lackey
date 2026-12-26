@@ -8,6 +8,7 @@
     value,
     onSelect,
     disabled = false,
+    dense = false,
     role,
     item,
     extra,
@@ -16,6 +17,8 @@
     value: V | null | undefined;
     onSelect: (value: V) => void;
     disabled?: boolean;
+    /** Narrower options, for a row that holds two of these. */
+    dense?: boolean;
     role?: string;
     /** Draws an option's content in place of its label. */
     item?: Snippet<[Option]>;
@@ -24,7 +27,7 @@
   } = $props();
 </script>
 
-<span class="seg" data-role={role}>
+<span class="seg" class:dense data-role={role}>
   {#each options as o (o.value)}
     <button
       class="bare opt"
@@ -61,6 +64,9 @@
     padding: 0 var(--s-3);
     border-radius: var(--r-sm);
     color: var(--muted);
+  }
+  .dense .opt {
+    padding: 0 var(--s-2);
   }
   .opt:enabled:hover {
     color: var(--text);
