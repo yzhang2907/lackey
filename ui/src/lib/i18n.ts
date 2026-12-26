@@ -217,12 +217,12 @@ export const ZH = {
   "The device stays awake and its battery drains faster": "设备会一直保持唤醒，耗电更快",
   "Then go to standby after": "之后多久进入待机",
   "Turn off after": "多久后关机",
-  "Without Lackey running": "Lackey 未运行时",
-  "Keys stored on the device": "设备中保存的按键",
-  "Used while Lackey is not running, and for the first press after a rest":
-    "Lackey 未运行时，以及设备休息后的第一次按键，会使用这些按键",
+  "Stored on the device": "设备中保存的内容",
+  "Keys without Lackey": "没有 Lackey 时的按键",
+  "The device uses these when Lackey is not running, and for the first press after a rest":
+    "Lackey 未运行时，以及休息后的第一次按键，设备会使用这些按键",
   Show: "显示",
-  "Replace with my layer 0…": "替换为我的层 0…",
+  "Copy from layer 0…": "从层 0 复制…",
   "File…": "文件…",
   "Default keymap…": "默认键位…",
   "Keys stored on the device…": "设备中保存的按键…",
@@ -235,7 +235,7 @@ export const ZH = {
   "Replace the keys stored on the device?": "要替换设备中保存的按键吗？",
   "The press actions of layer 0 are written to the device. It can store only keys and mouse buttons; where layer 0 has another action, it keeps its current key.":
     "层 0 的单击动作会写入设备。设备只能保存按键和鼠标键；层 0 上是其他动作时，设备保留现有按键。",
-  "Replace keys": "替换按键",
+  "Copy from layer 0": "从层 0 复制",
 };
 
 /** An i18n key. Labels passed to t() through a variable are typed with it, so a missing entry is a compile error. */
@@ -463,12 +463,12 @@ export const JA: Record<Key, string> = {
     "デバイスが起きたままになり、電池の減りが早くなります",
   "Then go to standby after": "その後スタンバイまで",
   "Turn off after": "電源を切るまで",
-  "Without Lackey running": "Lackey が動いていないとき",
-  "Keys stored on the device": "デバイスに保存されたキー",
-  "Used while Lackey is not running, and for the first press after a rest":
-    "Lackey が動いていないときと、休んだ後の最初の 1 回に使われます",
+  "Stored on the device": "デバイスに保存",
+  "Keys without Lackey": "Lackey なしで使うキー",
+  "The device uses these when Lackey is not running, and for the first press after a rest":
+    "Lackey が動いていないときと、休んだ後の最初の 1 回に、デバイスが使います",
   Show: "表示",
-  "Replace with my layer 0…": "自分のレイヤー 0 に置き換え…",
+  "Copy from layer 0…": "レイヤー 0 からコピー…",
   "File…": "ファイル…",
   "Default keymap…": "既定のキーマップ…",
   "Keys stored on the device…": "デバイスに保存されたキー…",
@@ -481,7 +481,7 @@ export const JA: Record<Key, string> = {
   "Replace the keys stored on the device?": "デバイスに保存されたキーを置き換えますか？",
   "The press actions of layer 0 are written to the device. It can store only keys and mouse buttons; where layer 0 has another action, it keeps its current key.":
     "レイヤー 0 の「押す」の動作をデバイスに書き込みます。保存できるのはキーとマウスボタンだけです。それ以外の動作の場合、デバイスは今のキーを残します。",
-  "Replace keys": "キーを置き換え",
+  "Copy from layer 0": "レイヤー 0 からコピー",
 };
 
 export type Lang = "zh" | "en" | "ja";

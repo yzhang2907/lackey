@@ -214,7 +214,7 @@
       text: t(
         "The press actions of layer 0 are written to the device. It can store only keys and mouse buttons; where layer 0 has another action, it keeps its current key.",
       ),
-      action: t("Replace keys"),
+      action: t("Copy from layer 0"),
       run: writeDevice,
     };
   };
@@ -329,10 +329,12 @@
     </SettingRow>
   </SettingSection>
 
-  <SettingSection title={t("Without Lackey running")}>
+  <SettingSection title={t("Stored on the device")}>
     <SettingRow
-      label={t("Keys stored on the device")}
-      hint={t("Used while Lackey is not running, and for the first press after a rest")}
+      label={t("Keys without Lackey")}
+      hint={t(
+        "The device uses these when Lackey is not running, and for the first press after a rest",
+      )}
       error={rowError.deviceKeys}
     >
       <button data-role="read-device" disabled={!online || busy.deviceKeys} onclick={readDevice}>
@@ -343,7 +345,7 @@
         disabled={!online || busy.deviceKeys}
         onclick={askToWriteDevice}
       >
-        {t("Replace with my layer 0…")}
+        {t("Copy from layer 0…")}
       </button>
     </SettingRow>
     {#if deviceKeys}
