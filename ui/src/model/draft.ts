@@ -14,12 +14,14 @@ import { CONTROL_NAMES } from "./labels";
 import { clone } from "../lib/clone";
 import { t, type Key } from "../lib/i18n";
 import { isLayerAction, isRotation } from "./keymap";
+import { sameKeymap } from "./same";
 
 export type Selection = { layer: number; index: number; gesture: Gesture };
 export type Draft = {
   saved: HostKeymap | null;
   map: HostKeymap | null;
   selection: Selection;
+  /** The draft differs from `saved`; see `withMap`. */
   dirty: boolean;
 };
 
@@ -47,9 +49,16 @@ export const initialDraft = (): Draft => ({
   dirty: false,
 });
 
+/** The draft with an edited map. An edit that ends up at the saved keymap leaves nothing to save. */
+const withMap = (d: Draft, map: HostKeymap): Draft => ({
+  ...d,
+  map,
+  dirty: !d.saved || !sameKeymap(map, d.saved),
+});
+
 /** A new saved config arrived: with unsaved changes, only update `saved` and leave the draft alone. */
 export function loadSaved(d: Draft, map: HostKeymap): Draft {
-  return { ...d, saved: clone(map), map: d.dirty && d.map ? d.map : clone(map) };
+  return withMap({ ...d, saved: clone(map) }, d.dirty && d.map ? d.map : clone(map));
 }
 export const select = (d: Draft, selection: Selection): Draft => ({ ...d, selection });
 export const revert = (d: Draft): Draft => ({
@@ -131,7 +140,7 @@ function mutate(d: Draft, f: (map: HostKeymap, c: ControlActionMap, g: Gesture) 
   const map = clone(d.map);
   const c = writable(map, layer, index);
   if (!f(map, c, gesture)) return d;
-  return { ...d, map, dirty: true };
+  return withMap(d, map);
 }
 const uninherit = (c: ControlActionMap, g: Gesture) => {
   c.inheritedGestures = (c.inheritedGestures ?? []).filter((x) => x !== GKEY[g]);
@@ -215,7 +224,7 @@ export function setLightEffect(d: Draft, light: number, patch: Partial<LightEffe
     brightness: Math.min(20, Math.max(0, Math.round(patch.brightness ?? cur.brightness))),
   };
   writeLighting(map, layer, record);
-  return { ...d, map, dirty: true };
+  return withMap(d, map);
 }
 
 /** Non-base layers: follow Layer 0 = delete this layer's record; don't follow = create one from the effective backlight. */
@@ -233,7 +242,7 @@ export function setFollowBase(d: Draft, follow: boolean): Draft {
     if (hasOwnLighting(map, layer)) return d;
     writeLighting(map, layer, clone(effectiveLighting(map, layer) ?? DEFAULT_LIGHTING));
   }
-  return { ...d, map, dirty: true };
+  return withMap(d, map);
 }
 
 /** Base layer: deleting the record = lights untouched. */
@@ -241,7 +250,7 @@ export function clearBaseLighting(d: Draft): Draft {
   if (!d.map || d.selection.layer !== 0 || !d.map.lighting) return d;
   const map = clone(d.map);
   delete map.lighting;
-  return { ...d, map, dirty: true };
+  return withMap(d, map);
 }
 
 function writeLighting(map: HostKeymap, layer: number, record: LayerLighting) {
@@ -273,7 +282,7 @@ export function upsertHalo(d: Draft, halo: Halo): Draft {
   const i = map.halos.findIndex((h) => h.id === halo.id);
   if (i >= 0) map.halos[i] = clone(halo);
   else map.halos.push(clone(halo));
-  return { ...d, map, dirty: true };
+  return withMap(d, map);
 }
 
 const GESTURE_NAME = {
@@ -320,7 +329,7 @@ export function deleteHalo(d: Draft, id: string): { draft: Draft; blockedBy: str
   const map = clone(d.map);
   map.halos = (map.halos ?? []).filter((h) => h.id !== id);
   if (!map.halos.length) delete map.halos;
-  return { draft: { ...d, map, dirty: true }, blockedBy: [] };
+  return { draft: withMap(d, map), blockedBy: [] };
 }
 
 /** Actions allowed in a halo option: no library references, no layer switches, not this halo itself (same as Rust's Halo::validate). */
@@ -358,7 +367,7 @@ export function upsertLibraryItem(d: Draft, item: NamedHostAction): Draft {
   const i = map.actionLibrary.findIndex((x) => x.id === item.id);
   if (i >= 0) map.actionLibrary[i] = clone(item);
   else map.actionLibrary.push(clone(item));
-  return { ...d, map, dirty: true };
+  return withMap(d, map);
 }
 
 export const findLibraryItem = (d: Draft, id: string | null): NamedHostAction | null =>
@@ -391,5 +400,5 @@ export function deleteLibraryItem(d: Draft, id: string): { draft: Draft; blocked
   const map = clone(d.map);
   map.actionLibrary = (map.actionLibrary ?? []).filter((i) => i.id !== id);
   if (!map.actionLibrary.length) delete map.actionLibrary;
-  return { draft: { ...d, map, dirty: true }, blockedBy: [] };
+  return { draft: withMap(d, map), blockedBy: [] };
 }

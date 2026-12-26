@@ -56,6 +56,37 @@ describe("draft reducer", () => {
     expect(d.dirty).toBe(false);
     expect(controlAt(d.map!, 0, 1)!.press).toEqual(load().controls[1]!.press);
   });
+  it("is not dirty after choosing what is already set", () => {
+    const saved = load();
+    let d = loadSaved(initialDraft(), saved);
+    for (const c of saved.controls) {
+      d = select(d, { layer: 0, index: c.index, gesture: "press" });
+      d = setBehavior(d, c.index >= 4 ? "tap" : (c.pressBehavior ?? "hold"));
+      d = setTapCount(d, c.pressTapCount ?? 2);
+      d = c.pressAction ? assignAction(d, c.pressAction) : assignEntries(d, c.press);
+      expect(d.dirty).toBe(false);
+    }
+    d = setTransparent(select(d, { layer: 3, index: 0, gesture: "press" }));
+    expect(d.dirty).toBe(false);
+  });
+  it("is no longer dirty once a change is undone by hand", () => {
+    let d = select(loadSaved(initialDraft(), load()), { layer: 0, index: 0, gesture: "press" });
+    const before = controlAt(d.map!, 0, 0)!.pressBehavior ?? "hold";
+    d = setBehavior(d, "burst");
+    expect(d.dirty).toBe(true);
+    d = setBehavior(d, before);
+    expect(d.dirty).toBe(false);
+    d = assignEntries(select(d, { layer: 3, index: 0, gesture: "press" }), [{ type: 2, code: 4 }]);
+    expect(d.dirty).toBe(true);
+    d = setTransparent(d);
+    expect(d.dirty).toBe(false);
+  });
+  it("keeps lights set to off apart from lights left alone", () => {
+    const saved = load();
+    delete saved.lighting;
+    const d = setLightEffect(loadSaved(initialDraft(), saved), 1, { mode: "off" });
+    expect(d.dirty).toBe(true);
+  });
   it("does not overwrite a dirty draft when a new saved map arrives", () => {
     let d = loadSaved(initialDraft(), load());
     d = assignEntries(select(d, { layer: 0, index: 0, gesture: "press" }), [
