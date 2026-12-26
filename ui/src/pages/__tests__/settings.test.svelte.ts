@@ -47,7 +47,7 @@ describe("Settings page", () => {
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
     const text = document.body.textContent ?? "";
-    expect(text).toContain("Key unit4.4.2Receiver4.4.2");
+    expect(text).toMatch(/Key unit\s*4\.4\.2\s*Receiver\s*4\.4\.2/);
     expect(text).not.toContain("Connection help");
     expect(text).toContain("/tmp/keymap.json");
     expect(q<HTMLSelectElement>("select[data-role=idle]").value).toBe("5");
@@ -59,7 +59,7 @@ describe("Settings page", () => {
     const spy = vi.spyOn(api, "setLighting");
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
-    q<HTMLButtonElement>("button[data-light-mode='1']").click();
+    q<HTMLButtonElement>("[data-role=light-mode] button[data-value='1']").click();
     await settle();
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls[0]![0].mode).toBe(1);
@@ -70,8 +70,12 @@ describe("Settings page", () => {
     await settle();
     expect(spy.mock.calls[1]![0].brightness).toBe(7);
     // Off / All on are master switches; only Work lets the layer backlight take effect.
-    expect(q<HTMLButtonElement>("button[data-light-mode='0']").disabled).toBe(false);
-    expect(q<HTMLButtonElement>("button[data-light-mode='2']").title).toContain("layer backlight");
+    expect(q<HTMLButtonElement>("[data-role=light-mode] button[data-value='0']").disabled).toBe(
+      false,
+    );
+    expect(q<HTMLButtonElement>("[data-role=light-mode] button[data-value='2']").title).toContain(
+      "layer backlight",
+    );
   });
   it("writes power and noise settings; the mic state is read-only", async () => {
     setLang("en");
@@ -134,10 +138,10 @@ describe("Settings page", () => {
     change(q<HTMLSelectElement>("select[data-role=halo-timeout]"), "10");
     await settle();
     expect((await api.getSettings()).halo.timeoutSeconds).toBe(10);
-    q<HTMLButtonElement>("button[data-close='quit']").click();
+    q<HTMLButtonElement>("[data-role=close] button[data-value='quit']").click();
     await settle();
     expect((await api.getSettings()).closeToTray).toBe(false);
-    q<HTMLButtonElement>("button[data-close='tray']").click();
+    q<HTMLButtonElement>("[data-role=close] button[data-value='tray']").click();
     await settle();
     expect((await api.getSettings()).closeToTray).toBe(true);
   });
@@ -208,7 +212,24 @@ describe("Settings page", () => {
     expect(document.body.textContent).toContain("Connection help");
     expect(q<HTMLInputElement>("input[data-role=noise]").disabled).toBe(true);
     expect(q<HTMLSelectElement>("select[data-role=sleep]").disabled).toBe(true);
-    expect(q<HTMLButtonElement>("button[data-light-mode='1']").disabled).toBe(true);
+    expect(q<HTMLButtonElement>("[data-role=light-mode] button[data-value='1']").disabled).toBe(
+      true,
+    );
+  });
+  it("puts a failed autostart write and a failed load on their own rows", async () => {
+    setLang("en");
+    vi.spyOn(api, "setAutostart").mockRejectedValue("Could not write the autostart entry");
+    vi.spyOn(api, "deviceInfo").mockRejectedValue("The receiver did not answer");
+    app = mount(Settings, { target: document.body, props: { snapshot } });
+    await settle();
+    const rowOf = (text: string) =>
+      [...document.querySelectorAll(".row")].find((r) => r.textContent?.includes(text));
+    expect(rowOf("The receiver did not answer")?.textContent).toContain("Firmware");
+    const autostart = q<HTMLInputElement>("input[data-role=autostart]");
+    autostart.click();
+    await settle();
+    expect(autostart.checked).toBe(false);
+    expect(rowOf("Could not write the autostart entry")?.textContent).toContain("Launch at login");
   });
   it("shows export results even while the keymap page is dirty", async () => {
     setLang("en");

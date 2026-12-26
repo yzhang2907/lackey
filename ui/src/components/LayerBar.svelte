@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { t } from "../lib/i18n";
+  import Segmented from "./Segmented.svelte";
   let {
     layer,
     onSelect,
@@ -12,19 +13,17 @@
     right?: Snippet;
     active?: number[];
   } = $props();
+  const LAYERS = [0, 1, 2, 3].map((l) => ({ value: l, label: String(l) }));
 </script>
 
 <div class="bar">
   <span class="muted">{t("Layer")}</span>
-  <div class="seg">
-    {#each [0, 1, 2, 3] as l}<button
-        class:on={layer === l}
-        class:held={active.includes(l)}
-        onclick={() => onSelect(l)}
-      >
-        {l}{#if active.includes(l)}<i class="live" title={t("Active layer")}></i>{/if}
-      </button>{/each}
-  </div>
+  <Segmented options={LAYERS} value={layer} {onSelect}>
+    {#snippet item({ value, label })}
+      <span class="n" class:held={active.includes(value)}>{label}</span>
+      {#if active.includes(value)}<i class="live" title={t("Active layer")}></i>{/if}
+    {/snippet}
+  </Segmented>
   <div class="right">{@render right?.()}</div>
 </div>
 
@@ -39,28 +38,13 @@
     color: var(--muted);
     font-size: 13px;
   }
-  .seg {
-    display: inline-flex;
-    background: var(--card);
-    border-radius: var(--r-md);
-    padding: 3px;
-    gap: 2px;
-  }
-  .seg button {
-    padding: 5px 14px;
-    background: none;
+  .n {
     font-family: var(--mono);
-    position: relative;
-  }
-  .seg button:hover {
-    background: var(--card-on);
-  }
-  .seg button.on {
-    background: var(--card-on);
-    color: var(--accent-ink);
+    font-size: 14px;
+    padding: 0 2px;
   }
   /* Active layers (held MO, locked TG / TO, one-shot OSL): the number turns green with a small dot at the top right; absolutely positioned, so the button width does not change. */
-  .seg button.held {
+  .held {
     color: var(--ok);
   }
   .live {

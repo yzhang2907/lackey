@@ -46,7 +46,7 @@ describe("backlight strip", () => {
     const rows = document.querySelectorAll(".editor .light");
     expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain("Middle key");
-    (rows[2]!.querySelector("button[data-mode=breathe]") as HTMLButtonElement).click();
+    (rows[2]!.querySelector("button[data-value=breathe]") as HTMLButtonElement).click();
     flushSync();
     expect(draft.v.map!.lighting!.lights[3]!.mode).toBe("breathe");
     expect(draft.v.dirty).toBe(true);

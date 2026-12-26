@@ -64,7 +64,7 @@
 <style>
   .card {
     background: var(--card);
-    border-radius: var(--radius);
+    border-radius: var(--r-lg);
     padding: 8px 10px;
     display: flex;
     gap: 6px;

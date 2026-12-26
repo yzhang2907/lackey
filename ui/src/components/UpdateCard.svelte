@@ -2,6 +2,8 @@
   import { onMount } from "svelte";
   import { t, colon } from "../lib/i18n";
   import { api, subscribeUpdate, type UpdateState } from "../lib/tauri";
+  import SettingRow from "./SettingRow.svelte";
+  import Switch from "./Switch.svelte";
 
   /** The "Updates" section of the Settings page: current version, auto-check switch, check / install buttons and a status line. Rust owns the state (read once on mount, then pushed through a subscription). */
   let us = $state<UpdateState>({ state: "idle" });
@@ -79,56 +81,51 @@
       starting = false;
     }
   }
-  async function toggleAuto(e: Event) {
-    const want = (e.target as HTMLInputElement).checked;
+  async function setAuto(want: boolean) {
     try {
       autoCheck = (await api.setSettings({ updates: { autoCheck: want } })).updates.autoCheck;
       err = "";
     } catch (x) {
-      // With one-way binding Svelte does not touch the DOM when autoCheck is unchanged, so set the checkbox back explicitly.
-      autoCheck = !want;
-      (e.target as HTMLInputElement).checked = autoCheck;
       err = String(x);
     }
+  }
+  function openNotes() {
+    if (us.state !== "available") return;
+    api.openReleaseNotes(us.version).catch((e) => {
+      err = String(e);
+    });
   }
 </script>
 
 <h3>{t("Updates")}</h3>
-<div class="row">
-  <span class="k">{t("Current version")}</span><span class="v mono">{version}</span>
-</div>
+<SettingRow label={t("Current version")}><span class="mono">{version}</span></SettingRow>
 {#if us.state === "unsupported" && us.reason === "disabled"}
-  <div class="row">
-    <span class="k"></span><span class="h st" data-role="update-status">
+  <SettingRow>
+    <span class="status" data-role="update-status">
       {t("Lackey does not look for updates yet")}
     </span>
-  </div>
+  </SettingRow>
 {:else}
-  <div class="row">
-    <span class="k">{t("Check for updates automatically")}</span><span class="v">
-      <input
-        class="switch"
-        type="checkbox"
-        data-role="auto-check"
-        aria-label={t("Check for updates automatically")}
-        checked={autoCheck}
-        onchange={toggleAuto}
-      />
-    </span>
-  </div>
-  <div class="row">
-    <span class="k"></span>
-    <span class="v">
-      <button
-        data-role="check-update"
-        disabled={busy || us.state === "unsupported"}
-        onclick={check}
-      >
-        {t("Check for updates")}
-      </button>
-    </span>
-    <span class="h st" data-role="update-status">
-      {#if us.state === "unsupported"}{us.reason === "fromSource"
+  <SettingRow label={t("Check for updates automatically")}>
+    <Switch
+      role="auto-check"
+      label={t("Check for updates automatically")}
+      checked={autoCheck}
+      onChange={setAuto}
+    />
+  </SettingRow>
+  <SettingRow>
+    <button
+      class="outline"
+      data-role="check-update"
+      disabled={busy || us.state === "unsupported"}
+      onclick={check}
+    >
+      {t("Check for updates")}
+    </button>
+    <span class="status" data-role="update-status">
+      {#if us.state === "unsupported"}
+        {us.reason === "fromSource"
           ? t("Running from source; updates are not automatic")
           : t("Automatic updates are not supported for this install type")}
       {:else if us.state === "checking"}{t("Checking…")}
@@ -141,62 +138,30 @@
       {:else if us.state === "installing"}{t("Installing…")}
       {:else if us.state === "error"}<span class="bad">{us.message}</span>{/if}
     </span>
-  </div>
+  </SettingRow>
 {/if}
 {#if us.state === "available"}
-  <div class="row">
-    <span class="k"></span><span class="v">
-      <button
-        data-role="release-notes"
-        onclick={() => {
-          if (us.state === "available")
-            api.openReleaseNotes(us.version).catch((e) => {
-              err = String(e);
-            });
-        }}
-      >
-        {t("Release notes")}
-      </button>
-      <button data-role="install-update" disabled={busy} onclick={install}>
-        {t("Download and install")}
-      </button>
-    </span>
-  </div>
+  <SettingRow>
+    <button class="outline" data-role="release-notes" onclick={openNotes}>
+      {t("Release notes")}
+    </button>
+    <button class="outline" data-role="install-update" disabled={busy} onclick={install}>
+      {t("Download and install")}
+    </button>
+  </SettingRow>
 {/if}
-{#if err}<div class="row"><span class="k"></span><span class="h bad">{err}</span></div>{/if}
+{#if err}<SettingRow error={err} />{/if}
 
 <style>
-  /* Same row styles as the Settings page cards (those styles are scoped to Settings, so the few needed ones are repeated here). */
   h3 {
     margin: 0 0 6px;
     font-size: 16px;
     font-weight: 600;
   }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 6px 0;
-  }
-  .k {
-    width: 140px;
-    color: var(--text-2);
-  }
-  .v {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .h {
+  .status {
     color: var(--muted);
-    font-size: 12px;
-    margin-left: auto;
-    max-width: 60%;
-    text-align: right;
-    overflow-wrap: anywhere;
-  }
-  .st {
     font-size: 13px;
+    overflow-wrap: anywhere;
   }
   .mono {
     font-family: var(--mono);
@@ -205,45 +170,5 @@
   }
   .bad {
     color: var(--bad);
-  }
-  .switch {
-    appearance: none;
-    width: 36px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--card-on);
-    border: 0;
-    padding: 0;
-    position: relative;
-    cursor: pointer;
-    margin: 0;
-  }
-  .switch::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text);
-    transition: left 120ms;
-  }
-  .switch:checked {
-    background: var(--accent);
-  }
-  .switch:checked::after {
-    left: 18px;
-    background: var(--accent-text);
-  }
-  .v > button {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px var(--line-strong);
-    padding: 5px 12px;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-  .v > button:hover:not(:disabled) {
-    background: var(--card-on);
   }
 </style>

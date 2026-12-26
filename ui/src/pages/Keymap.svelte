@@ -18,20 +18,17 @@
   import { api } from "../lib/tauri";
   import { markSaved, revert } from "../model/draft";
   import { t } from "../lib/i18n";
-  import type { UiSnapshot } from "../lib/tauri";
   import { actionLabel, CONTROL_NAMES } from "../model/labels";
   import { effectivePress, type Gesture } from "../model/keymap";
   import { assignAction, controlAt, resolvedControl, select, type Draft } from "../model/draft";
 
   let {
     draft = $bindable(),
-    snapshot,
     activeLayers = [],
     onEditHalo,
     onEditMacro,
   }: {
     draft: Draft;
-    snapshot: UiSnapshot | null;
     activeLayers?: number[];
     onEditHalo?: (id: string | null) => void;
     onEditMacro?: (id: string | null) => void;
@@ -66,7 +63,6 @@
   ];
   const lighting = $derived(map ? effectiveLighting(map, sel.layer) : null);
   const lights = $derived(lighting?.lights ?? null);
-  const _snapshot = $derived(snapshot); // for use when the layer backlight is wired up in phase 2
   let saving = $state(false);
   let message = $state("");
   let error = $state(false);

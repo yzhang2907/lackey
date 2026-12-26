@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, colon, type Key } from "../lib/i18n";
   import Icon from "./Icon.svelte";
+  import Segmented from "./Segmented.svelte";
   import { LIGHT_NAMES } from "../model/labels";
   import type { LayerLighting, LightEffect, LightMode } from "../model/keymap";
   let {
@@ -68,7 +69,7 @@
       <span title={t("Lackey leaves the lights as they are")}>{t("Not set")}</span>
     {/if}
     <button
-      class="toggle"
+      class="outline toggle"
       class:open={expanded}
       aria-expanded={expanded}
       title={expanded ? t("Collapse") : t("Edit")}
@@ -83,19 +84,12 @@
         {@const l = lighting?.lights[i] ?? { mode: "off", brightness: 0 }}
         <div class="light">
           <span class="name">{t(LIGHT_NAMES[i]!)}</span>
-          <span class="seg">
-            {#each MODES as m}<button
-                data-mode={m}
-                class:on={l.mode === m}
-                onclick={() =>
-                  onEffect(
-                    i,
-                    m === "off" ? { mode: m } : { mode: m, brightness: l.brightness || 20 },
-                  )}
-              >
-                {t(modeName[m])}
-              </button>{/each}
-          </span>
+          <Segmented
+            options={MODES.map((m) => ({ value: m, label: t(modeName[m]) }))}
+            value={l.mode}
+            onSelect={(m) =>
+              onEffect(i, m === "off" ? { mode: m } : { mode: m, brightness: l.brightness || 20 })}
+          />
           <input
             type="range"
             min="0"
@@ -120,7 +114,7 @@
             {t("Follow Layer 0")}
           </label>
         {:else if lighting}
-          <button onclick={onClearBase}>{t("Remove backlight")}</button>
+          <button class="outline" onclick={onClearBase}>{t("Remove backlight")}</button>
         {/if}
       </div>
     </div>
@@ -150,23 +144,16 @@
   .muted {
     color: var(--muted);
   }
-  /* Fixed-width toggle button: the text stays and only the chevron turns, so the strip does not resize when expanding / collapsing; the outline makes it look clickable. */
+  /* Fixed-width toggle button: the text stays and only the chevron turns, so the strip does not resize when expanding / collapsing. */
   .strip .toggle {
-    padding: 3px 8px 3px 10px;
-    font-size: 13px;
-    background: var(--card-on);
-    border: 1px solid var(--line-strong);
+    padding: 4px 8px 4px 10px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     min-width: 72px;
     justify-content: center;
   }
-  .strip .toggle:hover {
-    border-color: var(--accent);
-  }
   .strip .toggle.open {
-    border-color: var(--accent);
     color: var(--accent-ink);
   }
   .chev {
@@ -202,25 +189,6 @@
   .name {
     color: var(--muted);
     font-size: 13px;
-  }
-  .seg {
-    display: inline-flex;
-    background: var(--card);
-    border-radius: var(--r-md);
-    padding: 3px;
-    gap: 2px;
-  }
-  .seg button {
-    background: none;
-    padding: 4px 10px;
-    font-size: 13px;
-  }
-  .seg button:hover {
-    background: var(--card-on);
-  }
-  .seg button.on {
-    background: var(--card-on);
-    color: var(--accent-ink);
   }
   .mono {
     font-family: var(--mono);

@@ -162,13 +162,7 @@
     {/if}
     <div class="view">
       {#if page === "keymap"}
-        <Keymap
-          bind:draft
-          {snapshot}
-          {activeLayers}
-          onEditHalo={openHalo}
-          onEditMacro={openMacro}
-        />
+        <Keymap bind:draft {activeLayers} onEditHalo={openHalo} onEditMacro={openMacro} />
       {:else if page === "halo"}
         <HaloEditor bind:draft haloId={editing?.id ?? null} onClose={closeEditor} />
       {:else if page === "macro"}
