@@ -104,18 +104,17 @@ fn read_lighting(transport: &mut Transport) -> Result<Lighting, String> {
     settings::parse_lighting(&frame).map_err(|e| e.to_string())
 }
 
-/// Write a layer's backlight on top of the device's current values: change only the kind and
-/// brightness of the four lights, waiting for an acknowledgement of each write (no read-back
-/// verification, saving two round trips).
-pub(crate) fn write_layer_lighting(
+/// The writes that put a layer's backlight on top of the device's current values: only the kind and
+/// brightness of the four lights change.
+pub(crate) fn plan_layer_lighting(
     transport: &mut Transport,
     desired: &LayerLighting,
-) -> Result<(), String> {
+) -> Result<Vec<Vec<u8>>, String> {
     let current = read_lighting(transport)?;
     // The global mode is not "working": the user chose all off / all on, so the
     // per-layer backlight gives way and writes nothing.
     if !layer_backlight_allowed(current.mode) {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let target = desired.device_lighting(&current);
     let mut writes = settings::lighting_writes(&target, &current).map_err(|e| e.to_string())?;
@@ -131,20 +130,23 @@ pub(crate) fn write_layer_lighting(
     if std::env::var_os("LACKEY_DEBUG").is_some() {
         eprintln!("[lackey] backlight: current {current:?}\n[lackey] backlight: target {target:?}\n[lackey] backlight: {} writes", writes.len());
     }
-    for request in &writes {
-        transport
-            .transact(request, REPLY_TIMEOUT, |f| {
-                settings::matches_lighting_write_reply(f, request)
-            })
-            .map_err(|e| {
-                tr!(
-                    "灯光写入未确认：{e}",
-                    "Light write was not acknowledged: {e}",
-                    "ライトの書き込みが確認されませんでした：{e}"
-                )
-            })?;
-    }
-    Ok(())
+    Ok(writes)
+}
+
+/// Send one light write and wait for its acknowledgement; there is no read-back.
+pub(crate) fn write_lighting(transport: &mut Transport, request: &[u8]) -> Result<(), String> {
+    transport
+        .transact(request, REPLY_TIMEOUT, |f| {
+            settings::matches_lighting_write_reply(f, request)
+        })
+        .map(|_| ())
+        .map_err(|e| {
+            tr!(
+                "灯光写入未确认：{e}",
+                "Light write was not acknowledged: {e}",
+                "ライトの書き込みが確認されませんでした：{e}"
+            )
+        })
 }
 
 /// Read back the current values first, write only the fields that differ, wait for each
@@ -156,17 +158,7 @@ pub(crate) fn set_lighting(
     let current = read_lighting(transport)?;
     let writes = settings::lighting_writes(desired, &current).map_err(|e| e.to_string())?;
     for request in &writes {
-        transport
-            .transact(request, REPLY_TIMEOUT, |f| {
-                settings::matches_lighting_write_reply(f, request)
-            })
-            .map_err(|e| {
-                tr!(
-                    "灯光写入未确认：{e}",
-                    "Light write was not acknowledged: {e}",
-                    "ライトの書き込みが確認されませんでした：{e}"
-                )
-            })?;
+        write_lighting(transport, request)?;
     }
     let after = read_lighting(transport)?;
     if &after != desired {

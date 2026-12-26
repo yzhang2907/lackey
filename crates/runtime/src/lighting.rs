@@ -1,5 +1,6 @@
 //! Scheduling of per-layer backlight writes: 100 ms debounce, writing to the device only when the
-//! effective backlight changes.
+//! effective backlight changes, one request at a time.
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use lackey_host::LayerLighting;
@@ -10,8 +11,8 @@ pub(crate) const DEBOUNCE: Duration = Duration::from_millis(100);
 /// How long after its last notch the knob still counts as turning. A notch is only a pulse, and a
 /// whole run of turning takes one write to light up and one to go dark.
 pub(crate) const TURN_LINGER: Duration = Duration::from_millis(300);
-/// After a failed write, wait at least this long before trying the same value again (does not apply
-/// when the layer really changed).
+/// After a failed write, wait this long before trying again. Only a change of the layer's own record
+/// is written sooner; a trigger that goes on or off is not.
 pub(crate) const RETRY_BACKOFF: Duration = Duration::from_secs(10);
 
 /// The device's global light mode is the master switch: the per-layer backlight is written only in
@@ -21,75 +22,158 @@ pub(crate) fn layer_backlight_allowed(global_mode: u8) -> bool {
     global_mode == 2
 }
 
-/// Turns "active layers changed" into "what to write, and when".
+/// The next request to the device; its result goes back to the scheduler.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Step {
+    /// Read the current record and pass the writes that lead to these lights to
+    /// [`LightingScheduler::planned`].
+    Plan(LayerLighting),
+    /// Send this frame, then call [`LightingScheduler::acknowledged`].
+    Write(Vec<u8>),
+}
+
+/// A backlight on its way to the device, which may hold any part of it by now.
+struct InFlight {
+    target: LayerLighting,
+    /// The layer's record at the start; see [`LightingScheduler::note`].
+    record: Option<LayerLighting>,
+    writes: VecDeque<Vec<u8>>,
+}
+
+/// Turns "the lights should change" into "what to send, and when".
+///
+/// Every request waits for its reply, so the device thread sends one per round of its loop and
+/// handles keys and knob notches in between.
+#[derive(Default)]
 pub(crate) struct LightingScheduler {
     /// The effective backlight there should be now; `None` = leave the lights alone.
     desired: Option<LayerLighting>,
-    /// When `note` last changed the value; the debounce counts from here.
-    changed_at: Option<Instant>,
-    /// The value last written successfully; cleared after a failure.
+    /// The layer's record that `desired` comes from, with its triggers unresolved.
+    record: Option<LayerLighting>,
+    /// When to write `desired`; `None` = nothing to do.
+    due_at: Option<Instant>,
+    in_flight: Option<InFlight>,
+    /// What the device shows; `None` = unknown.
     last_written: Option<LayerLighting>,
-    /// When the last failure happened; retrying the same value waits for the backoff to pass.
-    failed_at: Option<Instant>,
+    /// End of the backoff after a failure; cleared by a success.
+    retry_at: Option<Instant>,
 }
 
 impl LightingScheduler {
     pub(crate) fn new() -> Self {
-        LightingScheduler {
-            desired: None,
-            changed_at: None,
-            last_written: None,
-            failed_at: None,
+        LightingScheduler::default()
+    }
+
+    /// Record what the lights should be now, and the layer's record it was resolved from. A changed
+    /// value restarts the debounce; an unchanged one is scheduled only if the device does not have
+    /// it. During the backoff, only a changed record is written before the backoff ends.
+    pub(crate) fn note(
+        &mut self,
+        desired: Option<LayerLighting>,
+        record: Option<LayerLighting>,
+        now: Instant,
+    ) {
+        let record_changed = record != self.record;
+        self.record = record;
+        let known = desired == self.last_written
+            || self.in_flight.as_ref().map(|f| f.target) == desired
+            || self.due_at.is_some();
+        if desired == self.desired && (known || desired.is_none()) {
+            return;
+        }
+        self.desired = desired;
+        let debounced = now + DEBOUNCE;
+        self.due_at = Some(match (self.retry_at, self.due_at) {
+            // A changed record that is still waiting for its debounce stays ahead of the backoff.
+            (Some(retry_at), Some(due_at)) if due_at < retry_at => debounced,
+            (Some(retry_at), _) if !record_changed => debounced.max(retry_at),
+            _ => debounced,
+        });
+    }
+
+    /// The next request to send, if any. A new value replaces a write in progress, which starts
+    /// over from a fresh read.
+    pub(crate) fn step(&mut self, now: Instant) -> Option<Step> {
+        if self.due_at.is_some_and(|t| now >= t) {
+            self.due_at = None;
+            let current = match &self.in_flight {
+                Some(f) => Some(f.target),
+                None => self.last_written,
+            };
+            if let Some(target) = self.desired.filter(|d| Some(*d) != current) {
+                self.last_written = None;
+                self.in_flight = Some(InFlight {
+                    target,
+                    record: self.record,
+                    writes: VecDeque::new(),
+                });
+                return Some(Step::Plan(target));
+            }
+        }
+        let frame = self.in_flight.as_ref()?.writes.front()?;
+        Some(Step::Write(frame.clone()))
+    }
+
+    /// The writes for the last [`Step::Plan`]; none = the device needs no change.
+    pub(crate) fn planned(&mut self, writes: Vec<Vec<u8>>) {
+        if let Some(f) = self.in_flight.as_mut() {
+            f.writes = writes.into();
+        }
+        self.finish_if_done();
+    }
+
+    /// The device has confirmed the last [`Step::Write`].
+    pub(crate) fn acknowledged(&mut self) {
+        if let Some(f) = self.in_flight.as_mut() {
+            f.writes.pop_front();
+        }
+        self.finish_if_done();
+    }
+
+    fn finish_if_done(&mut self) {
+        if let Some(done) = self.in_flight.take_if(|f| f.writes.is_empty()) {
+            self.last_written = Some(done.target);
+            self.retry_at = None;
         }
     }
 
-    /// Record "what it should be now". A changed value restarts the debounce; so does an unchanged
-    /// value that has not been written successfully yet (for example, the last write failed) once
-    /// the backoff has passed, so retries after a failure follow later key presses without every
-    /// press running into a timeout.
-    pub(crate) fn note(&mut self, desired: Option<LayerLighting>, now: Instant) {
-        if desired != self.desired {
-            self.desired = desired;
-            self.changed_at = Some(now);
-        } else if desired.is_some()
-            && desired != self.last_written
-            && self.changed_at.is_none()
-            && self
-                .failed_at
-                .is_none_or(|t| now.duration_since(t) >= RETRY_BACKOFF)
-        {
-            self.changed_at = Some(now);
-        }
-    }
-
-    pub(crate) fn due(&mut self, now: Instant) -> Option<LayerLighting> {
-        let changed_at = self.changed_at?;
-        if now.duration_since(changed_at) < DEBOUNCE {
-            return None;
-        }
-        self.changed_at = None;
-        let desired = self.desired?;
-        if Some(desired) == self.last_written {
-            return None;
-        }
-        Some(desired)
-    }
-
-    pub(crate) fn written(&mut self, value: LayerLighting) {
-        self.last_written = Some(value);
-        self.failed_at = None;
-    }
-
-    /// A write failed, or the device record was changed elsewhere (the Lights page writes the mode
-    /// directly): forget the cache and write again on the next layer change.
-    pub(crate) fn failed(&mut self) {
+    /// The last step failed: try again after the backoff. Returns whether to report it, which is
+    /// once until a write succeeds.
+    pub(crate) fn failed(&mut self, now: Instant) -> bool {
+        let first = self.retry_at.is_none();
+        let retry_at = now + RETRY_BACKOFF;
+        self.retry_at = Some(retry_at);
         self.last_written = None;
+        // A record that changed while this one was being written keeps its own time.
+        let record_changed = self
+            .in_flight
+            .take()
+            .is_some_and(|f| f.record != self.record);
+        if self.due_at.is_none() || !record_changed {
+            self.due_at = Some(retry_at);
+        }
+        first
     }
 
-    /// Record the time of a failure, starting the backoff for retrying the same value.
-    pub(crate) fn failed_now(&mut self, now: Instant) {
-        self.failed();
-        self.failed_at = Some(now);
+    /// Whether a write is in progress.
+    pub(crate) fn busy(&self) -> bool {
+        self.in_flight.is_some()
+    }
+
+    /// The device cannot be written for now: a write in progress starts over once it can.
+    pub(crate) fn interrupt(&mut self, now: Instant) {
+        if self.in_flight.take().is_some() {
+            self.due_at.get_or_insert(now);
+        }
+    }
+
+    /// What the device shows is unknown, after a reconnect or a change made elsewhere (the Lights
+    /// page writes the mode directly): the next `note` schedules a write.
+    pub(crate) fn forget(&mut self) {
+        self.in_flight = None;
+        self.last_written = None;
+        self.due_at = None;
+        self.retry_at = None;
     }
 }
 
@@ -98,6 +182,8 @@ mod tests {
     use super::*;
     use lackey_host::{LightEffect, LightMode};
 
+    const MS: Duration = Duration::from_millis(1);
+
     fn l(b: u8) -> LayerLighting {
         LayerLighting {
             lights: [LightEffect {
@@ -105,6 +191,28 @@ mod tests {
                 brightness: b,
             }; 4],
         }
+    }
+
+    /// Notes a value of a layer whose record is always the same, as a trigger does.
+    fn trigger(s: &mut LightingScheduler, b: u8, now: Instant) {
+        s.note(Some(l(b)), Some(l(0)), now);
+    }
+
+    /// Notes a value that is the layer's own record.
+    fn layer(s: &mut LightingScheduler, b: u8, now: Instant) {
+        s.note(Some(l(b)), Some(l(b)), now);
+    }
+
+    /// Runs a write that is due to its end, in two frames.
+    fn write(s: &mut LightingScheduler, b: u8, now: Instant) {
+        assert_eq!(s.step(now), Some(Step::Plan(l(b))));
+        s.planned(vec![vec![1], vec![2]]);
+        for frame in [1, 2] {
+            assert_eq!(s.step(now), Some(Step::Write(vec![frame])));
+            s.acknowledged();
+        }
+        assert!(!s.busy());
+        assert_eq!(s.step(now), None);
     }
 
     #[test]
@@ -118,40 +226,35 @@ mod tests {
     fn nothing_is_written_without_a_record() {
         let t0 = Instant::now();
         let mut s = LightingScheduler::new();
-        s.note(None, t0);
-        assert_eq!(s.due(t0 + Duration::from_secs(1)), None);
+        s.note(None, None, t0);
+        assert_eq!(s.step(t0 + Duration::from_secs(1)), None);
     }
 
     #[test]
     fn writes_once_after_debounce_and_not_again_for_the_same_value() {
         let t0 = Instant::now();
         let mut s = LightingScheduler::new();
-        s.note(Some(l(5)), t0);
+        layer(&mut s, 5, t0);
+        assert_eq!(s.step(t0 + 50 * MS), None, "debounce not over yet");
+        write(&mut s, 5, t0 + DEBOUNCE);
+        layer(&mut s, 5, t0 + 300 * MS);
         assert_eq!(
-            s.due(t0 + Duration::from_millis(50)),
-            None,
-            "debounce not over yet"
-        );
-        assert_eq!(s.due(t0 + DEBOUNCE), Some(l(5)));
-        s.written(l(5));
-        s.note(Some(l(5)), t0 + Duration::from_millis(300));
-        assert_eq!(
-            s.due(t0 + Duration::from_millis(500)),
+            s.step(t0 + 500 * MS),
             None,
             "an unchanged value is not written again"
         );
     }
 
     #[test]
-    fn press_and_quick_release_collapse_into_one_write() {
+    fn press_and_quick_release_collapse_into_no_write() {
         let t0 = Instant::now();
         let mut s = LightingScheduler::new();
-        s.note(Some(l(1)), t0);
-        s.written(l(1));
-        s.note(Some(l(2)), t0 + Duration::from_millis(10)); // MO pressed
-        s.note(Some(l(1)), t0 + Duration::from_millis(40)); // released soon after
+        layer(&mut s, 1, t0);
+        write(&mut s, 1, t0 + DEBOUNCE);
+        layer(&mut s, 2, t0 + 200 * MS); // MO pressed
+        layer(&mut s, 1, t0 + 240 * MS); // released soon after
         assert_eq!(
-            s.due(t0 + Duration::from_millis(200)),
+            s.step(t0 + 500 * MS),
             None,
             "back to the original value, nothing to write at all"
         );
@@ -161,54 +264,118 @@ mod tests {
     fn release_writes_layer0_back() {
         let t0 = Instant::now();
         let mut s = LightingScheduler::new();
-        s.note(Some(l(1)), t0);
-        assert_eq!(s.due(t0 + DEBOUNCE), Some(l(1)));
-        s.written(l(1));
-        s.note(Some(l(2)), t0 + Duration::from_secs(1));
-        assert_eq!(s.due(t0 + Duration::from_secs(1) + DEBOUNCE), Some(l(2)));
-        s.written(l(2));
-        s.note(Some(l(1)), t0 + Duration::from_secs(2));
-        assert_eq!(s.due(t0 + Duration::from_secs(2) + DEBOUNCE), Some(l(1)));
+        for (seconds, value) in [(0, 1), (1, 2), (2, 1)] {
+            let t = t0 + Duration::from_secs(seconds);
+            layer(&mut s, value, t);
+            write(&mut s, value, t + DEBOUNCE);
+        }
     }
 
     #[test]
-    fn failure_forgets_last_written_so_the_next_change_retries() {
+    fn a_new_value_replaces_a_write_in_progress() {
         let t0 = Instant::now();
         let mut s = LightingScheduler::new();
-        s.note(Some(l(3)), t0);
-        assert_eq!(s.due(t0 + DEBOUNCE), Some(l(3)));
-        s.failed_now(t0 + DEBOUNCE);
+        trigger(&mut s, 1, t0);
+        write(&mut s, 1, t0 + DEBOUNCE);
+        let t1 = t0 + Duration::from_secs(1);
+        trigger(&mut s, 2, t1);
+        assert_eq!(s.step(t1 + DEBOUNCE), Some(Step::Plan(l(2))));
+        s.planned(vec![vec![1], vec![2]]);
+        trigger(&mut s, 1, t1 + DEBOUNCE);
         assert_eq!(
-            s.due(t0 + Duration::from_secs(1)),
-            None,
-            "no automatic retry storm after a failure"
+            s.step(t1 + DEBOUNCE),
+            Some(Step::Write(vec![1])),
+            "goes on during the debounce"
         );
-        s.note(Some(l(3)), t0 + Duration::from_secs(2));
-        assert_eq!(
-            s.due(t0 + Duration::from_secs(2) + DEBOUNCE),
-            None,
-            "the same value is not retried during the backoff, even with another key press"
-        );
-        s.note(Some(l(3)), t0 + RETRY_BACKOFF + Duration::from_secs(1));
-        assert_eq!(
-            s.due(t0 + RETRY_BACKOFF + Duration::from_secs(1) + DEBOUNCE),
-            Some(l(3)),
-            "retry once the backoff has passed"
-        );
+        s.acknowledged();
+        // The device already has a part of 2, so 1 is written again although it was there before.
+        write(&mut s, 1, t1 + 2 * DEBOUNCE);
     }
 
     #[test]
-    fn a_changed_value_is_written_even_inside_the_backoff() {
+    fn going_back_to_the_value_in_progress_does_not_restart_it() {
         let t0 = Instant::now();
         let mut s = LightingScheduler::new();
-        s.note(Some(l(3)), t0);
-        assert_eq!(s.due(t0 + DEBOUNCE), Some(l(3)));
-        s.failed_now(t0 + DEBOUNCE);
-        s.note(Some(l(4)), t0 + Duration::from_secs(1));
-        assert_eq!(
-            s.due(t0 + Duration::from_secs(1) + DEBOUNCE),
-            Some(l(4)),
-            "write immediately when the layer really changed"
-        );
+        trigger(&mut s, 2, t0);
+        assert_eq!(s.step(t0 + DEBOUNCE), Some(Step::Plan(l(2))));
+        s.planned(vec![vec![1]]);
+        trigger(&mut s, 1, t0 + DEBOUNCE);
+        trigger(&mut s, 2, t0 + DEBOUNCE + MS);
+        assert_eq!(s.step(t0 + 3 * DEBOUNCE), Some(Step::Write(vec![1])));
+    }
+
+    #[test]
+    fn a_failed_write_is_tried_again_without_another_event() {
+        let t0 = Instant::now();
+        let mut s = LightingScheduler::new();
+        trigger(&mut s, 3, t0);
+        assert_eq!(s.step(t0 + DEBOUNCE), Some(Step::Plan(l(3))));
+        let t1 = t0 + DEBOUNCE;
+        assert!(s.failed(t1));
+        assert_eq!(s.step(t1 + RETRY_BACKOFF - MS), None);
+        assert_eq!(s.step(t1 + RETRY_BACKOFF), Some(Step::Plan(l(3))));
+        let t2 = t1 + RETRY_BACKOFF;
+        assert!(!s.failed(t2), "the same trouble is reported once");
+        write(&mut s, 3, t2 + RETRY_BACKOFF);
+        trigger(&mut s, 4, t2 + 2 * RETRY_BACKOFF);
+        s.step(t2 + 3 * RETRY_BACKOFF);
+        assert!(s.failed(t2 + 3 * RETRY_BACKOFF), "reported again");
+    }
+
+    #[test]
+    fn a_trigger_waits_for_the_backoff_and_a_layer_change_does_not() {
+        let t0 = Instant::now();
+        let t1 = t0 + DEBOUNCE;
+        let failed = || {
+            let mut s = LightingScheduler::new();
+            trigger(&mut s, 3, t0);
+            s.step(t1);
+            s.failed(t1);
+            s
+        };
+        let mut s = failed();
+        trigger(&mut s, 4, t1 + MS);
+        assert_eq!(s.step(t1 + RETRY_BACKOFF - MS), None);
+        write(&mut s, 4, t1 + RETRY_BACKOFF);
+        let mut s = failed();
+        layer(&mut s, 4, t1 + MS);
+        s.note(Some(l(5)), Some(l(4)), t1 + 2 * MS); // a trigger on the new layer
+        write(&mut s, 5, t1 + 2 * MS + DEBOUNCE);
+    }
+
+    #[test]
+    fn a_layer_change_during_a_write_that_fails_is_not_delayed() {
+        let t0 = Instant::now();
+        let t1 = t0 + DEBOUNCE;
+        let mut s = LightingScheduler::new();
+        layer(&mut s, 3, t0);
+        s.step(t1);
+        layer(&mut s, 4, t1);
+        s.failed(t1);
+        write(&mut s, 4, t1 + DEBOUNCE);
+    }
+
+    #[test]
+    fn an_interrupted_write_starts_over() {
+        let t0 = Instant::now();
+        let mut s = LightingScheduler::new();
+        s.interrupt(t0);
+        assert_eq!(s.step(t0), None, "nothing was in progress");
+        layer(&mut s, 3, t0);
+        s.step(t0 + DEBOUNCE);
+        s.planned(vec![vec![1], vec![2]]);
+        s.interrupt(t0 + DEBOUNCE);
+        write(&mut s, 3, t0 + DEBOUNCE);
+    }
+
+    #[test]
+    fn forgetting_writes_the_same_value_again_at_once() {
+        let t0 = Instant::now();
+        let mut s = LightingScheduler::new();
+        layer(&mut s, 3, t0);
+        write(&mut s, 3, t0 + DEBOUNCE);
+        s.forget();
+        layer(&mut s, 3, t0 + 200 * MS);
+        write(&mut s, 3, t0 + 200 * MS + DEBOUNCE);
     }
 }

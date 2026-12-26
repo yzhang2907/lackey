@@ -11,9 +11,10 @@ use lackey_proto::{settings, status, Battery, VendorKeyEvent};
 
 use super::{Flow, Worker};
 use crate::device::{
-    query_info, query_power, read_keymap, read_keys, set_lighting, set_noise_reduction,
-    write_bool_setting, write_layer_lighting, write_u32_setting,
+    plan_layer_lighting, query_info, query_power, read_keymap, read_keys, set_lighting,
+    set_noise_reduction, write_bool_setting, write_lighting, write_u32_setting,
 };
+use crate::lighting::Step;
 use crate::retry::PendingKeymap;
 use crate::{
     Command, Event, ECHO_TIMEOUT, HEARTBEAT_INTERVAL, ONLINE_RECHECK, ONLINE_RECHECK_HOLDING,
@@ -78,7 +79,7 @@ impl Worker {
         (self.on_event)(Event::Connected);
         // The state of the device's lights is unknown after a reconnect: forget the last write so
         // the Layer 0 backlight is written again.
-        self.lighting.failed();
+        self.lighting.forget();
         self.refresh_layers();
         let mut online_check_failed = !self.check_online(transport);
         let mut last_online_check = Instant::now();
@@ -121,7 +122,7 @@ impl Worker {
                     // switch): invalidate the cache and recompute for the current layer at once, so
                     // that switching back to "working" restores the per-layer backlight immediately
                     // instead of at the next key press.
-                    self.lighting.failed();
+                    self.lighting.forget();
                     self.refresh_layers();
                     self.drain_stray();
                 }
@@ -183,7 +184,13 @@ impl Worker {
                 last_heartbeat = Instant::now();
                 self.update(|s| s.heartbeats += 1);
             }
-            match transport.recv(PUMP_TIMEOUT) {
+            // Requests of one backlight write follow each other without waiting for input.
+            let wait = if self.lighting.busy() {
+                Duration::ZERO
+            } else {
+                PUMP_TIMEOUT
+            };
+            match transport.recv(wait) {
                 Ok(Some(frame)) => {
                     if self.handle_frame(&frame) {
                         last_echo = Instant::now();
@@ -215,22 +222,7 @@ impl Worker {
             self.expire_turn(Instant::now());
             self.pump_runner(now);
             self.pump_repeat();
-            if !self.paused {
-                if let Some(desired) = self.lighting.due(Instant::now()) {
-                    match write_layer_lighting(transport, &desired) {
-                        Ok(()) => self.lighting.written(desired),
-                        Err(e) => {
-                            self.lighting.failed_now(Instant::now());
-                            self.fail(tr!(
-                                "背光写入失败：{e}",
-                                "Could not write the backlight: {e}",
-                                "バックライトを書き込めませんでした：{e}"
-                            ));
-                        }
-                    }
-                    self.drain_stray();
-                }
-            }
+            self.pump_lighting(transport);
             if self
                 .halo
                 .as_ref()
@@ -322,6 +314,35 @@ impl Worker {
                 return Flow::Reconnect;
             }
         }
+    }
+
+    /// Send the next request of a backlight write that is due. The rest waits for the next round of
+    /// the loop, so that keys and knob notches are handled in between.
+    fn pump_lighting(&mut self, transport: &mut Transport) {
+        let now = Instant::now();
+        if self.paused || self.snapshot().online == Some(false) {
+            self.lighting.interrupt(now);
+            return;
+        }
+        let result = match self.lighting.step(now) {
+            None => return,
+            Some(Step::Plan(target)) => {
+                plan_layer_lighting(transport, &target).map(|writes| self.lighting.planned(writes))
+            }
+            Some(Step::Write(frame)) => {
+                write_lighting(transport, &frame).map(|()| self.lighting.acknowledged())
+            }
+        };
+        if let Err(e) = result {
+            if self.lighting.failed(Instant::now()) {
+                self.fail(tr!(
+                    "背光写入失败：{e}",
+                    "Could not write the backlight: {e}",
+                    "バックライトを書き込めませんでした：{e}"
+                ));
+            }
+        }
+        self.drain_stray();
     }
 
     /// Query once whether the key unit is online; returns whether the query succeeded. Errors and

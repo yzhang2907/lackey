@@ -94,16 +94,17 @@ impl Worker {
         let layers = self.router.active_layers();
         let snapshot = self.snapshot();
         let changed = snapshot.active_layers != layers;
-        let desired = snapshot
+        let record = snapshot
             .keymap
             .as_ref()
             .and_then(|m| m.effective_lighting(&layers))
-            .map(|lighting| {
-                let pressed: Vec<u8> = self.router.pressed().collect();
-                let toggle_held: Vec<u8> = self.router.toggle_held().collect();
-                lighting.resolve(&pressed, &toggle_held, self.last_turn.is_some())
-            });
-        self.lighting.note(desired, Instant::now());
+            .copied();
+        let desired = record.map(|lighting| {
+            let pressed: Vec<u8> = self.router.pressed().collect();
+            let toggle_held: Vec<u8> = self.router.toggle_held().collect();
+            lighting.resolve(&pressed, &toggle_held, self.last_turn.is_some())
+        });
+        self.lighting.note(desired, record, Instant::now());
         self.update(|s| {
             s.active_layers = layers.clone();
             s.effective_lighting = desired;
