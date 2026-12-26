@@ -13,7 +13,8 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
-use crate::{text, App};
+use crate::service::App;
+use crate::text;
 
 /// Whether this app may look for updates. Off, because Lackey has no releases and no update signing
 /// key of its own yet: `plugins.updater.pubkey` in `tauri.conf.json` is still the key of HaloKey,
@@ -373,7 +374,7 @@ fn publish(app: &AppHandle, old: &UpdateState, new: &UpdateState) {
         eprintln!("[lackey] could not send the update state: {e}");
     }
     if tray_needs_refresh(old, new) {
-        crate::refresh_tray_menu(app, available_version(new));
+        crate::tray::refresh_tray_menu(app, available_version(new));
     }
 }
 
@@ -445,14 +446,14 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
 /// page hint are unaffected.
 fn notify_once(app: &AppHandle, version: &str, manual: bool) {
     let config_path = &app.state::<App>().config_path;
-    let settings = crate::load_settings(config_path);
+    let settings = crate::settings::load_settings(config_path);
     let notified = settings.updates.notified_version.as_deref();
     if !should_notify(version, notified) {
         return;
     }
     let show = should_show_notification(manual, version, notified);
     let patch = serde_json::json!({ "updates": { "notifiedVersion": version } });
-    if let Err(e) = crate::patch_settings(config_path, &patch) {
+    if let Err(e) = crate::settings::patch_settings(config_path, &patch) {
         eprintln!("[lackey] could not record the notified version: {e}");
     }
     if show {
@@ -465,7 +466,7 @@ fn notify_once(app: &AppHandle, version: &str, manual: bool) {
 
 /// UI language from the settings (used to display error messages and the like).
 fn ui_lang(app: &AppHandle) -> text::Lang {
-    text::resolve_lang(&crate::load_settings(&app.state::<App>().config_path).lang)
+    text::resolve_lang(&crate::settings::load_settings(&app.state::<App>().config_path).lang)
 }
 
 /// Download and install the currently available version. On success the app restarts (on Windows
@@ -537,7 +538,7 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     // finish and for system authorization), so run them on the blocking thread pool.
     let handle = app.clone();
     let installed = tauri::async_runtime::spawn_blocking(move || {
-        crate::stop_service(&handle);
+        crate::service::stop_service(&handle);
         update.install(bytes)
     })
     .await;
@@ -563,7 +564,7 @@ fn restore_service(app: &AppHandle) {
     let state = app.state::<App>();
     let mut service = state.service.lock().unwrap_or_else(PoisonError::into_inner);
     if service.is_none() {
-        *service = Some(crate::spawn_service(app));
+        *service = Some(crate::service::spawn_service(app));
     }
 }
 
@@ -579,7 +580,7 @@ pub fn spawn_loop(app: AppHandle) {
         .spawn(move || {
             std::thread::sleep(FIRST_CHECK_DELAY);
             loop {
-                let auto_check = crate::load_settings(&app.state::<App>().config_path)
+                let auto_check = crate::settings::load_settings(&app.state::<App>().config_path)
                     .updates
                     .auto_check;
                 if auto_check {

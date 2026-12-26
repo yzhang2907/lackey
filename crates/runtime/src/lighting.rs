@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 
 use lackey_host::LayerLighting;
 
-// Wired up in the runtime's main loop (see refresh_layers / the connection loop in lib.rs).
+// Wired up in the device thread (see refresh_layers in worker/keymap.rs and the connection loop in
+// worker/session.rs).
 pub(crate) const DEBOUNCE: Duration = Duration::from_millis(100);
 /// After a failed write, wait at least this long before trying the same value again (does not apply
 /// when the layer really changed).
