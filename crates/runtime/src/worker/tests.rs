@@ -432,17 +432,26 @@ fn a_toggled_hold_ends_when_the_link_drops_or_the_keymap_is_saved() {
 }
 
 #[test]
-fn a_toggle_hold_lights_its_control_until_it_ends() {
+fn triggered_lights_follow_presses_and_toggle_holds() {
+    use lackey_host::LightMode::{Off, Press, Solid, ToggleHold};
     let mut map = test_keymap();
     map.controls[1].press_behavior = lackey_host::LongPressBehavior::Toggle;
-    map.toggle_hold_lights = true;
+    map.lighting = Some(lackey_host::LayerLighting {
+        lights: [Press, ToggleHold, Off, Press].map(|mode| lackey_host::LightEffect {
+            mode,
+            brightness: 20,
+        }),
+    });
     let mut rig = Rig::new();
     rig.worker.set_keymap(map);
     let modes = |rig: &Rig| {
         let lighting = rig.worker.snapshot().effective_lighting.unwrap();
         lighting.lights.map(|l| l.mode)
     };
-    use lackey_host::LightMode::{Off, Solid};
+    assert_eq!(modes(&rig), [Off; 4]);
+    rig.key(Control::Key1, true);
+    assert_eq!(modes(&rig), [Solid, Off, Off, Off]);
+    rig.key(Control::Key1, false);
     assert_eq!(modes(&rig), [Off; 4]);
     rig.key(Control::Key2, true);
     rig.key(Control::Key2, false);

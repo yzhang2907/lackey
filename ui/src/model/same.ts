@@ -57,14 +57,12 @@ const normalMap = (map: HostKeymap) => ({
     .sort((a, b) => a.id - b.id),
   halos: map.halos ?? [],
   actionLibrary: map.actionLibrary ?? [],
-  toggleHoldLights: !!map.toggleHoldLights,
 });
 
 /** Whether two keymaps light the device the same way. */
 export function sameLights(a: HostKeymap, b: HostKeymap): boolean {
   const lights = (map: HostKeymap) => ({
     base: map.lighting,
-    toggleHold: !!map.toggleHoldLights,
     layers: Object.fromEntries((map.layers ?? []).map((l) => [l.id, l.lighting])),
   });
   return canonical(lights(a)) === canonical(lights(b));
@@ -75,7 +73,6 @@ export function sameKeys(a: HostKeymap, b: HostKeymap): boolean {
   const unlit = (map: HostKeymap): HostKeymap => ({
     ...map,
     lighting: null,
-    toggleHoldLights: false,
     layers: (map.layers ?? []).map((l) => ({ ...l, lighting: null })),
   });
   return sameKeymap(unlit(a), unlit(b));

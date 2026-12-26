@@ -153,8 +153,6 @@ pub struct HostKeymap {
     pub halos: Vec<Halo>,
     /// Layer 0 backlight; missing = leave the lights alone.
     pub lighting: Option<LayerLighting>,
-    /// Light up a control while its toggle hold is on.
-    pub toggle_hold_lights: bool,
     /// Double-press window, seconds.
     pub double_press_window: f64,
     /// Long-press threshold, seconds.
@@ -178,7 +176,6 @@ impl HostKeymap {
             layers: Vec::new(),
             halos: Vec::new(),
             lighting: None,
-            toggle_hold_lights: false,
             double_press_window: 0.25,
             long_press_threshold: 0.5,
         }
@@ -235,22 +232,6 @@ impl HostKeymap {
                     .and_then(|l| l.lighting.as_ref())
             })
             .or(self.lighting.as_ref())
-    }
-
-    /// The lights to show: the effective backlight, with the controls in `held` (those whose
-    /// toggle hold is on) marked if the keymap asks for it. `None` = leave the lights alone. With
-    /// `toggle_hold_lights`, a missing backlight counts as all off, so there is a state to go back
-    /// to when the hold ends.
-    pub fn lights_to_show(
-        &self,
-        active: &[u8],
-        held: impl IntoIterator<Item = u8>,
-    ) -> Option<LayerLighting> {
-        let lighting = self.effective_lighting(active).copied();
-        if !self.toggle_hold_lights {
-            return lighting;
-        }
-        Some(lighting.unwrap_or(LayerLighting::OFF).with_marked(held))
     }
 
     /// Keymap file format version: only this one is accepted (never released, so no compatibility
@@ -535,7 +516,6 @@ impl HostKeymap {
             layers: wire.layers,
             halos: wire.halos,
             lighting: wire.lighting,
-            toggle_hold_lights: wire.toggle_hold_lights,
             double_press_window: wire.double_press_window,
             long_press_threshold: wire.long_press_threshold,
         };
@@ -577,8 +557,6 @@ struct Wire {
     halos: Vec<Halo>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     lighting: Option<LayerLighting>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    toggle_hold_lights: bool,
     double_press_window: f64,
     long_press_threshold: f64,
 }
@@ -592,7 +570,6 @@ impl From<HostKeymap> for Wire {
             action_library: m.action_library,
             halos: m.halos,
             lighting: m.lighting,
-            toggle_hold_lights: m.toggle_hold_lights,
             double_press_window: m.double_press_window,
             long_press_threshold: m.long_press_threshold,
         }

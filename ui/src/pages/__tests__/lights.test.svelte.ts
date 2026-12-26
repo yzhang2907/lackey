@@ -104,13 +104,25 @@ describe("Lights page", () => {
     expect(lights.map((l) => l.mode)).toEqual(["off", "off", "off", "solid"]);
     expect(q("[data-preset].on").textContent!.trim()).toBe("Knob only");
   });
-  it("sets whether a toggle hold lights up its key", async () => {
+  it("offers the triggers of a light once it is lit by one", async () => {
     const draft = await open();
-    click(q("input[data-role=toggle-hold-lights]"));
-    expect(draft.v.map!.toggleHoldLights).toBe(true);
+    const trigger = () => rows()[2]!.querySelector("[data-role=trigger]");
+    const light = () => draft.v.map!.lighting!.lights[1];
+    expect(trigger()).toBeNull();
+    click(rows()[2]!.querySelector("button[data-value=press]")!);
+    expect(light()).toEqual({ mode: "press", brightness: 20 });
+    expect(rows()[2]!.querySelector("input")).toBeNull();
+    click(trigger()!.querySelector("button[data-value=toggleHold]")!);
+    expect(light()).toEqual({ mode: "toggleHold", brightness: 20 });
+    expect([...rows()[2]!.querySelectorAll(".on")].map((b) => b.textContent!.trim())).toEqual([
+      "Trigger on",
+      "Toggle hold",
+    ]);
+    click(rows()[2]!.querySelector("button[data-value=press]")!);
+    expect(light()!.mode).toBe("toggleHold");
     expect(unsavedParts(draft.v)).toEqual({ keymap: false, lights: true });
-    click(q("input[data-role=toggle-hold-lights]"));
-    expect(draft.v.dirty).toBe(false);
+    click(rows()[2]!.querySelector("button[data-value=off]")!);
+    expect(trigger()).toBeNull();
   });
   it("turns the device's lights off and on without touching the keymap", async () => {
     const draft = await open();

@@ -16,6 +16,7 @@
     activeLayers = [],
     selectedIndex = null,
     onPick,
+    evenCards = false,
     bar,
     cards,
     children,
@@ -25,6 +26,8 @@
     /** The control whose card is marked. */
     selectedIndex?: number | null;
     onPick?: (index: number) => void;
+    /** The knob card is as high as the others, for pages where it holds a single row too. */
+    evenCards?: boolean;
     /** Right end of the layer bar. */
     bar?: Snippet;
     /** Four elements, from top to bottom: knob, top key, middle key, bottom key. */
@@ -33,12 +36,12 @@
     children?: Snippet;
   } = $props();
   // Leader lines: the controls of a card, their height on the picture, and the middle of the card.
-  const LEADERS: [number[], number, number][] = [
-    [[3, 4, 5], 84, 50],
+  const LEADERS: [number[], number, number][] = $derived([
+    [[3, 4, 5], 84, evenCards ? 73 : 50],
     [[0], 151, 137],
     [[1], 201, 201],
     [[2], 248, 265],
-  ];
+  ]);
   const layer = $derived(draft.selection.layer);
   const lights = $derived(draft.map ? (effectiveLighting(draft.map, layer)?.lights ?? null) : null);
   let saving = $state(false);
@@ -90,7 +93,7 @@
           </g>
         {/each}
       </svg>
-      <div class="cards">{@render cards()}</div>
+      <div class="cards" class:even={evenCards}>{@render cards()}</div>
     </section>
     <div class="below">{@render children?.()}</div>
     <BottomBar
@@ -145,6 +148,11 @@
   .cards > :global(*) {
     background: var(--card);
     border-radius: var(--r-lg);
+  }
+  /* The knob card keeps the lower end of its row, next to the knob, so the key cards stay in place. */
+  .cards.even > :global(:first-child) {
+    align-self: end;
+    height: 54px; /* stylelint-disable-line declaration-property-value-disallowed-list -- a key row */
   }
   .leader {
     display: block;

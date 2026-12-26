@@ -189,7 +189,7 @@ export const ZH = {
   "After this long without input, the device uses its own keys":
     "超过这段时间没有操作，设备改用自身键位",
   Lights: "灯光",
-  "Light up a key while its toggle hold is on": "切换按住生效时点亮该按键",
+  "Trigger on": "触发时亮",
   "Same as layer 0": "与层 0 相同",
   "Same lights as layer 0": "灯光与层 0 相同",
   Off: "关",
@@ -433,7 +433,7 @@ export const JA: Record<Key, string> = {
   "After this long without input, the device uses its own keys":
     "この時間操作がないと、デバイスのキーを使います",
   Lights: "ライト",
-  "Light up a key while its toggle hold is on": "「押して切替」が有効な間、そのキーを点灯",
+  "Trigger on": "条件付き",
   "Same as layer 0": "レイヤー 0 と同じ",
   "Same lights as layer 0": "レイヤー 0 と同じライト",
   Off: "消灯",

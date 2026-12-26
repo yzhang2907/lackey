@@ -13,7 +13,6 @@
     setFollowBase,
     setLightEffect,
     setLighting,
-    setToggleHoldLights,
     type Draft,
   } from "../model/draft";
   import type { LightMode } from "../model/keymap";
@@ -35,7 +34,17 @@
     ["solid", "Solid"],
     ["breathe", "Breathe"],
   ];
-  const OPTIONS = MODES.map(([value, name]) => ({ value, label: t(name) }));
+  const TRIGGERS: [LightMode, Key][] = [
+    ["press", "Press"],
+    ["toggleHold", "Toggle hold"],
+  ];
+  const labelled = (modes: [LightMode, Key][]) =>
+    modes.map(([value, name]) => ({ value, label: t(name) }));
+  // "Trigger on" stands for all triggers, and picks the first one.
+  const FIRST_TRIGGER = TRIGGERS[0]![0];
+  const MODE_OPTIONS = labelled([...MODES, [FIRST_TRIGGER, "Trigger on"]]);
+  const TRIGGER_OPTIONS = labelled(TRIGGERS);
+  const isTrigger = (mode?: LightMode) => TRIGGERS.some(([value]) => value === mode);
   const layer = $derived(draft.selection.layer);
   const lighting = $derived(draft.map ? effectiveLighting(draft.map, layer) : null);
 
@@ -63,12 +72,13 @@
     return run(() => api.setLighting(wanted));
   };
   const setMode = (light: number, mode: LightMode) => {
-    const brightness = lighting?.lights[light]?.brightness || MAX_BRIGHTNESS;
+    // A trigger has no slider, so it is always fully bright.
+    const brightness = (!isTrigger(mode) && lighting?.lights[light]?.brightness) || MAX_BRIGHTNESS;
     draft = setLightEffect(draft, light, mode === "off" ? { mode } : { mode, brightness });
   };
 </script>
 
-<DevicePage bind:draft {activeLayers}>
+<DevicePage bind:draft {activeLayers} evenCards>
   {#snippet bar()}
     <div class="bar">
       {#if error}<span class="error" role="alert">{error}</span>{/if}
@@ -100,8 +110,23 @@
       {@const light = lighting?.lights[i]}
       <div class="light" data-control={i}>
         <span>{t(LIGHT_NAMES[i]!)}</span>
-        <Segmented options={OPTIONS} value={light?.mode} onSelect={(mode) => setMode(i, mode)} />
-        {#if light && light.mode !== "off"}
+        <Segmented
+          options={MODE_OPTIONS}
+          value={isTrigger(light?.mode) ? FIRST_TRIGGER : light?.mode}
+          onSelect={(mode) => {
+            if (!(isTrigger(mode) && isTrigger(light?.mode))) setMode(i, mode);
+          }}
+        />
+        {#if light && isTrigger(light.mode)}
+          <div class="triggers">
+            <Segmented
+              role="trigger"
+              options={TRIGGER_OPTIONS}
+              value={light.mode}
+              onSelect={(mode) => setMode(i, mode)}
+            />
+          </div>
+        {:else if light && light.mode !== "off"}
           <span class="muted" title={t("Brightness")}><Icon name="brightness" /></span>
           <Slider
             label={`${t(LIGHT_NAMES[i]!)} ${t("Brightness")}`}
@@ -115,15 +140,6 @@
   {/snippet}
   <div class="lower">
     <LightPresets {lighting} onPick={(l) => (draft = setLighting(draft, l))} />
-    <label class="hold">
-      {t("Light up a key while its toggle hold is on")}
-      <Switch
-        role="toggle-hold-lights"
-        label={t("Light up a key while its toggle hold is on")}
-        checked={!!draft.map?.toggleHoldLights}
-        onChange={(on) => (draft = setToggleHoldLights(draft, on))}
-      />
-    </label>
   </div>
 </DevicePage>
 
@@ -157,17 +173,13 @@
     overflow-y: auto;
     border-top: 1px solid var(--line);
   }
-  .hold {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--s-3) var(--s-4);
-    background: var(--card);
-    border-radius: var(--r-lg);
+  .triggers {
+    grid-column: 3 / -1;
+    justify-self: end;
   }
   .light {
     display: grid;
-    grid-template-columns: 88px auto auto 1fr;
+    grid-template-columns: 88px auto auto minmax(0, 1fr);
     align-items: center;
     column-gap: var(--s-3);
     padding: 0 var(--s-5);

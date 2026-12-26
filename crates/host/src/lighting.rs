@@ -6,19 +6,25 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
-/// Light effect, corresponding to the device's `kind` 0 / 1 / 2.
+/// What a light does. The first three are the device's `kind` 0 / 1 / 2; with the others the light
+/// is off until its control is in the named state, and solid while it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum LightMode {
     Off,
     Solid,
     Breathe,
+    /// Lit while the control is pressed.
+    Press,
+    /// Lit while a toggle hold of the control is on.
+    ToggleHold,
 }
 
 impl LightMode {
+    /// The device's `kind`; a trigger that has not been resolved counts as off.
     pub const fn kind(self) -> u8 {
         match self {
-            LightMode::Off => 0,
+            LightMode::Off | LightMode::Press | LightMode::ToggleHold => 0,
             LightMode::Solid => 1,
             LightMode::Breathe => 2,
         }
@@ -30,25 +36,6 @@ impl LightMode {
 pub struct LightEffect {
     pub mode: LightMode,
     pub brightness: u8,
-}
-
-impl LightEffect {
-    pub const OFF: LightEffect = LightEffect {
-        mode: LightMode::Off,
-        brightness: 0,
-    };
-
-    /// The effect that marks a toggle hold: solid at full brightness, or breathing where the light
-    /// is solid already, so the change can always be seen.
-    const fn marked(self) -> LightEffect {
-        LightEffect {
-            mode: match self.mode {
-                LightMode::Solid => LightMode::Breathe,
-                LightMode::Off | LightMode::Breathe => LightMode::Solid,
-            },
-            brightness: LayerLighting::MAX_BRIGHTNESS,
-        }
-    }
 }
 
 /// The four lights of a layer: key 1, key 2, key 3, knob.
@@ -87,17 +74,17 @@ impl From<LayerLighting> for LayerLightingWire {
 
 impl LayerLighting {
     pub const MAX_BRIGHTNESS: u8 = 20;
-    pub const OFF: LayerLighting = LayerLighting {
-        lights: [LightEffect::OFF; 4],
-    };
 
-    /// These lights with those of the given controls marked. Lights and the controls that can be
-    /// held have the same indices.
-    pub fn with_marked(mut self, controls: impl IntoIterator<Item = u8>) -> LayerLighting {
-        for index in controls {
-            if let Some(light) = self.lights.get_mut(usize::from(index)) {
-                *light = light.marked();
-            }
+    /// These lights with every trigger replaced by what it shows now: solid if the light's control
+    /// is in the given set, else off. Lights and the controls that have one share their indices.
+    pub fn resolve(mut self, pressed: &[u8], toggle_held: &[u8]) -> LayerLighting {
+        for (index, light) in (0u8..).zip(self.lights.iter_mut()) {
+            let on = match light.mode {
+                LightMode::Off | LightMode::Solid | LightMode::Breathe => continue,
+                LightMode::Press => pressed.contains(&index),
+                LightMode::ToggleHold => toggle_held.contains(&index),
+            };
+            light.mode = if on { LightMode::Solid } else { LightMode::Off };
         }
         self
     }
@@ -124,7 +111,7 @@ impl LayerLighting {
     pub fn device_lighting(&self, current: &Lighting) -> Lighting {
         let mut out = current.clone();
         for (slot, effect) in out.lights.iter_mut().zip(self.lights.iter()) {
-            let lit = effect.mode != LightMode::Off;
+            let lit = effect.mode.kind() != 0;
             *slot = IndicatorLight {
                 kind: effect.mode.kind(),
                 work_time: if lit {

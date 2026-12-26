@@ -33,11 +33,15 @@
         <svg viewBox="0 0 24 64" width="24" height="64" aria-hidden="true">
           {#each LAMPS as [i, y, r]}
             {@const light = p.lighting.lights[i]!}
-            <circle class="socket" cx="12" cy={y} {r} />
-            {#if light.mode !== "off"}
+            {#if light.mode === "breathe"}
+              <circle class="lamp" cx="12" cy={y} r={r * 0.6} />
+              <circle class="wave" cx="12" cy={y} r={r + 0.5} />
+            {:else}
+              <circle class="socket" cx="12" cy={y} {r} />
+            {/if}
+            {#if light.mode === "solid"}
               <circle
                 class="lamp"
-                class:breathe={light.mode === "breathe"}
                 cx="12"
                 cy={y}
                 {r}
@@ -85,7 +89,10 @@
   .lamp {
     fill: var(--lamp);
   }
-  .breathe {
+  /* A ring around a small lamp, so that breathing differs from a dim light in a still picture too. */
+  .wave {
+    fill: none;
+    stroke: var(--lamp);
     animation: var(--breathe);
   }
 </style>

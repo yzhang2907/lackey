@@ -178,32 +178,35 @@ fn example_layer_backlight_parses() {
 }
 
 #[test]
-fn toggle_holds_light_up_their_controls_only_when_asked() {
-    let effect = |mode, brightness| LightEffect { mode, brightness };
-    let mut map = HostKeymap::default_keymap();
-    assert!(!map.toggle_hold_lights);
-    assert_eq!(map.lights_to_show(&[], [1]), None);
-
-    map.toggle_hold_lights = true;
-    assert_eq!(map.lights_to_show(&[], []), Some(LayerLighting::OFF));
-    let mut expected = LayerLighting::OFF;
-    expected.lights[1] = effect(LightMode::Solid, 20);
-    assert_eq!(map.lights_to_show(&[], [1]), Some(expected));
-
-    // A light that is already solid breathes instead, and the others keep their effect.
-    map.lighting = Some(effects(LightMode::Solid, 20));
-    let shown = map.lights_to_show(&[], [0, 3]).unwrap();
-    assert_eq!(shown.lights[0], effect(LightMode::Breathe, 20));
-    assert_eq!(shown.lights[1], effect(LightMode::Solid, 20));
-    assert_eq!(shown.lights[3], effect(LightMode::Breathe, 20));
+fn triggers_are_solid_while_active_and_off_otherwise() {
+    use LightMode::{Breathe, Off, Press, Solid, ToggleHold};
+    let lighting = LayerLighting {
+        lights: [Press, ToggleHold, Breathe, Press].map(|mode| LightEffect {
+            mode,
+            brightness: 12,
+        }),
+    };
+    let shown = |pressed: &[u8], held: &[u8]| lighting.resolve(pressed, held).lights;
+    assert_eq!(shown(&[], &[]).map(|l| l.mode), [Off, Off, Breathe, Off]);
+    assert_eq!(
+        shown(&[0, 1, 2], &[0]).map(|l| l.mode),
+        [Solid, Off, Breathe, Off]
+    );
+    assert_eq!(
+        shown(&[3], &[1, 2]).map(|l| l.mode),
+        [Off, Solid, Breathe, Solid]
+    );
+    assert!(shown(&[], &[]).iter().all(|l| l.brightness == 12));
 }
 
 #[test]
-fn toggle_hold_lights_round_trips_and_is_left_out_when_off() {
+fn triggers_round_trip_by_name() {
     let mut map = HostKeymap::default_keymap();
+    let mut lighting = effects(LightMode::Press, 20);
+    lighting.lights[1].mode = LightMode::ToggleHold;
+    map.lighting = Some(lighting);
     let json = String::from_utf8(map.to_json().unwrap()).unwrap();
-    assert!(!json.contains("toggleHoldLights"));
-    map.toggle_hold_lights = true;
-    let json = map.to_json().unwrap();
-    assert!(HostKeymap::from_json(&json).unwrap().toggle_hold_lights);
+    assert!(json.contains(r#""mode":"press""#) && json.contains(r#""mode":"toggleHold""#));
+    let back = HostKeymap::from_json(json.as_bytes()).unwrap();
+    assert_eq!(back.lighting, Some(lighting));
 }

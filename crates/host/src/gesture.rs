@@ -124,6 +124,11 @@ impl GestureRouter {
         layers.into_iter().collect()
     }
 
+    /// Controls that are physically pressed (ascending); knob turns are never included.
+    pub fn pressed(&self) -> impl Iterator<Item = u8> + '_ {
+        self.physical_down.iter().copied()
+    }
+
     /// Controls whose toggle hold is on (ascending).
     pub fn toggle_held(&self) -> impl Iterator<Item = u8> + '_ {
         self.latched.keys().copied()
