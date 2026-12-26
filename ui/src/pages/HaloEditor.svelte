@@ -82,14 +82,16 @@
           onclick={() => (selected = i)}
           onkeydown={(e) => e.key === "Enter" && (selected = i)}
         >
-          <span class="n mono">{i + 1}</span>
+          <span class="n muted">{i + 1}</span>
           <input
             data-role="slot-label"
             placeholder={t("Name")}
             value={s.label}
             oninput={(e) => setLabel(i, (e.target as HTMLInputElement).value)}
           />
-          <span class="act">{s.action ? actionLabel(s.action, null, halos) : t("(empty)")}</span>
+          <span class="act" class:muted={!s.action}>
+            {s.action ? actionLabel(s.action, null, halos) : t("(empty)")}
+          </span>
           <ReorderButtons
             index={i}
             count={slots.length}
@@ -125,55 +127,44 @@
     flex: 1;
     min-height: 240px;
   }
-  .mono {
-    font-family: var(--mono);
-  }
   .body {
     display: grid;
+    flex: none;
     grid-template-columns: 260px 1fr;
-    gap: 24px;
-    padding: 10px 22px 12px;
     align-items: center;
+    gap: var(--s-5);
+    padding: var(--s-3) var(--s-5);
   }
   .slots {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--s-1);
   }
   .slot {
     display: grid;
-    grid-template-columns: 24px 1fr 1.2fr auto;
-    gap: 10px;
+    grid-template-columns: 16px 1fr 1.2fr auto;
     align-items: center;
+    gap: var(--s-3);
+    height: var(--h-control);
+    padding: 0 var(--s-1) 0 var(--s-3);
     background: var(--card);
     border-radius: var(--r-md);
-    padding: 1px 10px;
-    min-height: 30px;
-    border: 1px solid transparent;
+    font-size: var(--fs-control);
     cursor: pointer;
   }
   .slot.on {
-    border-color: var(--accent);
+    box-shadow: var(--ring);
   }
   .slot .n {
-    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
   .slot input {
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    padding: 0 2px;
-    height: 26px;
-    font-size: 13px;
-  }
-  .slot input:focus {
-    border-bottom-color: var(--accent);
-    outline: none;
+    min-width: 0;
+    height: var(--h-small);
+    padding: 0 var(--s-2);
+    border-radius: var(--r-sm);
   }
   .slot .act {
-    color: var(--text-2);
-    font-size: 13px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

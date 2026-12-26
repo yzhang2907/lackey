@@ -1,70 +1,116 @@
-/* Palette: four surface levels bg → surface → card → card-on, adjacent ones ≥ 6% lightness apart; --line is one step brighter than the surface it sits on.
-   Solid accent is only for .primary buttons and the lights on the device picture; selected state = card-on background + accent text. */
+/* Design tokens. Components take every colour, font size, radius, control height
+   and all spacing from here; `npm run lint:css` rejects literal values. */
 :root {
-  --bg: #1b1b1d;
-  --surface: #222225;
-  --card: #2b2b2f;
-  --card-on: #3a3a40;
-  --line: #35353b;
-  --line-strong: #4a4a52;
-  --text: #ececee;
-  --text-2: #c4c4ca;
-  --muted: #8f8f98;
-  /* --accent is for solid fills and glows; --accent-ink is for accent-coloured text (it must be darker in the light theme for enough contrast). */
-  --accent: #f2c9b5;
-  --accent-ink: #f2c9b5;
-  --accent-text: #1c1c1e;
-  --accent-soft: rgba(242, 201, 181, 0.16);
-  --accent-glow: rgba(242, 201, 181, 0.55);
-  --scrim: rgba(0, 0, 0, 0.5);
-  --ok: #7ee787;
-  --bad: #ff7b72;
-  --bad-soft: rgba(255, 123, 114, 0.12);
-  --warn: #fbbf24;
-  /* Three radii: sm for marks / chips, md for buttons / inputs / segments, lg for cards / dialogs / popovers */
+  /* Spacing: 2 only inside a control, 4-8 inside a group, 12-16 inside a card,
+     24-32 between groups. */
+  --s-half: 2px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  /* Heights: icon buttons and dense lists, buttons / inputs / selects / segments,
+     key tiles, page bars. */
+  --h-small: 24px;
+  --h-control: 32px;
+  --h-tile: 44px;
+  --h-bar: 56px;
+  --w-select: 168px;
+  --w-item: 168px;
+  /* sm for parts inside a control, md for controls, lg for cards and dialogs. */
   --r-sm: 6px;
   --r-md: 8px;
   --r-lg: 12px;
-  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.45);
-  --shadow-modal: 0 16px 48px rgba(0, 0, 0, 0.5);
-  /* Six font sizes: 11 labels / 12 notes / 13 controls / 14 body / 16 section titles / 18 page titles */
+  --r-full: 999px;
+  --fs-note: 12px;
+  --fs-control: 13px;
+  --fs-body: 14px;
+  --fs-title: 16px;
   --font:
-    14px/1.5 -apple-system, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif;
+    var(--fs-body) / 1.5 -apple-system, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", system-ui,
+    sans-serif;
   --mono: ui-monospace, "JetBrains Mono", Menlo, monospace;
-  /* Make WebKitGTK draw native controls (select popups, checkboxes) dark too; otherwise they are white on white. */
+}
+:root:lang(ja) {
+  --font:
+    var(--fs-body) / 1.5 -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans CJK JP",
+    "Yu Gothic UI", system-ui, sans-serif;
+}
+
+/* Colours are named by role, and both themes define the same names. Surfaces get
+   lighter towards the viewer: page, card, popover. `lib/__tests__/contrast.test.ts`
+   checks the text contrast of both themes. */
+:root {
+  --page: #1b1b1d;
+  --card: #262629;
+  --popover: #2c2c30;
+  --line: #38383d;
+  /* A control is a key cap: a flat face with a thin edge and a lower lip. */
+  --control: #35353a;
+  --control-hover: #3e3e44;
+  --control-line: #48484f;
+  --control-lip: #121214;
+  /* A text field has an edge but no lip. */
+  --field: #161618;
+  /* The groove of segments. */
+  --track: #161618;
+  --switch-off: #5a5a62;
+  --thumb: #ededf0;
+  /* Laid over any surface. */
+  --hover: rgba(255, 255, 255, 0.06);
+  --selected: rgba(255, 255, 255, 0.09);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --text: #ededf0;
+  --text-2: #c8c8ce;
+  --muted: #a3a3ac;
+  /* The clay of the app icon: the main button, what is selected, links to the device. */
+  --accent: #e6a688;
+  --accent-hover: #edb79d;
+  --on-accent: #1c1c1e;
+  --ok: #7ee787;
+  --warn: #fbbf24;
+  --bad: #ff8a82;
+  --bad-soft: rgba(255, 138, 130, 0.12);
+  /* Light rings on the device picture, which looks the same in both themes. */
+  --lamp: #da8f6c;
+  --lamp-glow: rgba(218, 143, 108, 0.55);
+  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.45);
+  /* Native parts such as the list of a select. */
   color-scheme: dark;
 }
 /* Light: chosen explicitly, or "follow the system" with a light system. */
 :root[data-theme="light"],
 :root[data-theme="system"].light-system {
-  --bg: #f5f5f7;
-  --surface: #ffffff;
-  --card: #ececf0;
-  --card-on: #dcdce3;
-  --line: #dedee4;
-  --line-strong: #c2c2ca;
-  --text: #1c1c1e;
-  --text-2: #3a3a40;
-  --muted: #6e6e76;
-  --accent: #d98f6c;
-  --accent-ink: #a85a32;
-  --accent-text: #1c1c1e;
-  --accent-soft: rgba(217, 143, 108, 0.18);
-  --accent-glow: rgba(217, 143, 108, 0.55);
+  --page: #ebebed;
+  --card: #f8f8f9;
+  --popover: #ffffff;
+  --line: #d6d6da;
+  --control: #ffffff;
+  --control-hover: #f3f3f5;
+  --control-line: #cdcdd3;
+  --control-lip: #b9b9c0;
+  --field: #ffffff;
+  --track: #dedee2;
+  --switch-off: #a9a9b1;
+  --thumb: #ffffff;
+  --hover: rgba(28, 28, 30, 0.05);
+  --selected: rgba(28, 28, 30, 0.09);
   --scrim: rgba(28, 28, 30, 0.35);
-  --ok: #1a7f37;
-  --bad: #cf222e;
-  --bad-soft: rgba(207, 34, 46, 0.1);
-  --warn: #b26a00;
-  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.18);
-  --shadow-modal: 0 16px 48px rgba(0, 0, 0, 0.22);
+  --text: #1c1c1e;
+  --text-2: #3f3f45;
+  --muted: #5a5a62;
+  --accent: #a34f2a;
+  --accent-hover: #8f4423;
+  --on-accent: #ffffff;
+  --ok: #176f31;
+  --warn: #855000;
+  --bad: #b91c28;
+  --bad-soft: rgba(185, 28, 40, 0.08);
+  --shadow-pop: 0 10px 30px rgba(28, 28, 30, 0.18);
   color-scheme: light;
 }
-:root:lang(ja) {
-  --font:
-    14px/1.5 -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic UI",
-    system-ui, sans-serif;
-}
+
 * {
   box-sizing: border-box;
 }
@@ -72,109 +118,147 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
+  background: var(--page);
   color: var(--text);
   font: var(--font);
 }
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2,
+h3 {
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+
+/* Buttons. `.bare` only resets the native look, for clickable areas that draw
+   themselves (tabs, cards, hot spots). Every other button is a key cap. */
 button {
   font: inherit;
   color: inherit;
-  background: var(--card);
+  background: none;
   border: 0;
   border-radius: var(--r-md);
-  padding: 7px 14px;
+  padding: 0;
   cursor: pointer;
 }
-button:hover {
-  background: var(--card-on);
-}
-button.primary {
-  background: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
-}
-button.primary:hover {
-  filter: brightness(1.06);
-}
-/* Outline: for buttons inside a card, where the default button would have the card's own colour. */
-button.outline {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-  padding: 5px 12px;
-  font-size: 13px;
-  font-weight: 400;
+button:where(:not(.bare)) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: var(--h-control);
+  padding: 0 var(--s-3);
+  font-size: var(--fs-control);
   white-space: nowrap;
+  background: var(--control);
+  box-shadow: var(--cap);
 }
-button.outline:hover {
-  background: var(--card-on);
+:root {
+  --cap: inset 0 0 0 1px var(--control-line), 0 1px 0 var(--control-lip);
+  --cap-down: inset 0 0 0 1px var(--control-line);
+  --ring: inset 0 0 0 2px var(--accent);
 }
-/* Ghost: transparent, background only on hover; danger: transparent + red text. */
-button.ghost {
-  background: transparent;
+button:where(:not(.bare)):enabled:hover {
+  background: var(--control-hover);
 }
-button.ghost:hover {
-  background: var(--card);
+button:where(:not(.bare)):enabled:active {
+  box-shadow: var(--cap-down);
+  transform: translateY(1px);
+}
+/* One per view. While disabled it looks like any other disabled button. */
+button.primary:enabled {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 0 var(--control-lip);
+}
+button.primary:enabled:hover {
+  background: var(--accent-hover);
+}
+button.primary:enabled:active {
+  box-shadow: none;
+}
+/* No face until hovered: for minor actions. */
+button.ghost,
+button.danger,
+button.ghost:enabled:active,
+button.danger:enabled:active {
+  background: none;
+  box-shadow: none;
+}
+button.ghost:enabled:hover {
+  background: var(--hover);
 }
 button.danger {
-  background: transparent;
   color: var(--bad);
 }
-button.danger:hover {
+button.danger:enabled:hover {
   background: var(--bad-soft);
+}
+button.small {
+  height: var(--h-small);
+  padding: 0 var(--s-2);
+  border-radius: var(--r-sm);
+}
+/* An icon alone. */
+button.square {
+  width: var(--h-control);
+  padding: 0;
+}
+button.small.square {
+  width: var(--h-small);
 }
 button:disabled {
   opacity: 0.45;
   cursor: default;
-  filter: none;
-  background: var(--card);
 }
-button.primary:disabled {
-  background: var(--accent);
-}
-button.outline:disabled,
-button.ghost:disabled,
-button.danger:disabled {
-  background: transparent;
-}
-/* Inputs and selects have a fixed height of 35px (= the default button's 7px padding + one 21px line of text) to line up with buttons and labels in the same row;
-   with padding alone, WebKitGTK's native select ends up taller than the buttons. */
+
 input,
 select {
   font: inherit;
+  font-size: var(--fs-control);
   color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  height: 35px;
-  padding: 0 10px;
-  line-height: 1;
-  vertical-align: middle;
-}
-select {
-  padding-right: 26px;
-}
-input[type="checkbox"],
-input[type="range"] {
-  height: auto;
-  padding: 0;
+  height: var(--h-control);
+  margin: 0;
   border: 0;
-  background: transparent;
+  border-radius: var(--r-md);
 }
-/* Input controls match :focus-visible on mouse clicks too, so draw no outline and turn the border accent-coloured instead. */
-input:focus-visible,
-select:focus-visible {
+input {
+  padding: 0 var(--s-3);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--control-line);
+}
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* A text field matches :focus-visible on mouse clicks too, so its own edge is the
+   focus mark. */
+input:not([type="checkbox"], [type="range"]):focus-visible {
   outline: none;
-  border-color: var(--accent);
-}
-input[type="range"],
-input[type="checkbox"] {
-  accent-color: var(--accent);
-}
-select option {
-  background: var(--surface);
-  color: var(--text);
+  box-shadow: var(--ring);
 }
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.muted {
+  color: var(--muted);
+}
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

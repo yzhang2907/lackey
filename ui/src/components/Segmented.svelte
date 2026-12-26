@@ -8,7 +8,6 @@
     value,
     onSelect,
     disabled = false,
-    onCard = false,
     role,
     item,
     extra,
@@ -17,8 +16,6 @@
     value: V | null | undefined;
     onSelect: (value: V) => void;
     disabled?: boolean;
-    /** Set inside a card, where the usual background would not be visible. */
-    onCard?: boolean;
     role?: string;
     /** Draws an option's content in place of its label. */
     item?: Snippet<[Option]>;
@@ -27,10 +24,10 @@
   } = $props();
 </script>
 
-<span class="seg" class:onCard data-role={role}>
+<span class="seg" data-role={role}>
   {#each options as o (o.value)}
     <button
-      class="opt"
+      class="bare opt"
       class:on={o.value === value}
       aria-pressed={o.value === value}
       data-value={o.value}
@@ -45,30 +42,32 @@
 </span>
 
 <style>
+  /* A groove as high as the other controls, with the chosen option as a raised key. */
   .seg {
     display: inline-flex;
-    align-items: center;
     flex: none;
-    background: var(--card);
+    align-items: center;
+    height: var(--h-control);
+    padding: var(--s-half);
+    gap: var(--s-half);
+    background: var(--track);
     border-radius: var(--r-md);
-    padding: 3px;
-    gap: 2px;
-    font-size: 13px;
+    font-size: var(--fs-control);
     white-space: nowrap;
-  }
-  .seg.onCard {
-    background: var(--bg);
   }
   .opt {
     position: relative;
-    background: none;
-    padding: 5px 12px;
+    align-self: stretch;
+    padding: 0 var(--s-3);
+    border-radius: var(--r-sm);
+    color: var(--muted);
   }
-  .opt:hover {
-    background: var(--card-on);
+  .opt:enabled:hover {
+    color: var(--text);
   }
   .opt.on {
-    background: var(--card-on);
-    color: var(--accent-ink);
+    background: var(--control);
+    box-shadow: var(--cap);
+    color: var(--text);
   }
 </style>

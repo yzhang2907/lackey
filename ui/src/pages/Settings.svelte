@@ -10,17 +10,18 @@
     type UiLighting,
     type DeviceKeys,
   } from "../lib/tauri";
-  import Icon from "../components/Icon.svelte";
   import Segmented from "../components/Segmented.svelte";
   import Select from "../components/Select.svelte";
   import SettingRow from "../components/SettingRow.svelte";
+  import SettingSection from "../components/SettingSection.svelte";
+  import Slider from "../components/Slider.svelte";
   import Switch from "../components/Switch.svelte";
   import UpdateCard from "../components/UpdateCard.svelte";
   import { getTheme, setTheme, type Theme } from "../lib/theme";
   import { entriesLabel, CONTROL_NAMES } from "../model/labels";
   import type { HostKeymap } from "../model/keymap";
 
-  /** Settings page: every change is written to the device / settings file at once and read back; failures show in red at the right of the row (§6 / §9); there is no save button. */
+  /** Settings page: every change is written to the device / settings file at once and read back; failures show in red below the row's name (§6 / §9); there is no save button. */
   let {
     snapshot,
     dirty = false,
@@ -212,44 +213,41 @@
         autostart = v;
       },
     );
-  // Keymap file card: the three actions that replace the keymap file share one flow; cancelling (null) shows no message.
-  let fileNote = $state("");
-  let fileError = $state("");
-  async function replaceWith(run: () => Promise<HostKeymap | null>) {
-    fileNote = "";
-    fileError = "";
-    try {
-      const map = await run();
+  // Keymap file: the three actions that replace it share one flow; cancelling (null) shows no message.
+  let exported = $state("");
+  let replaced = $state(false);
+  const replaceWith = (run: () => Promise<HostKeymap | null>) => {
+    replaced = false;
+    return write("replace", run, (map) => {
       if (!map) return;
       onKeymapReplaced?.(map);
-      fileNote = t("Keymap file replaced");
-    } catch (e) {
-      fileError = String(e);
-    }
-  }
-  async function exportFile() {
-    fileNote = "";
-    fileError = "";
-    try {
-      const p = await api.exportKeymap();
-      if (p) fileNote = t("Exported to {path}", { path: p });
-    } catch (e) {
-      fileError = String(e);
-    }
-  }
+      replaced = true;
+    });
+  };
+  const exportFile = () => {
+    exported = "";
+    return write("export", api.exportKeymap, (path) => {
+      exported = path ?? "";
+    });
+  };
 </script>
 
+{#snippet audioHint()}
+  <span data-role="audio-source" title={audioSource}>
+    {t("Set as the system default input")}
+  </span>
+{/snippet}
+
 <div class="page">
-  <section class="card">
-    <h3>
-      {t("Vibe Key")}
-      <span class="r"><button class="outline" onclick={load}>{t("Refresh")}</button></span>
-    </h3>
+  <SettingSection title={t("Vibe Key")}>
+    {#snippet action()}
+      <button class="ghost small" onclick={load}>{t("Refresh")}</button>
+    {/snippet}
     <SettingRow label={t("Firmware")} error={rowError.device}>
-      <span class="muted">{t("Key unit")}</span><span class="mono">{info?.firmware ?? "—"}</span>
-      <span class="muted">{t("Receiver")}</span><span class="mono">
-        {info?.dongleFirmware ?? "—"}
-      </span>
+      <span class="muted">{t("Key unit")}</span>
+      <span class="mono">{info?.firmware ?? "—"}</span>
+      <span class="muted second">{t("Receiver")}</span>
+      <span class="mono">{info?.dongleFirmware ?? "—"}</span>
     </SettingRow>
     <SettingRow
       label={t("Idle timeout")}
@@ -264,26 +262,49 @@
         onChange={setIdle}
       />
     </SettingRow>
+    <SettingRow label={t("Standby delay")} error={rowError.standby}>
+      <Select
+        role="standby"
+        label={t("Standby delay")}
+        options={STANDBY}
+        value={power?.standbyDelay}
+        disabled={!online || power?.standbyDelay == null || busy.standby}
+        onChange={setStandby}
+      />
+    </SettingRow>
+    <SettingRow label={t("Auto power-off")} error={rowError.sleep}>
+      <Select
+        role="sleep"
+        label={t("Auto power-off")}
+        options={SLEEP}
+        value={power?.sleepDelay}
+        disabled={!online || power?.sleepDelay == null || busy.sleep}
+        onChange={setSleep}
+      />
+    </SettingRow>
     <SettingRow label={t("Device key table")} error={rowError.deviceKeys}>
-      <button class="outline" data-role="write-device" disabled={!online} onclick={writeDevice}>
+      <button data-role="write-device" disabled={!online} onclick={writeDevice}>
         {t("Write to device")}
       </button>
-      <button class="outline" data-role="read-device" disabled={!online} onclick={readDevice}>
+      <button data-role="read-device" disabled={!online} onclick={readDevice}>
         {t("Read from device")}
       </button>
     </SettingRow>
     {#if deviceKeys}
       <ul class="keys">
-        {#each deviceKeys as [index, entries]}<li>
-            <span class="k">{t(CONTROL_NAMES[index] ?? "")}</span><span class="mono">
-              {entriesLabel(entries.map(([type, code]) => ({ type, code })))}
-            </span>
-          </li>{/each}
+        {#each deviceKeys as [index, entries]}
+          <li>
+            <span class="muted">{t(CONTROL_NAMES[index] ?? "")}</span>
+            <span>{entriesLabel(entries.map(([type, code]) => ({ type, code })))}</span>
+          </li>
+        {/each}
       </ul>
     {/if}
-    {#if writeReport.length}<ul class="keys">
-        {#each writeReport as line}<li class="mono">{line}</li>{/each}
-      </ul>{/if}
+    {#if writeReport.length}
+      <ul class="keys">
+        {#each writeReport as line}<li class="line">{line}</li>{/each}
+      </ul>
+    {/if}
     {#if !online || snapshot?.online === false}
       <details class="help">
         <summary>{t("Connection help")}</summary>
@@ -300,135 +321,99 @@
         </ol>
       </details>
     {/if}
-  </section>
+  </SettingSection>
 
-  <div class="two">
-    <section class="card">
-      <h3>{t("Lighting")}</h3>
-      <SettingRow label={t("Light mode")} error={rowError.lighting}>
-        <Segmented
-          role="light-mode"
-          onCard
-          options={LIGHT_MODES}
-          value={info?.lighting?.mode}
-          disabled={!online || !info?.lighting || busy.lighting}
-          onSelect={(mode) => setLightingGlobal({ mode })}
-        />
-      </SettingRow>
-      <SettingRow label={t("All-on brightness")}>
-        <input
-          type="range"
-          data-role="all-on"
-          aria-label={t("All-on brightness")}
-          min="0"
-          max="20"
-          value={info?.lighting?.brightness ?? 0}
-          disabled={!online || !info?.lighting || busy.lighting}
-          onchange={(e) => setLightingGlobal({ brightness: Number(e.currentTarget.value) })}
-        /><span class="mono">{info?.lighting?.brightness ?? "—"}</span>
-      </SettingRow>
-    </section>
-    <section class="card">
-      <h3>{t("Microphone")}</h3>
-      <SettingRow label={t("Noise reduction")} error={rowError.noise}>
-        <Switch
-          role="noise"
-          label={t("Noise reduction")}
-          checked={!!power?.noiseReduction}
-          disabled={!online || power?.noiseReduction == null || busy.noise}
-          onChange={setNoise}
-        />
-      </SettingRow>
-      <SettingRow label={t("Default input")} error={rowError.audio}>
-        <button
-          class="outline"
-          data-role="default-input"
-          disabled={busy.audio}
-          onclick={setDefaultInput}
-        >
-          {t("Set as default input")}
-        </button>
-        {#snippet hint()}
-          {#if audioSource}<span class="ok" data-role="audio-source" title={audioSource}>
-              {t("Set as the system default input")}
-            </span>{/if}
-        {/snippet}
-      </SettingRow>
-    </section>
-  </div>
-
-  <div class="two">
-    <section class="card">
-      <h3>{t("Power")}</h3>
-      <SettingRow label={t("Auto power-off")} error={rowError.sleep}>
-        <Select
-          role="sleep"
-          label={t("Auto power-off")}
-          options={SLEEP}
-          value={power?.sleepDelay}
-          disabled={!online || power?.sleepDelay == null || busy.sleep}
-          onChange={setSleep}
-        />
-      </SettingRow>
-      <SettingRow label={t("Standby delay")} error={rowError.standby}>
-        <Select
-          role="standby"
-          label={t("Standby delay")}
-          options={STANDBY}
-          value={power?.standbyDelay}
-          disabled={!online || power?.standbyDelay == null || busy.standby}
-          onChange={setStandby}
-        />
-      </SettingRow>
-    </section>
-    <section class="card">
-      <h3>{t("Halo wheel")}</h3>
-      <SettingRow label={t("Position")}>
-        <Segmented
-          onCard
-          options={POSITIONS}
-          value={halo.position}
-          onSelect={(position) => setHalo({ position })}
-        />
-      </SettingRow>
-      <SettingRow label={t("Auto close")}>
-        <Select
-          role="halo-timeout"
-          label={t("Auto close")}
-          options={HALO_TIMEOUT}
-          value={halo.timeoutSeconds}
-          onChange={(timeoutSeconds) => setHalo({ timeoutSeconds })}
-        />
-      </SettingRow>
-      <SettingRow label={t("Size")} error={rowError.halo}>
-        <Segmented
-          role="halo-size"
-          onCard
-          options={SIZES}
-          value={halo.size}
-          onSelect={(size) => setHalo({ size })}
-        />
-      </SettingRow>
-    </section>
-  </div>
-
-  <section class="card">
-    <h3>{t("Keymap file")}</h3>
-    <SettingRow label={t("Current file")}>
-      <span class="mono">{snapshot?.configPath ?? "—"}</span>
+  <SettingSection title={t("Lighting")}>
+    <SettingRow label={t("Light mode")} error={rowError.lighting}>
+      <Segmented
+        role="light-mode"
+        options={LIGHT_MODES}
+        value={info?.lighting?.mode}
+        disabled={!online || !info?.lighting || busy.lighting}
+        onSelect={(mode) => setLightingGlobal({ mode })}
+      />
     </SettingRow>
-    <SettingRow error={fileError}>
-      <button
-        class="outline"
-        data-role="import"
-        disabled={dirty}
-        onclick={() => replaceWith(api.importKeymap)}
-      >
+    <SettingRow label={t("All-on brightness")}>
+      <Slider
+        role="all-on"
+        label={t("All-on brightness")}
+        max={20}
+        value={info?.lighting?.brightness}
+        disabled={!online || !info?.lighting || busy.lighting}
+        onChange={(brightness) => setLightingGlobal({ brightness })}
+      />
+    </SettingRow>
+  </SettingSection>
+
+  <SettingSection title={t("Microphone")}>
+    <SettingRow label={t("Noise reduction")} error={rowError.noise}>
+      <Switch
+        role="noise"
+        label={t("Noise reduction")}
+        checked={!!power?.noiseReduction}
+        disabled={!online || power?.noiseReduction == null || busy.noise}
+        onChange={setNoise}
+      />
+    </SettingRow>
+    <SettingRow
+      label={t("Default input")}
+      error={rowError.audio}
+      hint={audioSource && !rowError.audio ? audioHint : undefined}
+    >
+      <button data-role="default-input" disabled={busy.audio} onclick={setDefaultInput}>
+        {t("Set as default input")}
+      </button>
+    </SettingRow>
+  </SettingSection>
+
+  <SettingSection title={t("Halo wheel")}>
+    <SettingRow label={t("Position")}>
+      <Segmented
+        options={POSITIONS}
+        value={halo.position}
+        onSelect={(position) => setHalo({ position })}
+      />
+    </SettingRow>
+    <SettingRow label={t("Size")} error={rowError.halo}>
+      <Segmented
+        role="halo-size"
+        options={SIZES}
+        value={halo.size}
+        onSelect={(size) => setHalo({ size })}
+      />
+    </SettingRow>
+    <SettingRow label={t("Auto close")}>
+      <Select
+        role="halo-timeout"
+        label={t("Auto close")}
+        options={HALO_TIMEOUT}
+        value={halo.timeoutSeconds}
+        onChange={(timeoutSeconds) => setHalo({ timeoutSeconds })}
+      />
+    </SettingRow>
+  </SettingSection>
+
+  <SettingSection title={t("Keymap file")}>
+    <SettingRow
+      label={t("Current file")}
+      hint={exported ? t("Exported to {path}", { path: exported }) : (snapshot?.configPath ?? "—")}
+      error={rowError.export}
+    >
+      <button data-role="export" onclick={exportFile}>{t("Export…")}</button>
+    </SettingRow>
+    <SettingRow
+      label={t("Replace with")}
+      hint={dirty
+        ? t("Save or discard the Keymap page's changes first")
+        : replaced
+          ? t("Keymap file replaced")
+          : ""}
+      error={rowError.replace}
+    >
+      <button data-role="import" disabled={dirty} onclick={() => replaceWith(api.importKeymap)}>
         {t("Import…")}
       </button>
-      <button class="outline" data-role="export" onclick={exportFile}>{t("Export…")}</button>
       <button
-        class="outline"
         data-role="load-default"
         disabled={dirty}
         onclick={() => replaceWith(api.loadDefaultKeymap)}
@@ -436,32 +421,34 @@
         {t("Load default keymap")}
       </button>
       <button
-        class="outline"
         data-role="from-device"
         disabled={dirty || !online}
         onclick={() => replaceWith(api.keymapFromDevice)}
       >
         {t("Build from device keys")}
       </button>
-      {#snippet hint()}{fileNote}{/snippet}
     </SettingRow>
-    {#if dirty}
-      <SettingRow>
-        <span class="muted">{t("Save or discard the Keymap page's changes first")}</span>
-      </SettingRow>
-    {/if}
-  </section>
+  </SettingSection>
 
-  <section class="card">
-    <h3>{t("General")}</h3>
-    <SettingRow>
-      {#snippet label()}<Icon name="globe" size={15} /> {t("Language")}{/snippet}
+  <SettingSection title={t("General")}>
+    <SettingRow label={t("Language")}>
       <Select
         role="lang"
         label={t("Language")}
         options={LANGUAGES}
         value={lang()}
         onChange={setLang}
+      />
+    </SettingRow>
+    <SettingRow label={t("Appearance")}>
+      <Segmented
+        role="theme"
+        options={THEMES}
+        value={theme}
+        onSelect={(v) => {
+          theme = v;
+          setTheme(v);
+        }}
       />
     </SettingRow>
     <SettingRow label={t("Launch at login")} error={rowError.autostart}>
@@ -475,97 +462,61 @@
     <SettingRow label={t("On window close")} error={rowError.close}>
       <Segmented
         role="close"
-        onCard
         options={CLOSE}
         value={closeToTray ? "tray" : "quit"}
         onSelect={(v) => setClose(v === "tray")}
       />
     </SettingRow>
-    <SettingRow label={t("Appearance")}>
-      <Segmented
-        role="theme"
-        onCard
-        options={THEMES}
-        value={theme}
-        onSelect={(v) => {
-          theme = v;
-          setTheme(v);
-        }}
-      />
-    </SettingRow>
-  </section>
-  <section class="card" id="updates"><UpdateCard /></section>
+  </SettingSection>
+
+  <UpdateCard />
 </div>
 
 <style>
   .page {
-    padding: 18px 22px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--s-5);
+    width: 100%;
+    max-width: calc(720px + 2 * var(--s-5));
+    margin: 0 auto;
+    padding: var(--s-5);
   }
-  .card {
-    background: var(--card);
-    border-radius: var(--r-lg);
-    padding: 14px 18px;
+  .muted,
+  .mono,
+  .keys,
+  .help {
+    font-size: var(--fs-control);
   }
-  .card h3 {
-    margin: 0 0 6px;
-    font-size: 16px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-  }
-  .card h3 .r {
-    margin-left: auto;
-  }
-  .two {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-  }
-  .mono {
-    font-family: var(--mono);
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-  }
-  .muted {
-    color: var(--muted);
-    font-size: 13px;
-  }
-  .ok {
-    color: var(--ok);
+  .second {
+    margin-left: var(--s-3);
   }
   .keys {
-    list-style: none;
-    margin: 4px 0 6px 154px;
-    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 13px;
+    gap: var(--s-1);
+    margin: 0;
+    padding: 0 0 var(--s-3);
+    list-style: none;
   }
   .keys li {
-    display: flex;
-    gap: 14px;
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    gap: var(--s-3);
   }
-  .keys .k {
-    width: 100px;
-    color: var(--text-2);
+  .keys .line {
+    display: block;
   }
   .help {
-    margin-top: 8px;
-    font-size: 13px;
+    padding: var(--s-3) 0;
+    border-top: 1px solid var(--line);
     color: var(--muted);
   }
   .help summary {
     cursor: pointer;
   }
   .help ol {
-    margin: 6px 0 0;
-    padding-left: 20px;
-  }
-  input[type="range"] {
-    width: 160px;
+    margin: var(--s-2) 0 0;
+    padding-left: var(--s-5);
   }
 </style>

@@ -32,38 +32,42 @@
 
 <span class="ops">
   <button
+    class="ghost small square"
     data-role={`${role}-up`}
     aria-label={t("Move up")}
     title={t("Move up")}
     disabled={index === 0}
     onclick={only(() => onMove(-1))}
   >
-    <Icon name="up" size={12} />
+    <Icon name="up" size={14} />
   </button>
   <button
+    class="ghost small square"
     data-role={`${role}-down`}
     aria-label={t("Move down")}
     title={t("Move down")}
     disabled={index === count - 1}
     onclick={only(() => onMove(1))}
   >
-    <Icon name="down" size={12} />
+    <Icon name="down" size={14} />
   </button>
   <button
+    class="ghost small square"
     data-role={removeRole}
     aria-label={removeLabel}
     title={removeLabel}
     disabled={removeDisabled}
     onclick={only(onRemove)}
   >
-    <Icon name="close" size={12} />
+    <Icon name="close" size={14} />
   </button>
 </span>
 
 <style>
   .ops {
     display: flex;
-    gap: 4px;
+    flex: none;
+    gap: var(--s-half);
     opacity: 0;
     transition: opacity 120ms;
   }
@@ -71,9 +75,5 @@
   :global(.reorder-row.on) .ops,
   :global(.reorder-row:focus-within) .ops {
     opacity: 1;
-  }
-  button {
-    padding: 1px 7px;
-    font-size: 12px;
   }
 </style>

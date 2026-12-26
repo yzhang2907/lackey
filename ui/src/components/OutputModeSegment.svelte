@@ -29,8 +29,8 @@
   {#snippet extra()}
     {#if behavior === "burst"}
       <span class="count">
-        <button onclick={() => onCount(count - 1)}>−</button>{count}
-        {t("×")}<button onclick={() => onCount(count + 1)}>+</button>
+        <button class="ghost small square" onclick={() => onCount(count - 1)}>−</button>{count}
+        {t("×")}<button class="ghost small square" onclick={() => onCount(count + 1)}>+</button>
       </span>
     {/if}
   {/snippet}
@@ -40,12 +40,8 @@
   .count {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 0 6px;
-    font-family: var(--mono);
-    font-size: 13px;
-  }
-  .count button {
-    padding: 2px 8px;
+    gap: var(--s-1);
+    padding: 0 var(--s-half);
+    font-variant-numeric: tabular-nums;
   }
 </style>

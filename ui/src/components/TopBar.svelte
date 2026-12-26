@@ -41,11 +41,11 @@
     Lackey
   </div>
   <nav>
-    <button class:on={page === "keymap"} onclick={() => onNavigate("keymap")}>
+    <button class="bare" class:on={page === "keymap"} onclick={() => onNavigate("keymap")}>
       <Icon name="keyboard" />
       {t("Keymap")}<i class="dot" class:show={dirty} title={dirty ? t("Unsaved") : ""}></i>
     </button>
-    <button class:on={page === "settings"} onclick={() => onNavigate("settings")}>
+    <button class="bare" class:on={page === "settings"} onclick={() => onNavigate("settings")}>
       <Icon name="settings" />
       {t("Settings")}
     </button>
@@ -61,77 +61,80 @@
 
 <style>
   header {
-    display: flex;
+    display: grid;
+    flex: none;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    padding: 12px 22px;
+    height: var(--h-bar);
+    padding: 0 var(--s-5);
     border-bottom: 1px solid var(--line);
   }
   .logo {
-    font-weight: 700;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--s-2);
+    font-weight: 600;
     user-select: none;
   }
   nav {
-    margin: 0 auto;
     display: flex;
-    gap: 24px;
+    gap: var(--s-5);
+    align-self: stretch;
   }
+  /* As high as the bar, so that the mark of the open page sits on its edge. */
   nav button {
-    background: none;
-    padding: 6px 2px;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    color: var(--muted);
+    gap: var(--s-2);
+    padding: 0 var(--s-1);
     border-radius: 0;
-    border-bottom: 2px solid transparent;
-    position: relative;
+    color: var(--muted);
   }
   nav button:hover {
-    background: none;
     color: var(--text);
   }
   nav button.on {
     color: var(--text);
-    border-bottom-color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
-  /* Always takes up space and only toggles visibility, so the navigation width does not jump between dirty and clean. */
-  .dot {
-    display: inline-block;
+  .dot,
+  .state::before {
+    flex: none;
     width: 7px;
-    height: 7px;
+    height: 7px; /* stylelint-disable-line declaration-property-value-disallowed-list -- a dot */
     border-radius: 50%;
     background: var(--accent);
-    vertical-align: 2px;
+  }
+  /* Always takes up space and only toggles visibility, so the navigation does not jump between dirty and
+     clean. */
+  .dot {
     visibility: hidden;
   }
   .dot.show {
     visibility: visible;
   }
   .status {
-    text-align: right;
-    font-size: 13px;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--s-4);
+    font-size: var(--fs-control);
     color: var(--muted);
-    line-height: 1.3;
+  }
+  .status > div {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
   }
   /* Connected is the normal state and stays grey; only the dot is green. Anything else is amber. */
-  .state {
+  .status .state {
     color: var(--warn);
   }
-  .state.ok {
+  .status .state.ok {
     color: inherit;
   }
   .state::before {
     content: "";
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-right: 6px;
-    border-radius: 50%;
     background: currentColor;
-    vertical-align: 1px;
   }
   .state.ok::before {
     background: var(--ok);

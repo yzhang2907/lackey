@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  /** One row of a settings card: name on the left, control next to it, error or hint on the right. */
+  /** One row of a settings section: name on the left with hint and error below it, control on the right. */
   let {
     label = "",
     title,
@@ -9,49 +9,49 @@
     hint,
     children,
   }: {
-    label?: string | Snippet;
+    label?: string;
     title?: string;
     error?: string;
-    /** Hidden while there is an error. */
-    hint?: Snippet;
+    hint?: string | Snippet;
     children?: Snippet;
   } = $props();
 </script>
 
 <div class="row">
-  <span class="k" {title}>
-    {#if typeof label === "string"}{label}{:else}{@render label()}{/if}
-  </span>
-  <span class="v">{@render children?.()}</span>
-  {#if error}<span class="h bad">{error}</span>
-  {:else if hint}<span class="h">{@render hint()}</span>{/if}
+  <div class="text">
+    {#if label}<div class="k" {title}>{label}</div>{/if}
+    {#if hint}
+      <div class="h">
+        {#if typeof hint === "string"}{hint}{:else}{@render hint()}{/if}
+      </div>
+    {/if}
+    {#if error}<div class="h bad" role="alert">{error}</div>{/if}
+  </div>
+  {#if children}<div class="v">{@render children()}</div>{/if}
 </div>
 
 <style>
   .row {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 6px 0;
+    gap: var(--s-5);
+    padding: var(--s-2) 0;
   }
-  .k {
-    width: 140px;
-    flex: none;
-    color: var(--text-2);
+  .text {
+    flex: 1 1 140px;
+    min-width: 0;
   }
   .v {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    flex: 1;
+    justify-content: flex-end;
+    gap: var(--s-2);
+    min-height: var(--h-control);
   }
-  /* The hint takes at most about half the width and may wrap; it must not squash the control. */
   .h {
     color: var(--muted);
-    font-size: 12px;
-    max-width: 45%;
-    text-align: right;
+    font-size: var(--fs-note);
     overflow-wrap: anywhere;
   }
   .h.bad {

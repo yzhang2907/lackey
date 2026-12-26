@@ -38,16 +38,13 @@
   footer {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
     align-items: center;
-    gap: 10px;
+    justify-content: flex-end;
+    gap: var(--s-2);
   }
   .bad {
     flex: 1 1 280px;
     color: var(--bad);
-    font-size: 13px;
-  }
-  .bad p {
-    margin: 0;
+    font-size: var(--fs-control);
   }
 </style>

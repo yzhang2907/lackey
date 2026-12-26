@@ -52,59 +52,56 @@
   const gestures = $derived(index >= 4 ? (["press"] as Gesture[]) : [...GESTURES]);
 </script>
 
-<div class="card" class:sel={selected !== null}>
+<div class="card">
   {#each gestures as g}
-    <button class="g" class:on={selected === g} onclick={() => onPick(g)}>
+    <button class="bare g" class:on={selected === g} onclick={() => onPick(g)}>
       <small>{t(names[g])}</small>
-      <span class:mark={unset(g)}>{text(g)}</span>
+      <span class:mark={unset(g)} title={text(g)}>{text(g)}</span>
     </button>
   {/each}
 </div>
 
 <style>
   .card {
+    display: flex;
+    gap: var(--s-1);
+    min-width: 0;
+    padding: var(--s-1);
     background: var(--card);
     border-radius: var(--r-lg);
-    padding: 8px 10px;
-    display: flex;
-    gap: 6px;
-    border: 1px solid transparent;
-    height: 72px;
-  }
-  .card.sel {
-    border-color: var(--accent);
   }
   .g {
-    flex: 1;
-    background: none;
-    padding: 6px 4px;
-    border-radius: var(--r-md);
     display: flex;
+    flex: 1;
     flex-direction: column;
-    gap: 4px;
     align-items: center;
     justify-content: center;
+    gap: var(--s-1);
+    min-width: 0;
+    padding: 0 var(--s-2);
+    line-height: 1.4;
   }
   .g:hover {
-    background: var(--card-on);
+    background: var(--hover);
   }
   .g.on {
-    background: var(--card-on);
+    box-shadow: var(--ring);
   }
-  .g small {
-    color: var(--muted);
-    font-size: 12px;
-    white-space: nowrap;
-  }
+  .g small,
   .g span {
-    font-size: 13px;
-    max-width: 110px;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .g small {
+    color: var(--muted);
+    font-size: var(--fs-note);
+  }
+  .g span {
+    font-size: var(--fs-control);
+  }
   .g .mark {
     color: var(--muted);
-    font-size: 13px;
   }
 </style>

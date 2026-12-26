@@ -23,7 +23,12 @@
 
 <div class="page">
   <header>
-    <button class="back" onclick={footer.onCancel} title={t("Back")} aria-label={t("Back")}>
+    <button
+      class="ghost square back"
+      onclick={footer.onCancel}
+      title={t("Back")}
+      aria-label={t("Back")}
+    >
       <Icon name="back" size={18} />
     </button>
     <h2>{title}</h2>
@@ -42,34 +47,30 @@
   }
   header {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 14px;
-    padding: 12px 22px;
+    gap: var(--s-3);
+    height: var(--h-bar);
+    padding: 0 var(--s-5);
     border-bottom: 1px solid var(--line);
-  }
-  h2 {
-    margin: 0;
-    font-size: 16px;
   }
   header input {
     flex: 0 0 260px;
   }
+  /* The arrow, not its hover area, lines up with the page edge. */
   .back {
-    background: none;
-    padding: 4px 8px;
-  }
-  .back:hover {
-    background: var(--card);
+    margin-left: calc(-1 * var(--s-2));
   }
   .content {
-    flex: 1;
-    min-height: 0;
     display: flex;
+    flex: 1;
     flex-direction: column;
+    min-height: 0;
     overflow: auto;
   }
   .bottom {
-    padding: 12px 22px;
+    flex: none;
+    padding: var(--s-3) var(--s-5);
     border-top: 1px solid var(--line);
   }
 </style>

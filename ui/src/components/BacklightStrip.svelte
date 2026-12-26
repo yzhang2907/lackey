@@ -2,6 +2,8 @@
   import { t, colon, type Key } from "../lib/i18n";
   import Icon from "./Icon.svelte";
   import Segmented from "./Segmented.svelte";
+  import Slider from "./Slider.svelte";
+  import Switch from "./Switch.svelte";
   import { LIGHT_NAMES } from "../model/labels";
   import type { LayerLighting, LightEffect, LightMode } from "../model/keymap";
   let {
@@ -50,7 +52,7 @@
 
 <div class="wrap" bind:this={wrap}>
   <div class="strip">
-    <span class="title">{t("Layer backlight")}</span>
+    <span class="muted">{t("Layer backlight")}</span>
     {#if layer !== 0 && !own}
       <span>{t("Follow Layer 0")}</span>
     {:else if lighting}
@@ -69,7 +71,7 @@
       <span title={t("Lackey leaves the lights as they are")}>{t("Not set")}</span>
     {/if}
     <button
-      class="outline toggle"
+      class="toggle"
       class:open={expanded}
       aria-expanded={expanded}
       title={expanded ? t("Collapse") : t("Edit")}
@@ -83,40 +85,32 @@
       {#each VISIBLE as i}
         {@const l = lighting?.lights[i] ?? { mode: "off", brightness: 0 }}
         <div class="light">
-          <span class="name">{t(LIGHT_NAMES[i]!)}</span>
+          <span class="muted">{t(LIGHT_NAMES[i]!)}</span>
           <Segmented
             options={MODES.map((m) => ({ value: m, label: t(modeName[m]) }))}
             value={l.mode}
             onSelect={(m) =>
               onEffect(i, m === "off" ? { mode: m } : { mode: m, brightness: l.brightness || 20 })}
           />
-          <input
-            type="range"
-            min="0"
-            max="20"
+          <Slider
+            label={`${t(LIGHT_NAMES[i]!)} ${t("Brightness")}`}
+            max={20}
             value={l.brightness}
             disabled={l.mode === "off"}
-            oninput={(e) =>
-              onEffect(i, { brightness: Number((e.target as HTMLInputElement).value) })}
+            onInput={(brightness) => onEffect(i, { brightness })}
           />
-          <span class="mono">{l.brightness}</span>
         </div>
       {/each}
-      <div class="foot">
-        {#if layer !== 0}
-          <label>
-            <input
-              type="checkbox"
-              data-role="follow"
-              checked={!own}
-              onchange={(e) => onFollow((e.target as HTMLInputElement).checked)}
-            />
-            {t("Follow Layer 0")}
-          </label>
-        {:else if lighting}
-          <button class="outline" onclick={onClearBase}>{t("Remove backlight")}</button>
-        {/if}
-      </div>
+      {#if layer !== 0}
+        <div class="foot">
+          {t("Follow Layer 0")}
+          <Switch role="follow" label={t("Follow Layer 0")} checked={!own} onChange={onFollow} />
+        </div>
+      {:else if lighting}
+        <div class="foot">
+          <button class="danger" onclick={onClearBase}>{t("Remove backlight")}</button>
+        </div>
+      {/if}
     </div>
   {/if}
 </div>
@@ -128,78 +122,44 @@
   .strip {
     display: flex;
     align-items: center;
-    gap: 8px;
-    background: var(--card);
-    border-radius: var(--r-md);
-    padding: 6px 10px;
-    font-size: 13px;
-  }
-  .title {
-    color: var(--muted);
-  }
-  .lamp {
+    gap: var(--s-4);
+    font-size: var(--fs-control);
     white-space: nowrap;
-    margin-right: 6px;
-  }
-  .muted {
-    color: var(--muted);
-  }
-  /* Fixed-width toggle button: the text stays and only the chevron turns, so the strip does not resize when expanding / collapsing. */
-  .strip .toggle {
-    padding: 4px 8px 4px 10px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 72px;
-    justify-content: center;
-  }
-  .strip .toggle.open {
-    color: var(--accent-ink);
   }
   .chev {
     display: inline-flex;
     transition: transform 150ms;
-    line-height: 1;
   }
-  .toggle.open .chev {
+  .open .chev {
     transform: rotate(180deg);
   }
   /* Popover: hangs below the status strip, right-aligned, without pushing the content below. */
   .editor {
     position: absolute;
-    top: calc(100% + 6px);
+    top: calc(100% + var(--s-2));
     right: 0;
     z-index: 30;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
-    padding: 10px 14px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    min-width: 460px;
-    box-shadow: var(--shadow-pop);
+    gap: var(--s-3);
+    padding: var(--s-4);
+    background: var(--popover);
+    border-radius: var(--r-lg);
+    box-shadow:
+      0 0 0 1px var(--line),
+      var(--shadow-pop);
+    font-size: var(--fs-control);
   }
   .light {
     display: grid;
-    grid-template-columns: 84px auto 1fr 34px;
+    grid-template-columns: 88px auto auto;
     align-items: center;
-    gap: 10px;
-  }
-  .name {
-    color: var(--muted);
-    font-size: 13px;
-  }
-  .mono {
-    font-family: var(--mono);
-    font-size: 12px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
+    gap: var(--s-4);
   }
   .foot {
     display: flex;
-    justify-content: flex-end;
-    font-size: 13px;
-    color: var(--muted);
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--h-control);
   }
 </style>

@@ -6,33 +6,32 @@
     $props();
 </script>
 
-<button {...rest}>
+<button class="app" {...rest}>
   <b>{name}</b>
   <small>{id}</small>
 </button>
 
 <style>
-  button {
-    display: flex;
+  .app {
     flex-direction: column;
     align-items: flex-start;
-    gap: 1px;
-    width: 160px;
-    padding: 6px 10px;
+    gap: 0;
+    width: var(--w-item);
+    height: var(--h-tile);
     text-align: left;
+    line-height: 1.35;
   }
   b,
   small {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
   b {
-    font-weight: 600;
+    font-weight: 500;
   }
   small {
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--fs-note);
   }
 </style>

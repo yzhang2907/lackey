@@ -29,7 +29,7 @@
   <img src="/device.png" alt="" draggable="false" />
   {#each SPOTS as [i, x, y, d]}
     <button
-      class="spot"
+      class="bare spot"
       class:sel={selectedIndex === i}
       data-mode={ring(i)}
       style:--glow={glow(i)}
@@ -44,11 +44,12 @@
 </div>
 
 <style>
+  /* 295px high; the stage layout is based on this height. */
   .device {
     position: relative;
     width: 100px;
     margin: 0 auto;
-  } /* 295px high; the stage layout is based on this height */
+  }
   .device img {
     display: block;
     width: 100%;
@@ -57,30 +58,26 @@
   }
   .spot {
     position: absolute;
-    padding: 0;
-    background: transparent;
     border-radius: 50%;
     border: 3px solid transparent;
-    cursor: pointer;
   }
   .spot:hover {
-    border-color: var(--accent-glow);
-    background: transparent;
+    border-color: var(--lamp-glow);
   }
   .spot[data-mode="solid"] {
     box-shadow:
-      0 0 0 3px var(--accent),
-      0 0 14px 3px var(--accent-glow);
+      0 0 0 3px var(--lamp),
+      0 0 14px 3px var(--lamp-glow);
     opacity: var(--glow, 1);
   }
   .spot[data-mode="breathe"] {
     box-shadow:
-      0 0 0 3px var(--accent),
-      0 0 14px 3px var(--accent-glow);
+      0 0 0 3px var(--lamp),
+      0 0 14px 3px var(--lamp-glow);
     animation: breathe 1.8s ease-in-out infinite;
   }
   .spot.sel {
-    border-color: var(--accent);
+    border-color: var(--lamp);
   }
   @keyframes breathe {
     0%,

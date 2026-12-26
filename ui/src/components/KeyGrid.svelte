@@ -27,22 +27,19 @@
 <style>
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: var(--s-2);
   }
   .grid button {
-    height: 44px;
-    background: var(--card);
-    font-size: 13px;
-    line-height: 1.15;
-    padding: 4px;
+    height: var(--h-tile);
+    padding: 0 var(--s-1);
+    line-height: 1.2;
+    white-space: normal;
   }
   .grid button.on {
-    background: var(--card-on);
-    color: var(--accent-ink);
-    box-shadow: inset 0 0 0 1px var(--accent);
+    box-shadow: var(--ring);
   }
   .grid button.long {
-    font-size: 12px;
+    font-size: var(--fs-note);
   }
 </style>

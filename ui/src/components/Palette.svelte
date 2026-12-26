@@ -166,6 +166,7 @@
       {#if i === 5}<hr />{/if}
       {#if !(c.id === "layer" && actionMode)}
         <button
+          class="bare"
           class:on={category === c.id}
           disabled={c.id === "layer" && !layerAllowed}
           onclick={() => (category = c.id)}
@@ -183,16 +184,17 @@
             ? (crumb ?? "")
             : `${t(CONTROL_NAMES[sel.index] ?? "")} › ${t(gestureName[sel.gesture] ?? "")}`}
         </span>
-        {#if !actionMode}<span class="quick">
-            {#if sel.layer !== 0}<button
-                class="ghost"
-                onclick={() => (draft = setTransparent(draft))}
-              >
-                {t("Transparent")}
-              </button>{/if}<button class="ghost" onclick={() => (draft = clearGesture(draft))}>
-              {t("Clear")}
-            </button>
-          </span>{/if}
+        {#if !actionMode}{#if sel.layer !== 0}<button
+              class="ghost small muted"
+              onclick={() => (draft = setTransparent(draft))}
+            >
+              {t("Transparent")}
+            </button>{/if}<button
+            class="ghost small muted"
+            onclick={() => (draft = clearGesture(draft))}
+          >
+            {t("Clear")}
+          </button>{/if}
         {#if !actionMode}<div class="mode">
             <OutputModeSegment
               {behavior}
@@ -209,10 +211,16 @@
         {#if category === "mouse"}
           <div class="cards scroll">
             <span class="muted">{t("Fast scroll")}</span>
-            <button onclick={() => scroll(0, -1)}>↑</button><button onclick={() => scroll(0, 1)}>
+            <button class="tile" onclick={() => scroll(0, -1)}>↑</button><button
+              class="tile"
+              onclick={() => scroll(0, 1)}
+            >
               ↓
             </button>
-            <button onclick={() => scroll(-1, 0)}>←</button><button onclick={() => scroll(1, 0)}>
+            <button class="tile" onclick={() => scroll(-1, 0)}>←</button><button
+              class="tile"
+              onclick={() => scroll(1, 0)}
+            >
               →
             </button>
             <label>
@@ -246,12 +254,14 @@
         </div>
       {:else if category === "pointer"}
         <div class="cards">
-          <button onclick={() => pointer(0, -step)}>↑</button><button
+          <button class="tile" onclick={() => pointer(0, -step)}>↑</button><button
+            class="tile"
             onclick={() => pointer(0, step)}
           >
             ↓
           </button>
-          <button onclick={() => pointer(-step, 0)}>←</button><button
+          <button class="tile" onclick={() => pointer(-step, 0)}>←</button><button
+            class="tile"
             onclick={() => pointer(step, 0)}
           >
             →
@@ -273,8 +283,8 @@
               onEdit={onEditHalo}
             />
           {/each}
-          {#if onEditHalo}<button class="new" onclick={() => onEditHalo?.(null)}>
-              <span><Icon name="plus" size={14} /> {t("New halo")}</span>
+          {#if onEditHalo}<button class="ghost new" onclick={() => onEditHalo?.(null)}>
+              <Icon name="plus" size={14} />{t("New halo")}
             </button>{/if}
         </div>
       {:else if category === "combo"}
@@ -298,11 +308,11 @@
             />
           {/each}
           {#if edit}<button
-              class="new"
+              class="ghost new"
               data-role={category === "app" ? "new-app" : "new-macro"}
               onclick={() => edit?.(null)}
             >
-              <span><Icon name="plus" size={14} /> {newLabel}</span>
+              <Icon name="plus" size={14} />{newLabel}
             </button>{/if}
           {#if !items.length && !edit}<span class="muted">{t("Nothing here yet")}</span>{/if}
         </div>
@@ -315,100 +325,88 @@
 <style>
   .panel {
     display: grid;
-    grid-template-columns: 150px 1fr;
-    border-top: 1px solid var(--line);
+    grid-template-columns: 176px 1fr;
     min-height: 200px;
+    border-top: 1px solid var(--line);
   }
   /* The categories on the left and the keycaps on the right scroll separately. */
   .cats {
-    padding: 8px 6px;
     display: flex;
     flex-direction: column;
-    gap: 1px;
-    border-right: 1px solid var(--line);
-    background: var(--surface);
-    overflow-y: auto;
     min-height: 0;
+    padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+    overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
-    scrollbar-gutter: stable;
   }
   .cats:hover {
-    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-color: var(--switch-off) transparent;
+  }
+  .cats button {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--s-2);
+    height: var(--h-small);
+    padding: 0 var(--s-2);
+    border-radius: var(--r-sm);
+    color: var(--text-2);
+    font-size: var(--fs-control);
+    text-align: left;
+  }
+  /* Icons are inline SVG and stay out of textContent (tests and accessible names go by the text). */
+  .cats button :global(.icon) {
+    color: var(--muted);
+  }
+  .cats button:enabled:hover {
+    background: var(--hover);
+  }
+  .cats button.on,
+  .cats button.on:hover {
+    background: var(--selected);
+    color: var(--text);
+  }
+  .cats button.on :global(.icon) {
+    color: var(--accent);
+  }
+  .cats hr {
+    flex: none;
+    width: 100%;
+    margin: var(--s-1) 0;
+    border: 0;
+    border-top: 1px solid var(--line);
   }
   .palwrap {
     position: relative;
-    min-height: 0;
     display: flex;
     flex-direction: column;
+    min-height: 0;
   }
   .pal {
-    overflow-y: auto;
-    min-height: 0;
     flex: 1;
+    min-height: 0;
+    padding: var(--s-3) var(--s-5) var(--s-4) var(--s-4);
+    overflow-y: auto;
   }
   .more {
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
-    height: 28px;
+    height: var(--h-small);
     pointer-events: none;
-    background: linear-gradient(to bottom, transparent, var(--bg));
-  }
-  .cats button {
-    text-align: left;
-    background: none;
-    padding: 3px 8px;
-    color: var(--text-2);
-    border-radius: var(--r-sm);
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    line-height: 1.3;
-  }
-  /* Icons are inline SVG and stay out of textContent (tests and accessible names go by the text). */
-  .cats button :global(.icon) {
-    color: var(--muted);
-  }
-  .cats button:hover {
-    background: var(--card);
-  }
-  .cats button.on :global(.icon) {
-    color: var(--accent);
-  }
-  .cats button.on {
-    background: var(--card-on);
-    color: var(--text);
-  }
-  .cats hr {
-    border: 0;
-    border-top: 1px solid var(--line);
-    margin: 3px 0;
-    width: 100%;
-  }
-  .pal {
-    padding: 14px 18px;
+    background: linear-gradient(to bottom, transparent, var(--page));
   }
   .head {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
+    gap: var(--s-2);
+    min-height: var(--h-control);
+    margin-bottom: var(--s-3);
   }
   .crumb {
-    font-size: 14px;
+    margin-right: var(--s-1);
     font-weight: 600;
-  }
-  .quick {
-    display: inline-flex;
-    gap: 2px;
-  }
-  .quick button {
-    padding: 2px 8px;
-    color: var(--muted);
-    font-size: 13px;
   }
   .mode {
     margin-left: auto;
@@ -416,53 +414,58 @@
   .cards {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
     align-items: center;
+    gap: var(--s-2);
+    font-size: var(--fs-control);
   }
-  .cards button {
-    min-width: 86px;
-    height: 44px;
+  .cards .tile {
+    width: var(--h-tile);
+    height: var(--h-tile);
+    padding: 0;
+  }
+  .cards label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    margin-left: var(--s-3);
+  }
+  .cards input {
+    width: 72px;
   }
   .cards .new {
-    width: 150px;
-    height: 60px;
+    width: var(--w-item);
+    height: var(--h-tile);
     border: 1px dashed var(--muted);
-    background: transparent;
     color: var(--muted);
   }
   .cards.scroll {
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+    margin-top: var(--s-4);
   }
-  .cards.scroll input {
-    width: 56px;
+  .cards.scroll .muted {
+    margin-right: var(--s-1);
   }
   .layers {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--s-2);
   }
   .lrow {
     display: flex;
-    align-items: center;
-    gap: 8px 16px;
     flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2) var(--s-4);
+    font-size: var(--fs-control);
   }
-  /* Width set by TO's four buttons, so the descriptions of the four rows line up. */
+  /* Four equal columns (TO has four buttons), so the descriptions of the rows line up. */
   .lbtns {
-    display: flex;
-    gap: 8px;
-    width: 312px;
+    display: grid;
     flex: none;
+    grid-template-columns: repeat(4, 72px);
+    gap: var(--s-2);
   }
   .lbtns button {
-    width: 72px;
-    height: 40px;
+    height: var(--h-tile);
+    padding: 0;
     font-family: var(--mono);
-  }
-  .muted {
-    color: var(--muted);
-    font-size: 13px;
   }
 </style>

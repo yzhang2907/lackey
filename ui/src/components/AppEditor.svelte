@@ -139,53 +139,48 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: var(--scrim);
+    z-index: 50;
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 50;
+    background: var(--scrim);
   }
   .dialog {
-    width: 560px;
-    max-width: calc(100vw - 32px);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
-    padding: 18px 20px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    box-shadow: var(--shadow-modal);
+    gap: var(--s-3);
+    width: 576px;
+    max-width: calc(100vw - 2 * var(--s-5));
+    padding: var(--s-5);
+    background: var(--popover);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-pop);
   }
   h3 {
-    margin: 0 0 4px;
-    font-size: 16px;
+    margin-bottom: var(--s-1);
   }
   label {
     display: grid;
-    grid-template-columns: 120px 1fr;
+    grid-template-columns: 112px 1fr;
     align-items: center;
-    gap: 10px;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  label input {
-    width: 100%;
+    gap: var(--s-3);
+    font-size: var(--fs-control);
   }
   .windows {
-    border-top: 1px solid var(--line);
-    padding-top: 10px;
+    margin: var(--s-3) 0;
+    font-size: var(--fs-control);
   }
+  /* The padding keeps the edges of the tiles inside the scrolled area. */
   .list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--s-2);
     max-height: 180px;
+    margin-top: var(--s-2);
+    padding-bottom: var(--s-half);
     overflow: auto;
   }
-  .muted {
-    color: var(--muted);
-    font-size: 13px;
+  .list :global(.app) {
+    width: 100%;
   }
 </style>

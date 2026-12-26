@@ -29,15 +29,16 @@
 <style>
   input {
     appearance: none;
-    width: 36px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--card-on);
-    border: 0;
-    padding: 0;
     position: relative;
+    flex: none;
+    width: 36px;
+    height: 20px; /* stylelint-disable-line declaration-property-value-disallowed-list -- fits a 16px thumb */
+    padding: 0;
+    border-radius: var(--r-full);
+    background: var(--switch-off);
+    box-shadow: none;
     cursor: pointer;
-    margin: 0;
+    transition: background 120ms;
   }
   input::after {
     content: "";
@@ -45,9 +46,9 @@
     top: 2px;
     left: 2px;
     width: 16px;
-    height: 16px;
+    height: 16px; /* stylelint-disable-line declaration-property-value-disallowed-list -- the thumb */
     border-radius: 50%;
-    background: var(--text);
+    background: var(--thumb);
     transition: left 120ms;
   }
   input:checked {
@@ -55,6 +56,10 @@
   }
   input:checked::after {
     left: 18px;
-    background: var(--accent-text);
+    background: var(--on-accent);
+  }
+  input:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
 </style>

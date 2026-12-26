@@ -55,7 +55,7 @@
     background: transparent;
     overflow: hidden;
   }
-  /* The overlay is drawn over any wallpaper, so it does not follow the theme, but uses the same warm grey hues as the main UI. */
+  /* The overlay is drawn over any wallpaper, so it does not follow the theme, but uses the colours of the main UI's dark theme. */
   .wheel {
     position: relative;
     font:
@@ -79,7 +79,7 @@
     transition: fill 90ms;
   }
   .wedge.sel {
-    fill: #f2c9b5;
+    fill: #e6a688;
   }
   .label {
     fill: #ececee;
@@ -95,7 +95,7 @@
     transform: translate(-50%, -50%);
     border-radius: 50%;
     background: rgba(22, 22, 24, 0.96);
-    border: 2px solid rgba(242, 201, 181, 0.6);
+    border: 2px solid rgba(230, 166, 136, 0.6);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -113,7 +113,7 @@
     display: inline-block;
     color: rgba(236, 236, 238, 0.75);
     background: rgba(28, 28, 30, 0.85);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 20px;
     padding: 0 12px;
     border-radius: 999px;

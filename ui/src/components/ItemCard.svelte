@@ -23,10 +23,10 @@
 </script>
 
 <div class="item">
-  <button class="pick" {title} onclick={onPick}>{name}</button>
+  <button class="bare pick" title={title ?? name} onclick={onPick}>{name}</button>
   {#if onEdit}
     <button
-      class="edit"
+      class="ghost small square edit"
       {...{ [`data-edit-${kind}`]: id }}
       title={editLabel}
       aria-label={editLabel}
@@ -38,26 +38,32 @@
 </div>
 
 <style>
+  /* One key tile holding two buttons. */
   .item {
     display: flex;
-    align-items: stretch;
-    width: 150px;
-    min-height: 60px;
+    align-items: center;
+    width: var(--w-item);
+    height: var(--h-tile);
+    padding-right: var(--s-1);
     border-radius: var(--r-md);
-    overflow: hidden;
+    background: var(--control);
+    box-shadow: var(--cap);
+  }
+  .item:hover {
+    background: var(--control-hover);
   }
   .pick {
     flex: 1;
     min-width: 0;
-    padding: 6px 10px;
-    border-radius: 0;
-    overflow-wrap: anywhere;
+    align-self: stretch;
+    padding: 0 var(--s-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    font-size: var(--fs-control);
   }
   .edit {
-    width: 32px;
-    flex: none;
-    padding: 0;
-    border-radius: 0;
-    background: var(--card-on);
+    color: var(--muted);
   }
 </style>

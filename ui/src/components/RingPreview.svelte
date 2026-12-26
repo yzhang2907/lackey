@@ -38,7 +38,6 @@
       x={p.x}
       y={p.y + 4}
       text-anchor="middle"
-      font-size={s.action ? 11 : 12}
     >
       {s.action ? s.label || t("(unnamed)") : i + 1}
     </text>
@@ -48,13 +47,13 @@
 
 <style>
   .wedge {
-    fill: var(--card);
-    stroke: var(--bg);
+    fill: var(--track);
+    stroke: var(--page);
     stroke-width: 2;
     cursor: pointer;
   }
   .wedge.filled {
-    fill: var(--card-on);
+    fill: var(--control);
   }
   .wedge.sel {
     fill: var(--accent);
@@ -68,19 +67,17 @@
     stroke-width: 3;
   }
   .name {
+    font-size: var(--fs-note);
     fill: var(--text);
     pointer-events: none;
   }
   .name.empty {
     fill: var(--muted);
-    font-family: var(--mono);
   }
   .name.sel {
-    fill: var(--accent-text);
+    fill: var(--on-accent);
   }
   .hub {
-    fill: var(--bg);
-    stroke: var(--line);
-    stroke-width: 2;
+    fill: var(--track);
   }
 </style>

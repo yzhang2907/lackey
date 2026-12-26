@@ -149,6 +149,7 @@
     {#if shownError}
       <div class="error" role="alert" data-role="backend-error">
         <span>{shownError}</span><button
+          class="ghost small square"
           data-role="dismiss-error"
           aria-label={t("Dismiss")}
           title={t("Dismiss")}
@@ -181,37 +182,33 @@
 {/key}
 
 <style>
-  /* The top bar is fixed; page content scrolls inside .view (the Keymap page also fixes its stage and scrolls only the keycode palette). */
+  /* The top bar is fixed; page content scrolls inside .view (the Keymap page also fixes its stage and
+     scrolls only the keycode palette). */
   .app {
     display: flex;
     flex-direction: column;
-    height: 100vh;
+    height: 100vh; /* stylelint-disable-line declaration-property-value-disallowed-list -- the window */
   }
   .error {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 12px;
-    padding: 8px 22px;
+    gap: var(--s-3);
+    padding: var(--s-2) var(--s-5);
     background: var(--bad-soft);
     color: var(--bad);
-    font-size: 13px;
-    border-bottom: 1px solid var(--line);
+    font-size: var(--fs-control);
   }
   .error span {
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .error button {
-    background: none;
-    color: inherit;
-    padding: 2px 6px;
-  }
   .view {
-    flex: 1;
-    min-height: 0;
     display: flex;
+    flex: 1;
     flex-direction: column;
+    min-height: 0;
     overflow: auto;
   }
 </style>

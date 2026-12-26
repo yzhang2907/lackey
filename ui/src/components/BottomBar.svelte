@@ -26,18 +26,17 @@
 <style>
   footer {
     display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 22px;
-    border-top: 1px solid var(--line);
-    background: var(--bg);
     flex: none;
+    align-items: center;
+    gap: var(--s-2);
+    height: var(--h-bar);
+    padding: 0 var(--s-5);
+    border-top: 1px solid var(--line);
   }
   .msg {
     margin-right: auto;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--fs-control);
   }
   .msg.error {
     color: var(--bad);

@@ -109,7 +109,7 @@
     </LayerBar>
     <section class="stage">
       <div class="side left">
-        <div class="knobs end">
+        <div class="knobs">
           <KnobLabel
             index={5}
             label={actionLabel(effectivePress(ctl(5)), null, halos, library)}
@@ -117,7 +117,7 @@
             onPick={() => pick(5, "press")}
           />
         </div>
-        <div class="name">{t(CONTROL_NAMES[3])}</div>
+        <div class="name muted">{t(CONTROL_NAMES[3])}</div>
         <GestureCard
           index={3}
           control={ctl(3)}
@@ -213,11 +213,12 @@
 
 <style>
   .empty {
-    padding: 40px;
+    padding: var(--s-6);
     color: var(--muted);
     text-align: center;
   }
-  /* The stage is fixed, the keycode palette fills the remaining height and scrolls by itself, and the bottom bar stays at the bottom. */
+  /* The stage is fixed, the keycode palette fills the remaining height and scrolls by itself, and the
+     bottom bar stays at the bottom. */
   .keymap {
     display: flex;
     flex-direction: column;
@@ -228,53 +229,53 @@
     flex: 1;
     min-height: 0;
   }
-  /* Modelled on olanzi: the rendering is 100×295 and the stage is as high as the picture. Turn left / right are in the top row (above the knob), knob press below them;
-     the three cards on the right are stacked tightly; cards that do not line up point to their control on the picture with a leader line. */
+  /* The picture is 100x295 and the stage is as high as the picture. Turn left / right are in the top row,
+     beside the knob; cards that do not line up with their control point to it with a leader line. */
   .stage {
     display: grid;
+    flex: none;
     grid-template-columns: 1fr 40px 100px 40px 1fr;
     align-items: start;
-    padding: 4px 40px 14px;
+    padding: 0 var(--s-5) var(--s-3);
   }
+  /* The leader lines end at 30, 127 and 211: the middles of the knob label and the two cards. */
   .side {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    height: 295px;
+    display: grid;
+    grid-template-rows: 48px 37px 72px 12px 72px;
+    min-width: 0;
+    padding-top: 6px; /* stylelint-disable-line declaration-property-value-disallowed-list -- see above */
   }
   .knobs {
     display: flex;
-    margin-top: 8px;
   }
-  .knobs.end {
+  .left .knobs {
     justify-content: flex-end;
   }
-  .left .name {
-    color: var(--muted);
-    font-size: 14px;
-    margin-top: 12px;
+  .name {
+    align-self: end;
+    padding: 0 var(--s-3) var(--s-1);
+    font-size: var(--fs-control);
   }
-  .left > :global(.card:last-of-type) {
-    margin-top: 6px;
+  .side > :global(.card) {
+    grid-row: 3;
   }
-  /* The two cards on the right are level with the two on the left (tops at 91 / 175 px), symmetrical. */
-  .right > :global(.card:nth-of-type(2)) {
-    margin-top: 39px;
-  } /* the first div is the rotation label row; cards start from the second */
+  .side > :global(.card:last-child) {
+    grid-row: 5;
+  }
   .leader {
     display: block;
     overflow: visible;
   }
   .leader path {
     fill: none;
-    stroke: var(--line-strong);
+    stroke: var(--switch-off);
     stroke-width: 1.5;
     stroke-linejoin: round;
     stroke-linecap: round;
     transition: stroke 120ms;
   }
   .leader circle {
-    fill: var(--line-strong);
+    fill: var(--switch-off);
     transition: fill 120ms;
   }
   .leader path.sel {

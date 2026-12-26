@@ -30,29 +30,29 @@
 <style>
   .bar {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 14px;
-    padding: 12px 22px;
+    gap: var(--s-3);
+    padding: var(--s-2) var(--s-5);
   }
-  .muted {
-    color: var(--muted);
-    font-size: 13px;
+  .bar > .muted {
+    font-size: var(--fs-control);
   }
   .n {
-    font-family: var(--mono);
-    font-size: 14px;
-    padding: 0 2px;
+    padding: 0 var(--s-half);
+    font-variant-numeric: tabular-nums;
   }
-  /* Active layers (held MO, locked TG / TO, one-shot OSL): the number turns green with a small dot at the top right; absolutely positioned, so the button width does not change. */
+  /* Active layers (held MO, locked TG / TO, one-shot OSL): the number turns green with a small dot at
+     the top right; absolutely positioned, so the button width does not change. */
   .held {
     color: var(--ok);
   }
   .live {
     position: absolute;
-    top: 3px;
+    top: 4px;
     right: 4px;
     width: 5px;
-    height: 5px;
+    height: 5px; /* stylelint-disable-line declaration-property-value-disallowed-list -- a dot */
     border-radius: 50%;
     background: var(--ok);
   }

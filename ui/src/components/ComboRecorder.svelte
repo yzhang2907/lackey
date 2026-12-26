@@ -4,6 +4,7 @@
   import { CATEGORIES } from "../model/codes";
   import { keyName, entriesLabel } from "../model/labels";
   import type { KeyEntry } from "../model/keymap";
+  import Select from "./Select.svelte";
 
   /** Recorder box: focus it and press real keys; modifiers accumulate, the main key is replaced. Modifiers can also be ticked and the main key chosen by hand. */
   let { onAssign, assignLabel }: { onAssign: (entries: KeyEntry[]) => void; assignLabel?: string } =
@@ -16,7 +17,8 @@
     ["common", "letters", "fkeys", "keypad"].includes(c.id),
   )
     .flatMap((c) => c.keycaps ?? [])
-    .filter((k) => !isModifier(k.entry.code) && k.entry.code > 1);
+    .filter((k) => !isModifier(k.entry.code) && k.entry.code > 1)
+    .map((k) => ({ value: k.entry.code, label: keyName(k.entry) }));
 
   function onKey(e: KeyboardEvent) {
     e.preventDefault();
@@ -54,7 +56,7 @@
 </script>
 
 <div class="combo">
-  <button class="rec" data-role="combo-rec" onkeydown={onKey}>
+  <button class="bare rec" data-role="combo-rec" onkeydown={onKey}>
     <span class="preview">
       {entries.length ? entriesLabel(entries) : t("Click here, then press the combo")}
     </span>
@@ -71,17 +73,19 @@
         />{keyName({ type: 2, code: u })}
       </label>
     {/each}
-    <select
-      data-role="combo-main"
-      value={main === null ? "" : String(main)}
-      onchange={(e) => {
-        const v = (e.target as HTMLSelectElement).value;
-        main = v === "" ? null : Number(v);
+    <Select
+      role="combo-main"
+      label={t("Main key…")}
+      placeholder={t("Main key…")}
+      options={MAIN_KEYS}
+      value={main}
+      onChange={(code) => {
+        main = code;
       }}
-    >
-      <option value="">{t("Main key…")}</option>
-      {#each MAIN_KEYS as k}<option value={String(k.entry.code)}>{keyName(k.entry)}</option>{/each}
-    </select>
+      onClear={() => {
+        main = null;
+      }}
+    />
     <button data-role="combo-assign" disabled={!entries.length} onclick={assign}>
       {assignLabel ?? t("Assign combo")}
     </button>
@@ -92,70 +96,67 @@
   .combo {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--s-3);
   }
+  /* A field to type into, so it looks like one. */
   .rec {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 18px;
-    border: 1px dashed var(--line-strong);
+    position: relative;
+    padding: var(--s-5);
     border-radius: var(--r-lg);
-    background: var(--card);
-    min-height: 80px;
-  }
-  .rec:hover {
-    background: var(--card);
-    border-color: var(--muted);
+    background: var(--field);
+    box-shadow: inset 0 0 0 1px var(--control-line);
   }
   .rec:focus {
-    outline: 2px solid var(--accent);
-    border-color: transparent;
+    outline: none;
+    box-shadow: var(--ring);
   }
   .preview {
-    font-size: 18px;
+    font-size: var(--fs-title);
     font-weight: 600;
   }
+  /* Below the centred text, which stays in place when a hint appears. */
   .rec small {
-    min-height: 18px;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--s-1);
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-note);
   }
   .rec small.bad {
     color: var(--bad);
   }
   .manual {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
     align-items: center;
-    font-size: 13px;
-    position: relative;
+    gap: var(--s-2);
   }
   .chip {
     display: inline-flex;
     align-items: center;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: var(--card);
+    justify-content: center;
+    min-width: var(--h-control);
+    height: var(--h-control);
+    padding: 0 var(--s-3);
+    border-radius: var(--r-md);
+    background: var(--control);
+    box-shadow: var(--cap);
+    font-size: var(--fs-control);
     cursor: pointer;
     user-select: none;
   }
   .chip:hover {
-    background: var(--card-on);
+    background: var(--control-hover);
   }
   .chip.on {
-    background: var(--card-on);
-    color: var(--accent-ink);
-    box-shadow: inset 0 0 0 1px var(--accent);
+    box-shadow: var(--ring);
   }
   .chip input {
     position: absolute;
-    opacity: 0;
     width: 0;
-    height: 0;
-    margin: 0;
+    opacity: 0;
   }
   .chip:focus-within {
     outline: 2px solid var(--accent);
