@@ -1,4 +1,4 @@
-import type { MacroStep, ApplicationTarget, KeyEntry } from "./keymap";
+import type { MacroStep } from "./keymap";
 import { entriesLabel, switchTo } from "./labels";
 import { t } from "../lib/i18n";
 
@@ -9,12 +9,9 @@ export type MacroStepKind = "keyboard" | "application" | "delay";
 export const stepKind = (s: MacroStep): MacroStepKind => Object.keys(s)[0] as MacroStepKind;
 
 export function stepLabel(step: MacroStep): string {
-  if ("keyboard" in step)
-    return entriesLabel((step as { keyboard: { _0: KeyEntry[] } }).keyboard._0);
-  if ("application" in step)
-    return switchTo((step as { application: { _0: ApplicationTarget } }).application._0.name);
-  const s = (step as { delay: { _0: number } }).delay._0;
-  return t("Wait {n} s", { n: s });
+  if ("keyboard" in step) return entriesLabel(step.keyboard._0);
+  if ("application" in step) return switchTo(step.application._0.name);
+  return t("Wait {n} s", { n: step.delay._0 });
 }
 
 export function macroProblems(name: string, steps: MacroStep[]): string[] {
@@ -29,12 +26,11 @@ export function macroProblems(name: string, steps: MacroStep[]): string[] {
   }
   steps.forEach((s, i) => {
     if ("delay" in s) {
-      const d = (s as { delay: { _0: number } }).delay._0;
+      const d = s.delay._0;
       if (!Number.isFinite(d) || d < 0.05 || d > 10)
         p.push(t("Step {n}: the wait must be 0.05–10 s", { n: i + 1 }));
     }
-    if ("keyboard" in s && !(s as { keyboard: { _0: KeyEntry[] } }).keyboard._0.length)
-      p.push(t("Step {n} has no keys", { n: i + 1 }));
+    if ("keyboard" in s && !s.keyboard._0.length) p.push(t("Step {n} has no keys", { n: i + 1 }));
   });
   return p;
 }

@@ -18,9 +18,7 @@
   // svelte-ignore state_referenced_locally
   const existing = findLibraryItem(draft, itemId);
   const target: ApplicationTarget | null =
-    existing && "application" in existing.action
-      ? (existing.action as { application: { _0: ApplicationTarget } }).application._0
-      : null;
+    existing && "application" in existing.action ? existing.action.application._0 : null;
   let name = $state(existing?.name ?? "");
   let cls = $state(target?.bundleIdentifier ?? "");
   let path = $state(target?.path ?? "");

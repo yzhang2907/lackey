@@ -1,27 +1,34 @@
 // Types mirroring Rust's HostKeymap one to one; the frontend only reads and writes this shape and does no semantic validation (that happens in Rust).
 export type KeyEntry = { type: number; code: number };
 export type ApplicationTarget = { bundleIdentifier: string; path: string; name: string };
-export type MacroStep =
-  | { keyboard: { _0: KeyEntry[] } }
-  | { application: { _0: ApplicationTarget } }
-  | { delay: { _0: number } };
 export type PointerDelta = { dx: number; dy: number };
 /** Wheel notches, in screen coordinates: positive dy is down, positive dx is right; 1–10 in each direction. */
 export type ScrollDelta = { dx: number; dy: number };
 export const MAX_SCROLL_NOTCHES = 10;
-export type HostAction =
-  | { keyboard: { _0: KeyEntry[] } }
-  | { application: { _0: ApplicationTarget } }
-  | { macro: { _0: MacroStep[] } }
-  | { library: { _0: string } }
-  | { momentaryLayer: { _0: number } }
-  | { toggleLayer: { _0: number } }
-  | { toLayer: { _0: number } }
-  | { oneShotLayer: { _0: number } }
-  | { pointerMove: { _0: PointerDelta } }
-  | { scroll: { _0: ScrollDelta } }
-  | { halo: { _0: string } }
-  | { [other: string]: unknown };
+/** Rust's enum encoding: `{ name: { _0: value } }`, with exactly one name. */
+type Tagged<Values> = { [K in keyof Values]: { [N in K]: { _0: Values[K] } } }[keyof Values];
+export type MacroStep = Tagged<{
+  keyboard: KeyEntry[];
+  application: ApplicationTarget;
+  delay: number;
+}>;
+/**
+ * The known actions. A keymap written by a newer version may hold others; they
+ * are kept as they are and shown as "Complex action".
+ */
+export type HostAction = Tagged<{
+  keyboard: KeyEntry[];
+  application: ApplicationTarget;
+  macro: MacroStep[];
+  library: string;
+  momentaryLayer: number;
+  toggleLayer: number;
+  toLayer: number;
+  oneShotLayer: number;
+  pointerMove: PointerDelta;
+  scroll: ScrollDelta;
+  halo: string;
+}>;
 export type Behavior = "hold" | "tap" | "burst" | "toggle";
 export type Gesture = "press" | "double" | "long";
 export const GESTURES: readonly Gesture[] = ["press", "double", "long"];
@@ -68,9 +75,6 @@ export type HostKeymap = {
 export function actionKind(a: HostAction): string {
   return Object.keys(a)[0] ?? "unknown";
 }
-export function actionValue<T = unknown>(a: HostAction): T {
-  return (a as any)[actionKind(a)]?._0 as T;
-}
 export function effectivePress(c: ControlActionMap): HostAction {
   return c.pressAction ?? { keyboard: { _0: c.press } };
 }
@@ -91,3 +95,9 @@ export const LAYER_ACTIONS = {
 } as const;
 export type LayerActionKind = keyof typeof LAYER_ACTIONS;
 export const isLayerAction = (a: HostAction): boolean => actionKind(a) in LAYER_ACTIONS;
+export const layerAction = (kind: LayerActionKind, layer: number): HostAction =>
+  ({ [kind]: { _0: layer } }) as HostAction;
+
+/** What identifies the app of a library item (see ApplicationTarget); empty for other items. */
+export const appIdOf = ({ action }: NamedHostAction): string =>
+  "application" in action ? action.application._0.bundleIdentifier : "";

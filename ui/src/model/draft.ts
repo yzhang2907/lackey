@@ -11,6 +11,7 @@ import type {
   NamedHostAction,
 } from "./keymap";
 import { CONTROL_NAMES } from "./labels";
+import { clone } from "../lib/clone";
 import { t, type Key } from "../lib/i18n";
 import { isLayerAction, isRotation } from "./keymap";
 
@@ -22,7 +23,6 @@ export type Draft = {
   dirty: boolean;
 };
 
-const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const GKEY = { press: "press", double: "doublePress", long: "longPress" } as const;
 const AKEY = {
   press: "pressAction",
@@ -141,8 +141,8 @@ const uninherit = (c: ControlActionMap, g: Gesture) => {
 export const assignEntries = (d: Draft, entries: KeyEntry[]) =>
   mutate(d, (_m, c, g) => {
     uninherit(c, g);
-    (c as any)[GKEY[g]] = entries;
-    delete (c as any)[AKEY[g]];
+    c[GKEY[g]] = entries;
+    delete c[AKEY[g]];
     return true;
   });
 export const assignAction = (d: Draft, action: HostAction) =>
@@ -151,23 +151,23 @@ export const assignAction = (d: Draft, action: HostAction) =>
     if (isLayerAction(action) && isRotation(d.selection.index)) return false;
     if ("momentaryLayer" in action && g === "double") return false;
     uninherit(c, g);
-    (c as any)[AKEY[g]] = action;
-    if (g !== "press") delete (c as any)[GKEY[g]];
+    c[AKEY[g]] = action;
+    if (g !== "press") delete c[GKEY[g]];
     return true;
   });
 export const clearGesture = (d: Draft) =>
   mutate(d, (_m, c, g) => {
     uninherit(c, g);
-    delete (c as any)[AKEY[g]];
+    delete c[AKEY[g]];
     if (g === "press") c.press = [{ type: 2, code: 0 }];
-    else delete (c as any)[GKEY[g]];
+    else delete c[GKEY[g]];
     return true;
   });
 export const setTransparent = (d: Draft) =>
   mutate(d, (_m, c, g) => {
     if (d.selection.layer === 0) return false;
-    delete (c as any)[AKEY[g]];
-    if (g !== "press") delete (c as any)[GKEY[g]];
+    delete c[AKEY[g]];
+    if (g !== "press") delete c[GKEY[g]];
     const set = new Set(c.inheritedGestures ?? []);
     set.add(GKEY[g]);
     c.inheritedGestures = (["press", "doublePress", "longPress"] as const).filter((k) =>
@@ -180,12 +180,12 @@ export const setBehavior = (d: Draft, b: Behavior) =>
     // Rotation has no release event and no "next press": neither hold nor toggle hold works (same as Rust's validation).
     if (isRotation(d.selection.index) && (b === "hold" || b === "toggle")) return false;
     if (g === "double" && b === "hold") return false;
-    (c as any)[BKEY[g]] = b;
+    c[BKEY[g]] = b;
     return true;
   });
 export const setTapCount = (d: Draft, n: number) =>
   mutate(d, (_m, c, g) => {
-    (c as any)[CKEY[g]] = Math.min(20, Math.max(2, Math.round(n)));
+    c[CKEY[g]] = Math.min(20, Math.max(2, Math.round(n)));
     return true;
   });
 
@@ -310,11 +310,7 @@ function actionReferences(
 
 /** What uses this halo: base-layer gesture actions, other halos' slots, and each layer's gesture actions. */
 export function haloReferences(map: HostKeymap, id: string): string[] {
-  return actionReferences(
-    map,
-    (a) => !!a && "halo" in a && (a as { halo: { _0: string } }).halo._0 === id,
-    true,
-  );
+  return actionReferences(map, (a) => !!a && "halo" in a && a.halo._0 === id, true);
 }
 
 export function deleteHalo(d: Draft, id: string): { draft: Draft; blockedBy: string[] } {
@@ -330,7 +326,7 @@ export function deleteHalo(d: Draft, id: string): { draft: Draft; blockedBy: str
 /** Actions allowed in a halo option: no library references, no layer switches, not this halo itself (same as Rust's Halo::validate). */
 export function haloActionAllowed(action: HostAction, editingId: string | null): boolean {
   if ("library" in action || isLayerAction(action)) return false;
-  if ("halo" in action && (action as { halo: { _0: string } }).halo._0 === editingId) return false;
+  if ("halo" in action && action.halo._0 === editingId) return false;
   return true;
 }
 
@@ -385,11 +381,7 @@ export function saveLibraryItem(
 
 /** What uses this library item: gesture actions on the base and other layers (halo options cannot reference the library, so they are not scanned). */
 export function libraryReferences(map: HostKeymap, id: string): string[] {
-  return actionReferences(
-    map,
-    (a) => !!a && "library" in a && (a as { library: { _0: string } }).library._0 === id,
-    false,
-  );
+  return actionReferences(map, (a) => !!a && "library" in a && a.library._0 === id, false);
 }
 
 export function deleteLibraryItem(d: Draft, id: string): { draft: Draft; blockedBy: string[] } {

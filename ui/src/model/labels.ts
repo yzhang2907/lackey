@@ -1,14 +1,8 @@
 import {
-  actionKind,
-  actionValue,
   LAYER_ACTIONS,
-  type LayerActionKind,
   type HostAction,
   type KeyEntry,
   type Halo,
-  type ApplicationTarget,
-  type PointerDelta,
-  type ScrollDelta,
   type NamedHostAction,
 } from "./keymap";
 import { t, type Key } from "../lib/i18n";
@@ -136,10 +130,10 @@ const arrows = ({ dx, dy }: { dx: number; dy: number }) =>
     .filter(Boolean)
     .join(" ");
 
-/** Display text of an action; `halos` / `library` are used to resolve references to names. */
 /** "Switch to X"; a template because Japanese puts the name first. */
 export const switchTo = (name: string) => t("Switch to {name}", { name });
 
+/** Display text of an action; `halos` / `library` are used to resolve references to names. */
 export function actionLabel(
   a: HostAction | null,
   entries?: KeyEntry[] | null,
@@ -147,35 +141,25 @@ export function actionLabel(
   library?: NamedHostAction[],
 ): string {
   if (!a) return entries ? entriesLabel(entries) : t("None");
-  switch (actionKind(a)) {
-    case "keyboard":
-      return entriesLabel(actionValue<KeyEntry[]>(a));
-    case "application":
-      return switchTo(actionValue<ApplicationTarget>(a).name);
-    case "macro":
-      return t("Macro ({n} steps)", { n: actionValue<unknown[]>(a).length });
-    case "library": {
-      const id = actionValue<string>(a);
-      const item = library?.find((i) => i.id === id);
-      if (!item) return `${t("Library")} ${String(id).slice(0, 8)}`;
-      if ("application" in item.action) return switchTo(item.name);
-      return t("Macro “{name}”", { name: item.name });
-    }
-    case "momentaryLayer":
-    case "toggleLayer":
-    case "toLayer":
-    case "oneShotLayer":
-      return `${LAYER_ACTIONS[actionKind(a) as LayerActionKind]}(${actionValue<number>(a)})`;
-    case "pointerMove":
-      return `${t("Pointer")} ${arrows(actionValue<PointerDelta>(a))}`;
-    case "scroll":
-      return `${t("Scroll")} ${arrows(actionValue<ScrollDelta>(a))}`;
-    case "halo": {
-      const id = actionValue<string>(a);
-      const name = halos?.find((h) => h.id === id)?.name ?? id;
-      return t("Halo “{name}”", { name });
-    }
-    default:
-      return t("Complex action");
+  if ("keyboard" in a) return entriesLabel(a.keyboard._0);
+  if ("application" in a) return switchTo(a.application._0.name);
+  if ("macro" in a) return t("Macro ({n} steps)", { n: a.macro._0.length });
+  if ("library" in a) {
+    const id = a.library._0;
+    const item = library?.find((i) => i.id === id);
+    if (!item) return `${t("Library")} ${id.slice(0, 8)}`;
+    if ("application" in item.action) return switchTo(item.name);
+    return t("Macro “{name}”", { name: item.name });
   }
+  if ("momentaryLayer" in a) return `${LAYER_ACTIONS.momentaryLayer}(${a.momentaryLayer._0})`;
+  if ("toggleLayer" in a) return `${LAYER_ACTIONS.toggleLayer}(${a.toggleLayer._0})`;
+  if ("toLayer" in a) return `${LAYER_ACTIONS.toLayer}(${a.toLayer._0})`;
+  if ("oneShotLayer" in a) return `${LAYER_ACTIONS.oneShotLayer}(${a.oneShotLayer._0})`;
+  if ("pointerMove" in a) return `${t("Pointer")} ${arrows(a.pointerMove._0)}`;
+  if ("scroll" in a) return `${t("Scroll")} ${arrows(a.scroll._0)}`;
+  if ("halo" in a) {
+    const id = a.halo._0;
+    return t("Halo “{name}”", { name: halos?.find((h) => h.id === id)?.name ?? id });
+  }
+  return t("Complex action");
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clone } from "../lib/clone";
   import { t } from "../lib/i18n";
   import { openWindows, windowName } from "../lib/windows.svelte";
   import type { WindowInfo } from "../lib/tauri";
@@ -22,7 +23,7 @@
     libraryItems,
     type Draft,
   } from "../model/draft";
-  import type { MacroStep, NamedHostAction, ApplicationTarget, KeyEntry } from "../model/keymap";
+  import { appIdOf, type KeyEntry, type MacroStep, type NamedHostAction } from "../model/keymap";
 
   /** Create / edit a macro in the library: step list on the left, add combos / apps / waits on the right. Written back to the draft in one go on save. */
   let {
@@ -33,9 +34,7 @@
   // svelte-ignore state_referenced_locally
   const existing = findLibraryItem(draft, itemId);
   const initialSteps: MacroStep[] =
-    existing && "macro" in existing.action
-      ? JSON.parse(JSON.stringify((existing.action as { macro: { _0: MacroStep[] } }).macro._0))
-      : [];
+    existing && "macro" in existing.action ? clone(existing.action.macro._0) : [];
   let name = $state(existing?.name ?? "");
   let steps = $state<MacroStep[]>(initialSteps);
   let selected = $state<number | null>(null);
@@ -45,8 +44,6 @@
   let blockedBy = $state<string[]>([]);
   const apps = $derived(draft.map ? libraryItems(draft.map, "application") : []);
   const ICON: Record<string, string> = { keyboard: "keyboard", application: "app", delay: "clock" };
-  const appClass = (a: NamedHostAction) =>
-    (a.action as { application: { _0: ApplicationTarget } }).application._0.bundleIdentifier;
 
   /** Insert a new step after the selected one (at the end if none is selected), and select it. */
   function add(step: MacroStep) {
@@ -56,14 +53,9 @@
     problems = [];
   }
   // Macro steps cannot reference the library, so copy the app's contents in.
-  const addApp = (a: NamedHostAction) =>
-    add({
-      application: {
-        _0: JSON.parse(
-          JSON.stringify((a.action as { application: { _0: ApplicationTarget } }).application._0),
-        ),
-      },
-    });
+  const addApp = ({ action }: NamedHostAction) => {
+    if ("application" in action) add({ application: clone(action.application) });
+  };
   const addWindow = (w: WindowInfo) =>
     add({
       application: {
@@ -149,7 +141,7 @@
       <h4>{t("App")}</h4>
       <div class="cards">
         {#each apps as a (a.id)}
-          <AppCard name={a.name} id={appClass(a)} data-add-app={a.id} onclick={() => addApp(a)} />
+          <AppCard name={a.name} id={appIdOf(a)} data-add-app={a.id} onclick={() => addApp(a)} />
         {/each}
         {#each windows.list as w (w.class)}
           <AppCard

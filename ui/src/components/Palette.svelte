@@ -8,7 +8,9 @@
   import { CATEGORIES, type CategoryId } from "../model/codes";
   import { CONTROL_NAMES } from "../model/labels";
   import {
+    appIdOf,
     isRotation,
+    layerAction,
     LAYER_ACTIONS,
     MAX_SCROLL_NOTCHES,
     type Behavior,
@@ -56,11 +58,6 @@
     onEditMacro?: (id: string | null) => void;
     crumb?: string;
   } = $props();
-  const appClass = (item: NamedHostAction) =>
-    "application" in item.action
-      ? (item.action as { application: { _0: { bundleIdentifier: string } } }).application._0
-          .bundleIdentifier
-      : "";
   const actionMode = $derived(mode === "action");
   const emitEntries = (entries: KeyEntry[]) => {
     if (actionMode) onAction?.({ keyboard: { _0: entries } });
@@ -238,8 +235,7 @@
                 {#each row.targets as l}<button
                     disabled={moBlocked(row.kind)}
                     title={moBlocked(row.kind) ? t("MO cannot go on a double press") : undefined}
-                    onclick={() =>
-                      (draft = assignAction(draft, { [row.kind]: { _0: l } } as HostAction))}
+                    onclick={() => (draft = assignAction(draft, layerAction(row.kind, l)))}
                   >
                     {LAYER_ACTIONS[row.kind]}({l})
                   </button>{/each}
@@ -293,7 +289,7 @@
               kind={category}
               id={item.id}
               name={item.name}
-              title={category === "app" ? appClass(item) : undefined}
+              title={category === "app" ? appIdOf(item) : undefined}
               onPick={() =>
                 actionMode
                   ? emitAction(item.action)

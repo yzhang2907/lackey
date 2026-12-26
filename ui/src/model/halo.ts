@@ -1,4 +1,5 @@
 import type { Halo, HostAction } from "./keymap";
+import { clone } from "../lib/clone";
 import { t } from "../lib/i18n";
 
 /** One slot in the editor; a null `action` means an empty slot (not written to the config). */
@@ -9,7 +10,7 @@ const empty = (): Slot => ({ label: "", action: null });
 export function slotsFrom(halo: Halo | null): Slot[] {
   const slots = Array.from({ length: SLOT_COUNT }, empty);
   halo?.options.slice(0, SLOT_COUNT).forEach((o, i) => {
-    slots[i] = { label: o.label, action: JSON.parse(JSON.stringify(o.action)) };
+    slots[i] = { label: o.label, action: clone(o.action) };
   });
   return slots;
 }
