@@ -267,120 +267,6 @@ pub fn parse_version(frame: &[u8]) -> Result<Version, Error> {
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn sample_lighting() -> Vec<u8> {
-        // Sample from olanzi's docs: `00 00 02 07 02 | 0a 02 07 02 02 | 0a 02 07 02 01 | 0a 02 07
-        // 02 00` preceded by `81 0b 88 11 00 00 mode brightness`
-        let mut f = vec![0x81, 0x0B, 0x88, 0x11, 0, 0, 1, 10];
-        f.extend_from_slice(&[
-            0, 0, 2, 7, 2, 0x0a, 2, 7, 2, 2, 0x0a, 2, 7, 2, 1, 0x0a, 2, 7, 2, 0,
-        ]);
-        f
-    }
-
-    #[test]
-    fn lighting_round_trip_and_write_masks() {
-        let frame = sample_lighting();
-        let lighting = parse_lighting(&frame).unwrap();
-        assert_eq!((lighting.mode, lighting.brightness), (1, 10));
-        assert_eq!(lighting.lights[1].kind, 0x0a);
-        assert_eq!(lighting.lights[3].always_on_brightness, 0);
-        let mut desired = lighting.clone();
-        desired.brightness = 15;
-        desired.lights[0].kind = 2;
-        desired.lights[3].always_on_brightness = 5;
-        let writes = lighting_writes(&desired, &lighting).unwrap();
-        assert_eq!(writes.len(), 3);
-        // Order: mode, all-on brightness, then light by light in index order (breathe brightness,
-        // solid brightness, effect).
-        assert_eq!(&writes[0][..6], &[1, 0x0B, 0x88, 4, 2, 0]);
-        assert_eq!(&writes[1][..6], &[1, 0x0B, 0x88, 4, 4, 0]);
-        assert_eq!(&writes[2][..6], &[1, 0x0B, 0x88, 4, 0x40, 3]);
-        assert_eq!(writes[0].len(), 28);
-        let mut ack = writes[2].clone();
-        ack[0] = 0x81;
-        ack[3] = 0x14;
-        assert!(matches_lighting_write_reply(&ack, &writes[2]));
-        ack[8 + 5 * 3 + 4] = 9;
-        assert!(!matches_lighting_write_reply(&ack, &writes[2]));
-        let mut bad = lighting.clone();
-        bad.brightness = 21;
-        assert_eq!(lighting_writes(&bad, &lighting), Err(Error::InvalidFrame));
-        bad = lighting.clone();
-        bad.lights[2].kind = 3;
-        assert_eq!(lighting_writes(&bad, &lighting), Err(Error::InvalidFrame));
-        let mut breathe = lighting.clone();
-        breathe.lights[2].kind = 2;
-        assert_eq!(lighting_writes(&breathe, &lighting).unwrap().len(), 1);
-        // The work time is writable (mask 0x08, measured by vibed); breathe parameters still must
-        // not be changed.
-        let mut longer = lighting.clone();
-        longer.lights[0].work_time = 255;
-        let w = lighting_writes(&longer, &lighting).unwrap();
-        assert_eq!(w.len(), 1);
-        assert_eq!(&w[0][..6], &[1, 0x0B, 0x88, 4, 0x08, 0]);
-        assert_eq!(
-            lighting_write_frame(&longer, 0x08, 0),
-            w[0],
-            "a frame built on its own matches the minimal-difference sequence"
-        );
-        assert_eq!(
-            lighting_write_frame(&longer, 4, 3)[..6],
-            [1, 0x0B, 0x88, 4, 4, 3]
-        );
-        let mut ack = w[0].clone();
-        ack[0] = 0x81;
-        ack[3] = 0x14;
-        assert!(matches_lighting_write_reply(&ack, &w[0]));
-        bad = lighting.clone();
-        bad.lights[0].breathe_level = 9;
-        assert_eq!(lighting_writes(&bad, &lighting), Err(Error::InvalidFrame));
-        assert_eq!(parse_lighting(&frame[..27]), Err(Error::InvalidFrame));
-    }
-
-    #[test]
-    fn noise_reduction_and_versions() {
-        let nr = parse_noise_reduction(&[0x81, 1, 0x90, 0x11, 0, 0x64, 0, 0x64]).unwrap();
-        assert_eq!(nr.raw, [0, 0x64, 0, 0x64]);
-        assert_eq!(
-            parse_version(&[0x81, 4, 4, 0x11, 4, 4, 2, 0])
-                .unwrap()
-                .to_string(),
-            "4.4.2"
-        );
-        assert_eq!(
-            parse_version(&[0x06, 2, 3, 0x11, 0, 0, 4, 4, 2]).unwrap(),
-            Version(4, 4, 2)
-        );
-        assert_eq!(
-            parse_version(&[0x06, 2, 3, 0x11, 0, 0, 0]),
-            Err(Error::InvalidFrame)
-        );
-        assert_eq!(
-            parse_version(&[0x81, 1, 2, 0x11, 4, 4, 2]),
-            Err(Error::InvalidFrame)
-        );
-    }
-
-    #[test]
-    fn full_version_replies_from_fw_4_6_3() {
-        // Replies from real hardware (receiver and key unit both on 4.6.3).
-        let receiver = [
-            0x06, 0x02, 0x03, 0x11, 0x41, 0x00, 0x00, 0x16, 0x28, 0x00, 0x04, 0x06, 0x03, 0x26,
-            0x09, 0x29, 0x09, 0x10,
-        ];
-        let key_unit = [
-            0x81, 0x04, 0x04, 0x11, 0x41, 0x00, 0x00, 0x28, 0x28, 0x01, 0x04, 0x06, 0x03, 0x26,
-            0x09, 0x29, 0x09, 0x10,
-        ];
-        assert_eq!(parse_version(&receiver).unwrap(), Version(4, 6, 3));
-        assert_eq!(parse_version(&key_unit).unwrap(), Version(4, 6, 3));
-    }
-}
-
 // ---- Power and microphone (from vibed's recovery of the Studio SDK; writes are verified by
 // reading back, not by relying on the acknowledgement format) ----
 
@@ -549,5 +435,119 @@ mod power_tests {
             Some((NOTICE_LINK, 1))
         );
         assert_eq!(parse_state_notice(&[0x0B, 0x7B, 0]), None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_lighting() -> Vec<u8> {
+        // Sample from olanzi's docs: `00 00 02 07 02 | 0a 02 07 02 02 | 0a 02 07 02 01 | 0a 02 07
+        // 02 00` preceded by `81 0b 88 11 00 00 mode brightness`
+        let mut f = vec![0x81, 0x0B, 0x88, 0x11, 0, 0, 1, 10];
+        f.extend_from_slice(&[
+            0, 0, 2, 7, 2, 0x0a, 2, 7, 2, 2, 0x0a, 2, 7, 2, 1, 0x0a, 2, 7, 2, 0,
+        ]);
+        f
+    }
+
+    #[test]
+    fn lighting_round_trip_and_write_masks() {
+        let frame = sample_lighting();
+        let lighting = parse_lighting(&frame).unwrap();
+        assert_eq!((lighting.mode, lighting.brightness), (1, 10));
+        assert_eq!(lighting.lights[1].kind, 0x0a);
+        assert_eq!(lighting.lights[3].always_on_brightness, 0);
+        let mut desired = lighting.clone();
+        desired.brightness = 15;
+        desired.lights[0].kind = 2;
+        desired.lights[3].always_on_brightness = 5;
+        let writes = lighting_writes(&desired, &lighting).unwrap();
+        assert_eq!(writes.len(), 3);
+        // Order: mode, all-on brightness, then light by light in index order (breathe brightness,
+        // solid brightness, effect).
+        assert_eq!(&writes[0][..6], &[1, 0x0B, 0x88, 4, 2, 0]);
+        assert_eq!(&writes[1][..6], &[1, 0x0B, 0x88, 4, 4, 0]);
+        assert_eq!(&writes[2][..6], &[1, 0x0B, 0x88, 4, 0x40, 3]);
+        assert_eq!(writes[0].len(), 28);
+        let mut ack = writes[2].clone();
+        ack[0] = 0x81;
+        ack[3] = 0x14;
+        assert!(matches_lighting_write_reply(&ack, &writes[2]));
+        ack[8 + 5 * 3 + 4] = 9;
+        assert!(!matches_lighting_write_reply(&ack, &writes[2]));
+        let mut bad = lighting.clone();
+        bad.brightness = 21;
+        assert_eq!(lighting_writes(&bad, &lighting), Err(Error::InvalidFrame));
+        bad = lighting.clone();
+        bad.lights[2].kind = 3;
+        assert_eq!(lighting_writes(&bad, &lighting), Err(Error::InvalidFrame));
+        let mut breathe = lighting.clone();
+        breathe.lights[2].kind = 2;
+        assert_eq!(lighting_writes(&breathe, &lighting).unwrap().len(), 1);
+        // The work time is writable (mask 0x08, measured by vibed); breathe parameters still must
+        // not be changed.
+        let mut longer = lighting.clone();
+        longer.lights[0].work_time = 255;
+        let w = lighting_writes(&longer, &lighting).unwrap();
+        assert_eq!(w.len(), 1);
+        assert_eq!(&w[0][..6], &[1, 0x0B, 0x88, 4, 0x08, 0]);
+        assert_eq!(
+            lighting_write_frame(&longer, 0x08, 0),
+            w[0],
+            "a frame built on its own matches the minimal-difference sequence"
+        );
+        assert_eq!(
+            lighting_write_frame(&longer, 4, 3)[..6],
+            [1, 0x0B, 0x88, 4, 4, 3]
+        );
+        let mut ack = w[0].clone();
+        ack[0] = 0x81;
+        ack[3] = 0x14;
+        assert!(matches_lighting_write_reply(&ack, &w[0]));
+        bad = lighting.clone();
+        bad.lights[0].breathe_level = 9;
+        assert_eq!(lighting_writes(&bad, &lighting), Err(Error::InvalidFrame));
+        assert_eq!(parse_lighting(&frame[..27]), Err(Error::InvalidFrame));
+    }
+
+    #[test]
+    fn noise_reduction_and_versions() {
+        let nr = parse_noise_reduction(&[0x81, 1, 0x90, 0x11, 0, 0x64, 0, 0x64]).unwrap();
+        assert_eq!(nr.raw, [0, 0x64, 0, 0x64]);
+        assert_eq!(
+            parse_version(&[0x81, 4, 4, 0x11, 4, 4, 2, 0])
+                .unwrap()
+                .to_string(),
+            "4.4.2"
+        );
+        assert_eq!(
+            parse_version(&[0x06, 2, 3, 0x11, 0, 0, 4, 4, 2]).unwrap(),
+            Version(4, 4, 2)
+        );
+        assert_eq!(
+            parse_version(&[0x06, 2, 3, 0x11, 0, 0, 0]),
+            Err(Error::InvalidFrame)
+        );
+        assert_eq!(
+            parse_version(&[0x81, 1, 2, 0x11, 4, 4, 2]),
+            Err(Error::InvalidFrame)
+        );
+    }
+
+    #[test]
+    fn full_version_replies_from_fw_4_6_3() {
+        // Replies from real hardware (receiver and key unit both on 4.6.3).
+        let receiver = [
+            0x06, 0x02, 0x03, 0x11, 0x41, 0x00, 0x00, 0x16, 0x28, 0x00, 0x04, 0x06, 0x03, 0x26,
+            0x09, 0x29, 0x09, 0x10,
+        ];
+        let key_unit = [
+            0x81, 0x04, 0x04, 0x11, 0x41, 0x00, 0x00, 0x28, 0x28, 0x01, 0x04, 0x06, 0x03, 0x26,
+            0x09, 0x29, 0x09, 0x10,
+        ];
+        assert_eq!(parse_version(&receiver).unwrap(), Version(4, 6, 3));
+        assert_eq!(parse_version(&key_unit).unwrap(), Version(4, 6, 3));
     }
 }

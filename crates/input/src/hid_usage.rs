@@ -129,30 +129,6 @@ pub fn linux_keycode(usage: u8) -> Option<u16> {
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_allowed_device_code_except_no_action_has_a_linux_key() {
-        for code in 0u8..=255 {
-            let allowed = lackey_proto::keyconfig::is_allowed_keyboard_code(code);
-            match (allowed, linux_keycode(code)) {
-                (true, None) => {
-                    assert_eq!(code, 0, "allowed keycode 0x{code:02X} has no Linux mapping")
-                }
-                (false, Some(_)) => {
-                    panic!("keycode 0x{code:02X} is not allowed and should have no mapping")
-                }
-                _ => {}
-            }
-        }
-        assert_eq!(linux_keycode(0x28), Some(28));
-        assert_eq!(linux_keycode(0x68), Some(183));
-        assert_eq!(linux_keycode(0xE3), Some(125));
-    }
-}
-
 /// HID usage ID → macOS virtual keycode (`CGKeyCode`). From olanzi's `MacKeyEmitter.virtualKey`;
 /// `0x01` maps to Fn (0x3F), and F21–F24 have no corresponding key.
 pub fn macos_keycode(usage: u8) -> Option<u16> {
@@ -271,5 +247,29 @@ mod platform_tests {
             assert!(windows_vk(code).is_some(), "0x{code:02X}");
             assert!(macos_keycode(code).is_some(), "0x{code:02X}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_allowed_device_code_except_no_action_has_a_linux_key() {
+        for code in 0u8..=255 {
+            let allowed = lackey_proto::keyconfig::is_allowed_keyboard_code(code);
+            match (allowed, linux_keycode(code)) {
+                (true, None) => {
+                    assert_eq!(code, 0, "allowed keycode 0x{code:02X} has no Linux mapping")
+                }
+                (false, Some(_)) => {
+                    panic!("keycode 0x{code:02X} is not allowed and should have no mapping")
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(linux_keycode(0x28), Some(28));
+        assert_eq!(linux_keycode(0x68), Some(183));
+        assert_eq!(linux_keycode(0xE3), Some(125));
     }
 }

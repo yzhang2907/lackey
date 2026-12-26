@@ -407,6 +407,54 @@ impl NamedHostAction {
     }
 }
 
+/// One option in a halo menu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HaloOption {
+    /// Display text.
+    pub label: String,
+    /// Action to run when chosen; may be another halo.
+    pub action: HostAction,
+}
+
+/// A halo menu: at most eight options; turn the knob to select, press it to confirm.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Halo {
+    /// Identifier, unique within the config.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    pub options: Vec<HaloOption>,
+}
+
+impl Halo {
+    /// Maximum number of options per halo.
+    pub const MAX_OPTIONS: usize = 8;
+
+    /// The identifier and name are non-empty and at most 80 characters; 1–8 options, each with a
+    /// valid action that is not a library reference or any layer switch.
+    pub fn validate(&self) -> Result<(), Error> {
+        let text_ok =
+            |t: &str| !t.trim().is_empty() && t.chars().count() <= 80 && !t.contains('\0');
+        if !text_ok(&self.id)
+            || !text_ok(&self.name)
+            || self.options.is_empty()
+            || self.options.len() > Self::MAX_OPTIONS
+        {
+            return Err(Error::InvalidHalo);
+        }
+        for option in &self.options {
+            if !text_ok(&option.label) {
+                return Err(Error::InvalidHalo);
+            }
+            if matches!(option.action, HostAction::Library(_)) || option.action.is_layer_switch() {
+                return Err(Error::InvalidHalo);
+            }
+            option.action.validate()?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -525,53 +573,5 @@ mod tests {
         assert_eq!(bad.validate(), Err(Error::DuplicateLibraryEntry));
         assert!(is_uuid("123E4567-E89B-12D3-A456-426614174000"));
         assert!(!is_uuid("123e4567e89b12d3a456426614174000"));
-    }
-}
-
-/// One option in a halo menu.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct HaloOption {
-    /// Display text.
-    pub label: String,
-    /// Action to run when chosen; may be another halo.
-    pub action: HostAction,
-}
-
-/// A halo menu: at most eight options; turn the knob to select, press it to confirm.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Halo {
-    /// Identifier, unique within the config.
-    pub id: String,
-    /// Display name.
-    pub name: String,
-    pub options: Vec<HaloOption>,
-}
-
-impl Halo {
-    /// Maximum number of options per halo.
-    pub const MAX_OPTIONS: usize = 8;
-
-    /// The identifier and name are non-empty and at most 80 characters; 1–8 options, each with a
-    /// valid action that is not a library reference or any layer switch.
-    pub fn validate(&self) -> Result<(), Error> {
-        let text_ok =
-            |t: &str| !t.trim().is_empty() && t.chars().count() <= 80 && !t.contains('\0');
-        if !text_ok(&self.id)
-            || !text_ok(&self.name)
-            || self.options.is_empty()
-            || self.options.len() > Self::MAX_OPTIONS
-        {
-            return Err(Error::InvalidHalo);
-        }
-        for option in &self.options {
-            if !text_ok(&option.label) {
-                return Err(Error::InvalidHalo);
-            }
-            if matches!(option.action, HostAction::Library(_)) || option.action.is_layer_switch() {
-                return Err(Error::InvalidHalo);
-            }
-            option.action.validate()?;
-        }
-        Ok(())
     }
 }
