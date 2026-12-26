@@ -20,15 +20,14 @@ describe("Settings page", () => {
     app = mount(Settings, { target: document.body, props: { snapshot } });
     await settle();
     const text = document.body.textContent ?? "";
-    expect(text).toContain("4.4.2 / 4.4.2");
-    expect(text).toContain("Key unit online");
+    expect(text).toContain("Key unit4.4.2Receiver4.4.2");
+    expect(text).not.toContain("Connection help");
     expect(text).toContain("/tmp/keymap.json");
-    expect(text).toContain("Lackey 0.1.0");
     expect(q<HTMLSelectElement>("select[data-role=idle]").value).toBe("5");
     expect(q<HTMLSelectElement>("select[data-role=sleep]").value).toBe("3600");
     expect(q<HTMLSelectElement>("select[data-role=standby]").value).toBe("300");
   });
-  it("writes global lighting unless layer backlight owns the lights", async () => {
+  it("writes global lighting and keeps all three modes available", async () => {
     setLang("en");
     const spy = vi.spyOn(api, "setLighting");
     app = mount(Settings, { target: document.body, props: { snapshot } });
@@ -42,12 +41,9 @@ describe("Settings page", () => {
     range.value = "7"; range.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
     expect(spy.mock.calls[1]![0].brightness).toBe(7);
-    unmount(app); app = undefined; document.body.innerHTML = "";
-    app = mount(Settings, { target: document.body, props: { snapshot, hasBacklight: true } });
-    await settle();
-    // The three mode buttons still work with a layer backlight: Off / All on are master switches, and only Work lets the layer backlight take effect.
+    // Off / All on are master switches; only Work lets the layer backlight take effect.
     expect(q<HTMLButtonElement>("button[data-light-mode='0']").disabled).toBe(false);
-    expect(document.body.textContent).toContain("Off / All on ignore it");
+    expect(q<HTMLButtonElement>("button[data-light-mode='2']").title).toContain("layer backlight");
   });
   it("writes power and noise settings; the mic state is read-only", async () => {
     setLang("en");
@@ -93,7 +89,7 @@ describe("Settings page", () => {
     expect(document.body.textContent).toContain("Enter");
     q<HTMLButtonElement>("button[data-role=write-device]").click();
     await settle();
-    expect(document.body.textContent).toContain("Control 0: written");
+    expect(document.body.textContent).toContain("Top key: written");
   });
   it("writes halo and close-to-tray settings through the bridge", async () => {
     setLang("en");
@@ -164,6 +160,7 @@ describe("Settings page", () => {
     unmount(app); app = undefined; document.body.innerHTML = "";
     app = mount(Settings, { target: document.body, props: { snapshot: { ...snapshot, connected: false } } });
     await settle();
+    expect(document.body.textContent).toContain("Connection help");
     expect(q<HTMLInputElement>("input[data-role=noise]").disabled).toBe(true);
     expect(q<HTMLSelectElement>("select[data-role=sleep]").disabled).toBe(true);
     expect(q<HTMLButtonElement>("button[data-light-mode='1']").disabled).toBe(true);

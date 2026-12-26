@@ -52,7 +52,7 @@
     emitAction({ scroll: { _0: { dx: dx * n, dy: dy * n } } });
   };
 
-  // Whether the keycap area on the right can scroll further down: if so, show the fade + hint at the bottom.
+  // Whether the keycap area on the right can scroll further down: if so, show the fade at the bottom.
   let pal = $state<HTMLDivElement | null>(null);
   let more = $state(false);
   const updateMore = () => { if (pal) more = pal.scrollHeight - pal.scrollTop - pal.clientHeight > 4; };
@@ -80,7 +80,7 @@
   <div class="pal" bind:this={pal} onscroll={updateMore}>
     <div class="head">
       <span class="crumb">{actionMode ? crumb ?? "" : `${t(CONTROL_NAMES[sel.index] ?? "")} › ${t(gestureName[sel.gesture] ?? "")}`}</span>
-      {#if !actionMode}<span class="quick">{#if sel.layer !== 0}<button class="ghost" title={t("Transparent")} onclick={() => (draft = setTransparent(draft))}>▽</button>{/if}<button class="ghost" title={`${t("No action")} / ${t("Disable gesture")}`} onclick={() => (draft = clearGesture(draft))}>⊠</button></span>{/if}
+      {#if !actionMode}<span class="quick">{#if sel.layer !== 0}<button class="ghost" onclick={() => (draft = setTransparent(draft))}>{t("Transparent")}</button>{/if}<button class="ghost" onclick={() => (draft = clearGesture(draft))}>{t("Clear")}</button></span>{/if}
       {#if !actionMode}<div class="mode"><OutputModeSegment {behavior} {count} allowHold={!rotation && sel.gesture !== "double"} allowToggle={!rotation} onBehavior={(b) => (draft = setBehavior(draft, b))} onCount={(n) => (draft = setTapCount(draft, n))} /></div>{/if}
     </div>
     {#if cat.keycaps}
@@ -112,39 +112,35 @@
       </div>
     {:else if category === "halo"}
       <div class="cards">
-        {#each visibleHalos as h, i}
+        {#each visibleHalos as h (h.id)}
           <div class="item halo">
-            <button class="pick" onclick={() => emitAction({ halo: { _0: h.id } })}><small><Icon name="halo" size={11} /> H{i}</small>{h.name}</button>
-            {#if onEditHalo}<button class="edit" data-edit-halo={h.id} title={t("Edit halo")} onclick={() => onEditHalo?.(h.id)}>✎</button>{/if}
+            <button class="pick" onclick={() => emitAction({ halo: { _0: h.id } })}>{h.name}</button>
+            {#if onEditHalo}<button class="edit" data-edit-halo={h.id} title={t("Edit halo")} aria-label={t("Edit halo")} onclick={() => onEditHalo?.(h.id)}><Icon name="edit" size={14} /></button>{/if}
           </div>
         {/each}
-        {#if onEditHalo}<button class="item new" onclick={() => onEditHalo?.(null)}>＋ {t("New halo")}</button>{/if}
+        {#if onEditHalo}<button class="item new" onclick={() => onEditHalo?.(null)}><span><Icon name="plus" size={14} /> {t("New halo")}</span></button>{/if}
       </div>
     {:else if category === "combo"}
       <ComboRecorder onAssign={emitEntries} />
     {:else if category === "app" || category === "macro"}
       {@const items = category === "app" ? apps : macros}
       {@const edit = category === "app" ? onEditApp : onEditMacro}
-      {@const letter = category === "app" ? "A" : "M"}
       {@const newLabel = category === "app" ? t("Add app") : t("New macro")}
       <div class="cards">
         {#each items as item (item.id)}
           <div class="item lib">
-            <button class="pick" onclick={() => (actionMode ? emitAction(item.action) : (draft = assignAction(draft, { library: { _0: item.id } })))}>
-              <small>{letter}{item.slot}</small>{item.name}
-              {#if category === "app"}<small class="sub">{appClass(item)}</small>{/if}
+            <button class="pick" title={category === "app" ? appClass(item) : undefined} onclick={() => (actionMode ? emitAction(item.action) : (draft = assignAction(draft, { library: { _0: item.id } })))}>
+              {item.name}
             </button>
-            {#if edit}<button class="edit" data-edit-app={category === "app" ? item.id : undefined} data-edit-macro={category === "macro" ? item.id : undefined} title={t("Edit")} onclick={() => edit?.(item.id)}>✎</button>{/if}
+            {#if edit}<button class="edit" data-edit-app={category === "app" ? item.id : undefined} data-edit-macro={category === "macro" ? item.id : undefined} title={t("Edit")} aria-label={t("Edit")} onclick={() => edit?.(item.id)}><Icon name="edit" size={14} /></button>{/if}
           </div>
         {/each}
-        {#if edit}<button class="item new" data-role={category === "app" ? "new-app" : "new-macro"} onclick={() => edit?.(null)}>＋ {newLabel}</button>{/if}
+        {#if edit}<button class="item new" data-role={category === "app" ? "new-app" : "new-macro"} onclick={() => edit?.(null)}><span><Icon name="plus" size={14} /> {newLabel}</span></button>{/if}
         {#if !items.length && !edit}<span class="muted">{t("Nothing here yet")}</span>{/if}
       </div>
-    {:else}
-      <span class="muted">{t("Not available in this build yet")}</span>
     {/if}
   </div>
-  {#if more}<div class="more" aria-hidden="true"><span>⌄ {t("Scroll down for more")}</span></div>{/if}
+  {#if more}<div class="more" aria-hidden="true"></div>{/if}
   </div>
 </section>
 
@@ -155,7 +151,7 @@
   .cats:hover { scrollbar-color: var(--line-strong) transparent; }
   .palwrap { position: relative; min-height: 0; display: flex; flex-direction: column; }
   .pal { overflow-y: auto; min-height: 0; flex: 1; }
-  .more { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--bg) 70%); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; color: var(--muted); font-size: 12px; }
+  .more { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--bg)); }
   .cats button { text-align: left; background: none; padding: 3px 8px; color: var(--text-2); border-radius: var(--r-sm); font-size: 13px; display: flex; align-items: center; gap: 8px; line-height: 1.3; }
   /* Icons are inline SVG and stay out of textContent (tests and accessible names go by the text). */
   .cats button :global(.icon) { color: var(--muted); }
@@ -172,14 +168,12 @@
   .cards { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .cards button { min-width: 86px; height: 44px; }
   .cards .item { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 150px; height: 60px; }
-  .cards .item small { color: var(--muted); font-family: var(--mono); font-size: 11px; }
   .cards .item.halo, .cards .item.lib { flex-direction: row; align-items: stretch; padding: 0; gap: 0; overflow: hidden; }
   .cards .item.halo .pick, .cards .item.lib .pick { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 0; min-width: 0; height: 100%; }
   .cards .item.halo .edit, .cards .item.lib .edit { width: 32px; min-width: 0; height: 100%; border-radius: 0; background: var(--card-on); padding: 0; }
   .cards .item.lib { height: auto; min-height: 60px; }
   .cards .item.lib .edit { height: auto; align-self: stretch; }
   .cards .item.lib .pick { padding: 6px 10px; }
-  .cards .item.lib .sub { font-size: 11px; opacity: .7; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cards .item.new { border: 1px dashed var(--muted); background: transparent; color: var(--muted); justify-content: center; }
   .cards.scroll { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
   .cards.scroll input { width: 56px; }

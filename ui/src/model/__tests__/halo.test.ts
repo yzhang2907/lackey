@@ -26,9 +26,9 @@ describe("halo editor model", () => {
     expect(all()).toEqual(["Name is required", "At least one option is required", "Name must be 80 characters or fewer", "Slot 3 has an action but no name", "The name of slot 4 must be 80 characters or fewer"]);
     try {
       setLang("zh");
-      expect(all()).toEqual(["名称不能为空", "至少要有一个选项", "名称不能超过 80 字", "槽位 3 有动作但没有名字", "槽位 4 的名字不能超过 80 字"]);
+      expect(all()).toEqual(["名称不能为空", "至少要有一个选项", "名称不能超过 80 字", "槽位 3 有动作但没有名称", "槽位 4 的名称不能超过 80 字"]);
       setLang("ja");
-      expect(all()).toEqual(["名前は必須です", "選択肢が 1 つ以上必要です", "名前は 80 文字以内にしてください", "スロット 3 にアクションがありますが、名前がありません", "スロット 4 の名前は 80 文字以内にしてください"]);
+      expect(all()).toEqual(["名前は必須です", "選択肢が 1 つ以上必要です", "名前は 80 文字以内にしてください", "スロット 3 には動作がありますが、名前がありません", "スロット 4 の名前は 80 文字以内にしてください"]);
     } finally { setLang("en"); }
     expect(haloProblems("ok", [{ label: "a", action: kb(4) }, ...empty.slice(1)])).toEqual([]);
   });

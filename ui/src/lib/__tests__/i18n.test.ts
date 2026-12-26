@@ -40,11 +40,11 @@ describe("i18n", () => {
     } finally { setLang("en"); }
   });
   it("keeps strings apart that differ only outside English", () => {
-    const keys = ["Off (all lights)", "Off (one light)", "Off (switch)"];
+    const keys = ["Off (all lights)", "Off (one light)"];
     try {
-      setLang("en"); expect(keys.map((k) => t(k))).toEqual(["Off", "Off", "Off"]);
-      setLang("zh"); expect(keys.map((k) => t(k))).toEqual(["全灭", "关", "已关闭"]);
-      setLang("ja"); expect(keys.map((k) => t(k))).toEqual(["全消灯", "消灯", "オフ"]);
+      setLang("en"); expect(keys.map((k) => t(k))).toEqual(["Off", "Off"]);
+      setLang("zh"); expect(keys.map((k) => t(k))).toEqual(["全灭", "关"]);
+      setLang("ja"); expect(keys.map((k) => t(k))).toEqual(["全消灯", "消灯"]);
     } finally { setLang("en"); }
   });
   it("fills placeholders, leaving braces and dollar signs in values alone", () => {

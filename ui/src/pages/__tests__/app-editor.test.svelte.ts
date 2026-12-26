@@ -22,9 +22,8 @@ describe("APP editor", () => {
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    byText("APP")!.click();
+    byText("App")!.click();
     flushSync();
-    expect(document.body.textContent).not.toContain("Not available in this build yet");
     (document.querySelector("[data-role=new-app]") as HTMLButtonElement).click();
     await tick(); await tick();
     flushSync();
@@ -41,14 +40,14 @@ describe("APP editor", () => {
     expect(lib[0]!.action).toEqual({ application: { _0: { bundleIdentifier: "google-chrome", path: "/usr/bin/google-chrome", name: "Chrome" } } });
     expect(draft.v.map!.controls[0]!.pressAction).toEqual({ library: { _0: lib[0]!.id } });
     expect(document.querySelector("[role=dialog]")).toBeNull();
-    expect(document.body.textContent).toContain("A0");
+    expect((document.querySelector(".item.lib .pick") as HTMLElement).title).toBe("google-chrome");
   });
   it("validates and blocks deleting a referenced app", async () => {
     setLang("en");
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    byText("APP")!.click(); flushSync();
+    byText("App")!.click(); flushSync();
     (document.querySelector("[data-role=new-app]") as HTMLButtonElement).click();
     await tick(); flushSync();
     byText("Done")!.click(); flushSync();
@@ -71,7 +70,7 @@ describe("APP editor", () => {
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    byText("APP")!.click(); flushSync();
+    byText("App")!.click(); flushSync();
     (document.querySelector("[data-role=new-app]") as HTMLButtonElement).click();
     await tick(); flushSync();
     setInput(document.querySelector("input[data-role=app-name]") as HTMLInputElement, "x".repeat(90));
@@ -86,7 +85,7 @@ describe("APP editor", () => {
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    byText("APP")!.click(); flushSync();
+    byText("App")!.click(); flushSync();
     (document.querySelector("[data-role=new-app]") as HTMLButtonElement).click();
     await tick(); await tick(); flushSync();
     expect(document.body.textContent).toContain("Wayland session");

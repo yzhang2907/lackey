@@ -64,7 +64,7 @@
   <section class="stage">
     <div class="side left">
       <div class="knobs end"><KnobLabel index={5} label={actionLabel(effectivePress(ctl(5)), null, halos, library)} selected={sel.index === 5} onPick={() => pick(5, "press")} /></div>
-      <div class="name">⟳ {t(CONTROL_NAMES[3])}</div>
+      <div class="name">{t(CONTROL_NAMES[3])}</div>
       <GestureCard index={3} control={ctl(3)} selected={sel.index === 3 ? sel.gesture : null} {halos} {library} layer={sel.layer} override={controlAt(map, sel.layer, 3)} onPick={(g) => pick(3, g)} />
       <GestureCard index={1} control={ctl(1)} selected={sel.index === 1 ? sel.gesture : null} {halos} {library} layer={sel.layer} override={controlAt(map, sel.layer, 1)} onPick={(g) => pick(1, g)} />
     </div>

@@ -56,7 +56,7 @@ impl fmt::Display for Error {
                 "設定には 6 つのコントロールをちょうど 1 回ずつ含める必要があります。"
             ),
             Error::InvalidLayer => tr!(
-                "Layer 编号必须为 1–3 且不能重复，每层控件索引必须唯一且在 0–5 之间。",
+                "层编号必须为 1–3 且不能重复，每层控件索引必须唯一且在 0–5 之间。",
                 "Layer numbers must be 1–3 without duplicates, and each layer's control indexes must be unique and within 0–5.",
                 "レイヤー番号は 1–3 で重複不可、各レイヤーのコントロール番号は 0–5 の範囲で重複不可です。"
             ),
@@ -93,12 +93,12 @@ impl fmt::Display for Error {
             Error::InvalidDoublePressBehavior => tr!(
                 "双击动作不能保持按住，请选择按一次、连按或切换按住。",
                 "A double press cannot hold the key; choose tap once, burst or toggle hold.",
-                "ダブルではキーを押し続けられません。1 回押す、連打、押して切替のいずれかを選んでください。"
+                "ダブルではキーを押し続けられません。「1 回だけ」「連打」「押して切替」のいずれかを選んでください。"
             ),
             Error::ToggleOnRotation => tr!(
                 "旋钮转动不支持切换按住，请选择按一次或连按。",
                 "Knob turns do not support toggle hold; choose tap once or burst.",
-                "ノブの回転では「押して切替」は使えません。1 回押すか連打を選んでください。"
+                "ノブの回転では「押して切替」は使えません。「1 回だけ」か「連打」を選んでください。"
             ),
             Error::InvalidLongPressTapCount => tr!(
                 "长按连按次数应为 2–20 次。",
@@ -121,7 +121,7 @@ impl fmt::Display for Error {
                 "設定の内容は 32 KiB（空白は数えません）、ファイルは 1 MiB 以内にしてください。"
             ),
             Error::InvalidApplication => tr!(
-                "请选择有效的应用程序。",
+                "请选择有效的应用。",
                 "Please choose a valid application.",
                 "有効なアプリを選んでください。"
             ),
@@ -136,27 +136,27 @@ impl fmt::Display for Error {
                 "マクロの待機時間は 0.05–10 秒にしてください。"
             ),
             Error::InvalidLibraryName => tr!(
-                "功能名称不能为空，且不能超过 80 个字符。",
+                "动作库条目的名称不能为空，且不能超过 80 个字符。",
                 "The library item name must not be empty or longer than 80 characters.",
                 "ライブラリ項目の名前は空にできず、80 文字以内にしてください。"
             ),
             Error::InvalidLibrarySlot => tr!(
-                "宏和 APP 功能各支持 16 个编号（0–15）。",
-                "Macros and APP items each have 16 slots (0–15).",
+                "宏和应用各支持 16 个编号（0–15）。",
+                "Macros and apps each have 16 slots (0–15).",
                 "マクロとアプリはそれぞれ 16 個の番号（0–15）まで使えます。"
             ),
             Error::InvalidLibraryAction => tr!(
-                "功能库只能保存 APP 或宏，不能嵌套引用。",
-                "The library can hold only APP items or macros, and they cannot reference each other.",
+                "动作库只能保存应用或宏，不能互相引用。",
+                "The library can hold only apps or macros, and they cannot reference each other.",
                 "ライブラリに保存できるのはアプリかマクロのみで、入れ子の参照はできません。"
             ),
             Error::DuplicateLibraryEntry => tr!(
-                "功能库存在重复的标识或同类编号。",
+                "动作库里有重复的标识或同类编号。",
                 "The library has a duplicate ID or a duplicate slot of the same kind.",
                 "ライブラリに重複した ID か同種の番号があります。"
             ),
             Error::MissingLibraryAction => tr!(
-                "引用的功能不存在，请重新选择。",
+                "引用的动作库条目不存在，请重新选择。",
                 "The referenced library item no longer exists; please choose again.",
                 "参照しているライブラリ項目が存在しません。選び直してください。"
             ),
@@ -178,7 +178,7 @@ impl fmt::Display for Error {
             Error::InvalidScrollDelta => tr!(
                 "滚动的格数不能为零，且每个方向不超过 10 格。",
                 "Scroll amount must be non-zero and at most 10 notches in each direction.",
-                "スクロール量は 0 以外で、各方向 10 ノッチ以内にしてください。"
+                "スクロール量は 0 以外で、各方向 10 段以内にしてください。"
             ),
             Error::NotQueueable => tr!(
                 "该动作由手势路由直接执行，不进入动作队列。",
@@ -186,7 +186,7 @@ impl fmt::Display for Error {
                 "この動作はジェスチャー処理で直接実行され、キューには入りません。"
             ),
             Error::InvalidHalo => tr!(
-                "光环菜单需要标识、名称和 1–8 个带名字的选项，选项不能引用功能库或切层。",
+                "光环菜单需要标识、名称和 1–8 个带名字的选项，选项不能使用动作库或切换层。",
                 "A halo menu needs an ID, a name and 1–8 named options; options cannot use the library or switch layers.",
                 "ハローメニューには ID・名前・名前付きの選択肢 1–8 個が必要で、選択肢にライブラリやレイヤー切替は使えません。"
             ),

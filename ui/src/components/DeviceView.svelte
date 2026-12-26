@@ -1,5 +1,7 @@
 <script lang="ts">
   // The device rendering is landing/device.png from Open VibeKey (MIT), 328×968; hot spots and light rings are overlaid by percentage.
+  import { t } from "../lib/i18n";
+  import { CONTROL_NAMES } from "../model/labels";
   import type { LightEffect } from "../model/keymap";
   let { lights, selectedIndex, onPick }: { lights: LightEffect[] | null; selectedIndex: number | null; onPick: (index: number) => void } = $props();
   // Key 1's light (index 0) is not visible on the AU05, so its ring is not drawn on the rendering either.
@@ -10,10 +12,10 @@
   const pct = (v: number) => `${v}%`;
 </script>
 
-<div class="device" role="img" aria-label="Vibe Key">
+<div class="device">
   <img src="/device.png" alt="" draggable="false" />
   {#each SPOTS as [i, x, y, d]}
-    <button class="spot" class:sel={selectedIndex === i} data-mode={ring(i)} style:--glow={glow(i)} style:left={pct(x - d / 2)} style:top={pct(y - d / 2 * 328 / 968)} style:width={pct(d)} style:height={pct(d * 328 / 968)} onclick={() => onPick(i)} aria-label={`control ${i}`}></button>
+    <button class="spot" class:sel={selectedIndex === i} data-mode={ring(i)} style:--glow={glow(i)} style:left={pct(x - d / 2)} style:top={pct(y - d / 2 * 328 / 968)} style:width={pct(d)} style:height={pct(d * 328 / 968)} onclick={() => onPick(i)} aria-label={t(CONTROL_NAMES[i]!)}></button>
   {/each}
 </div>
 

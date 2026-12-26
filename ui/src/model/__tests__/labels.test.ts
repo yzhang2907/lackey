@@ -10,7 +10,7 @@ describe("labels", () => {
     expect(keyName({ type: 2, code: 0x04 })).toBe("A");
     expect(keyName({ type: 2, code: 0x68 })).toBe("F13");
     expect(keyName({ type: 7, code: 6 })).toBe("滚轮↓");
-    expect(keyName({ type: 9, code: 1 })).toBe("类型9 0x01");
+    expect(keyName({ type: 9, code: 1 })).toBe("类型 9 0x01");
     expect(actionLabel(null, [{ type: 2, code: 0xe3 }, { type: 2, code: 0x04 }])).toBe("⌘A");
     expect(actionLabel(null, [{ type: 2, code: 0 }])).toBe("无");
     expect(actionLabel({ pointerMove: { _0: { dx: 0, dy: 40 } } })).toBe("指针 ↓40");

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, colon, listSep, sentenceSep } from "../lib/i18n";
+  import Icon from "../components/Icon.svelte";
   import RingPreview from "../components/RingPreview.svelte";
   import Palette from "../components/Palette.svelte";
   import { actionLabel } from "../model/labels";
@@ -46,10 +47,9 @@
 
 <div class="page">
   <header>
-    <button class="back" onclick={() => onClose(null)} title={t("Back")}>←</button>
+    <button class="back" onclick={() => onClose(null)} title={t("Back")} aria-label={t("Back")}><Icon name="back" size={18} /></button>
     <h2>{existing ? t("Edit halo") : t("New halo")}</h2>
     <input data-role="halo-name" placeholder={t("Halo name")} bind:value={name} />
-    <span class="id mono">{id}</span>
   </header>
   <section class="body">
     <RingPreview {slots} {selected} onPick={(i) => (selected = i)} />
@@ -60,9 +60,9 @@
           <input data-role="slot-label" placeholder={t("Name")} value={s.label} oninput={(e) => setLabel(i, (e.target as HTMLInputElement).value)} />
           <span class="act">{s.action ? actionLabel(s.action, null, halos) : t("(empty)")}</span>
           <span class="ops">
-            <button data-role="slot-up" disabled={i === 0} onclick={(e) => { e.stopPropagation(); slots = moveSlot(slots, i, -1); selected = Math.max(0, i - 1); }}>↑</button>
-            <button data-role="slot-down" disabled={i === slots.length - 1} onclick={(e) => { e.stopPropagation(); slots = moveSlot(slots, i, 1); selected = Math.min(slots.length - 1, i + 1); }}>↓</button>
-            <button data-role="slot-clear" disabled={!s.action && !s.label} onclick={(e) => { e.stopPropagation(); slots = clearSlot(slots, i); }}>✕</button>
+            <button data-role="slot-up" aria-label={t("Move up")} title={t("Move up")} disabled={i === 0} onclick={(e) => { e.stopPropagation(); slots = moveSlot(slots, i, -1); selected = Math.max(0, i - 1); }}><Icon name="up" size={12} /></button>
+            <button data-role="slot-down" aria-label={t("Move down")} title={t("Move down")} disabled={i === slots.length - 1} onclick={(e) => { e.stopPropagation(); slots = moveSlot(slots, i, 1); selected = Math.min(slots.length - 1, i + 1); }}><Icon name="down" size={12} /></button>
+            <button data-role="slot-clear" aria-label={t("Clear")} title={t("Clear")} disabled={!s.action && !s.label} onclick={(e) => { e.stopPropagation(); slots = clearSlot(slots, i); }}><Icon name="close" size={12} /></button>
           </span>
         </div>
       {/each}
@@ -85,9 +85,8 @@
   header { display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-bottom: 1px solid var(--line); }
   header h2 { margin: 0; font-size: 16px; }
   header input { flex: 0 0 260px; }
-  .back { background: none; font-size: 18px; padding: 2px 8px; }
+  .back { background: none; padding: 4px 8px; }
   .back:hover { background: var(--card); }
-  .id { color: var(--muted); font-size: 12px; }
   .mono { font-family: var(--mono); }
   .body { display: grid; grid-template-columns: 260px 1fr; gap: 24px; padding: 10px 22px 12px; align-items: center; }
   .slots { display: flex; flex-direction: column; gap: 4px; }

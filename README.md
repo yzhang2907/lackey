@@ -18,7 +18,7 @@ Lackey is at an early stage. It works on Linux. The macOS and Windows versions b
 - Switch between apps and run macros.
 - Open the halo, a round menu on the screen. Turn the knob to choose an item, then press the knob to run it.
 - Use layers, so that one button can do more than one job.
-- Set the lights, noise reduction, standby time and sleep time.
+- Set the lights, noise reduction, standby time and auto power-off time.
 - Show the battery level.
 
 Some features depend on your system:

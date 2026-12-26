@@ -28,6 +28,7 @@
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, .18); --shadow-modal: 0 16px 48px rgba(0, 0, 0, .22);
   color-scheme: light;
 }
+:root:lang(ja) { --font: 14px/1.5 -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic UI", system-ui, sans-serif; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--font); }
 button { font: inherit; color: inherit; background: var(--card); border: 0; border-radius: var(--r-md); padding: 7px 14px; cursor: pointer; }

@@ -89,7 +89,7 @@ export const api = {
   setNoiseReduction: (level: 0 | 1): Promise<number> => { if (isTauri()) return invoke("set_noise_reduction", { level }); mockPower.noiseReduction = level; return Promise.resolve(level); },
   setDefaultAudioInput: (): Promise<string> => isTauri() ? invoke("set_default_audio_input") : Promise.resolve("alsa_input.usb-AU05_mock-00.analog-stereo"),
   readDeviceKeys: (): Promise<DeviceKeys> => isTauri() ? invoke("read_device_keys") : Promise.resolve(JSON.parse(JSON.stringify(FACTORY))),
-  writeDeviceKeys: (): Promise<string[]> => isTauri() ? invoke("write_device_keys") : Promise.resolve(["Control 0: written", "Control 1: written"]),
+  writeDeviceKeys: (): Promise<string[]> => isTauri() ? invoke("write_device_keys") : Promise.resolve(["Top key: written", "Middle key: written"]),
   importKeymap: (): Promise<HostKeymap | null> => isTauri() ? invoke("import_keymap") : Promise.resolve(JSON.parse(JSON.stringify(memory))),
   exportKeymap: (): Promise<string | null> => isTauri() ? invoke("export_keymap") : Promise.resolve("/tmp/keymap.json"),
   loadDefaultKeymap: (): Promise<HostKeymap> => { if (isTauri()) return invoke("load_default_keymap"); memory = factoryKeymap(); return Promise.resolve(JSON.parse(JSON.stringify(memory))); },

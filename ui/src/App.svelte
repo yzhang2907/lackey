@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import Icon from "./components/Icon.svelte";
   import TopBar from "./components/TopBar.svelte";
   import Keymap from "./pages/Keymap.svelte";
   import Settings from "./pages/Settings.svelte";
@@ -95,7 +96,7 @@
 <div class="app">
   <TopBar page={page === "settings" ? "settings" : "keymap"} {snapshot} dirty={draft.dirty} onNavigate={(p) => { editing = null; page = p; }} />
   {#if shownError}
-    <div class="error" role="alert" data-role="backend-error"><span>⚠ {shownError}</span><button data-role="dismiss-error" aria-label={t("Dismiss")} title={t("Dismiss")} onclick={() => { dismissedError = shownError; }}>✕</button></div>
+    <div class="error" role="alert" data-role="backend-error"><span>{shownError}</span><button data-role="dismiss-error" aria-label={t("Dismiss")} title={t("Dismiss")} onclick={() => { dismissedError = shownError; }}><Icon name="close" size={14} /></button></div>
   {/if}
   <div class="view">
   {#if page === "keymap"}
@@ -105,7 +106,7 @@
   {:else if page === "macro"}
     <MacroEditor bind:draft itemId={editing?.id ?? null} onClose={closeEditor} />
   {:else}
-    <Settings {snapshot} dirty={draft.dirty} hasBacklight={!!draft.saved?.lighting || (draft.saved?.layers ?? []).some((l) => !!l.lighting)} onKeymapReplaced={(m) => { draft = loadSaved(initialDraft(), m); }} />
+    <Settings {snapshot} dirty={draft.dirty} onKeymapReplaced={(m) => { draft = loadSaved(initialDraft(), m); }} />
   {/if}
   </div>
 </div>

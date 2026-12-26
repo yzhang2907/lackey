@@ -182,7 +182,7 @@ function actionReferences(map: HostKeymap, isRef: (a: HostAction | null | undefi
   };
   scan(map.controls, "");
   if (includeHalos) for (const h of map.halos ?? []) h.options.forEach((o, i) => { if (isRef(o.action)) refs.push(t("Halo “{name}” slot {n}", { name: h.name, n: i + 1 })); });
-  for (const l of map.layers ?? []) scan(l.controls, `Layer ${l.id} · `);
+  for (const l of map.layers ?? []) scan(l.controls, `${t("Layer")} ${l.id} › `);
   return refs;
 }
 

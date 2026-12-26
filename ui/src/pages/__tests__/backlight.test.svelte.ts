@@ -20,17 +20,15 @@ describe("backlight strip", () => {
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
     expect(document.body.textContent).toContain("Layer backlight");
-    // Key 1 has no visible light on the AU05: neither the status strip nor the rendering shows it, and its editor row has no controls, only a note.
-    expect(document.querySelectorAll(".strip .dot[data-mode=solid]")).toHaveLength(2);
+    // The top key has no visible light on the AU05: the status strip, the rendering and the editor all leave it out.
+    expect(document.querySelectorAll(".strip .lamp[data-mode=solid]")).toHaveLength(2);
     expect(document.querySelectorAll(".device .spot[data-mode=solid]")).toHaveLength(2);
     (document.querySelector(".strip .toggle") as HTMLButtonElement).click();
     flushSync();
     const rows = document.querySelectorAll(".editor .light");
-    expect(rows).toHaveLength(4);
-    expect(rows[0]!.textContent).toContain("No visible light");
-    expect(rows[0]!.querySelector("button[data-mode]")).toBeNull(); // key 1 has no visible light: no controls, only a note
-    expect(rows[0]!.textContent).toContain("No visible light on this device");
-    (rows[3]!.querySelector("button[data-mode=breathe]") as HTMLButtonElement).click();
+    expect(rows).toHaveLength(3);
+    expect(rows[0]!.textContent).toContain("Middle key");
+    (rows[2]!.querySelector("button[data-mode=breathe]") as HTMLButtonElement).click();
     flushSync();
     expect(draft.v.map!.lighting!.lights[3]!.mode).toBe("breathe");
     expect(draft.v.dirty).toBe(true);
@@ -43,7 +41,7 @@ describe("backlight strip", () => {
     flushSync();
     ([...document.querySelectorAll(".seg button")].find((b) => b.textContent?.trim() === "1") as HTMLButtonElement).click();
     flushSync();
-    expect(document.querySelectorAll(".strip .dot[data-mode=breathe]")).toHaveLength(2);
+    expect(document.querySelectorAll(".strip .lamp[data-mode=breathe]")).toHaveLength(2);
     (document.querySelector(".strip .toggle") as HTMLButtonElement).click();
     flushSync();
     const follow = document.querySelector(".editor input[data-role=follow]") as HTMLInputElement;
@@ -51,6 +49,8 @@ describe("backlight strip", () => {
     follow.click();
     flushSync();
     expect(draft.v.map!.layers!.find((l) => l.id === 1)!.lighting).toBeUndefined();
-    expect(document.querySelectorAll(".strip .dot[data-mode=solid]")).toHaveLength(2);
+    expect(document.querySelectorAll(".strip .lamp")).toHaveLength(0);
+    expect(document.querySelector(".strip")!.textContent).toContain("Follow Layer 0");
+    expect(document.querySelectorAll(".device .spot[data-mode=solid]")).toHaveLength(2);
   });
 });

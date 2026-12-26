@@ -67,15 +67,23 @@ impl Control {
         matches!(self, Control::KnobRight | Control::KnobLeft)
     }
 
-    /// Display name, in the current language.
+    /// Display name of the control with this index; an unknown index is shown as a number.
+    pub fn name_of(index: u8) -> String {
+        Control::from_index(index).map_or_else(
+            |_| tr!("控件 {index}", "Control {index}", "コントロール {index}"),
+            Control::name,
+        )
+    }
+
+    /// Display name, in the current language and with the same words as the settings window.
     pub fn name(self) -> String {
         match self {
-            Control::Key1 => tr!("键 1", "Key 1", "キー 1"),
-            Control::Key2 => tr!("键 2", "Key 2", "キー 2"),
-            Control::Key3 => tr!("键 3", "Key 3", "キー 3"),
+            Control::Key1 => tr!("顶部按键", "Top key", "上キー"),
+            Control::Key2 => tr!("中间按键", "Middle key", "中キー"),
+            Control::Key3 => tr!("底部按键", "Bottom key", "下キー"),
             Control::KnobPress => tr!("旋钮按下", "Knob press", "ノブ押下"),
-            Control::KnobRight => tr!("旋钮右拧", "Knob right", "ノブ右回し"),
-            Control::KnobLeft => tr!("旋钮左拧", "Knob left", "ノブ左回し"),
+            Control::KnobRight => tr!("右旋", "Turn right", "右回し"),
+            Control::KnobLeft => tr!("左旋", "Turn left", "左回し"),
         }
     }
 }
@@ -93,6 +101,8 @@ mod tests {
         }
         assert_eq!(Control::from_index(6), Err(Error::InvalidControl));
         assert_eq!(Control::from_index(255), Err(Error::InvalidControl));
+        assert_eq!(Control::name_of(0), "Top key");
+        assert_eq!(Control::name_of(0xFE), "Control 254");
         assert!(Control::KnobRight.is_rotation());
         assert!(!Control::KnobPress.is_rotation());
     }

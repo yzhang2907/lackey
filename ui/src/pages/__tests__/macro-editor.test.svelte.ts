@@ -23,7 +23,7 @@ describe("macro editor", () => {
     const closed: (string | null)[] = [];
     app = mount(MacroEditor, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, itemId: null, onClose: (id: string | null) => closed.push(id) } });
     await tick(); flushSync();
-    expect(document.body.textContent).toContain("keys the device injects into this focused window are captured too");
+    expect(document.querySelector("[title='Keys pressed on the device are recorded too']")).toBeTruthy();
     byText("Done")!.click(); flushSync();
     expect(document.body.textContent).toContain("Name is required");
     setInput(document.querySelector("input[data-role=macro-name]") as HTMLInputElement, "Open and type");
@@ -34,7 +34,7 @@ describe("macro editor", () => {
     key(rec, "ControlLeft"); key(rec, "KeyT"); flushSync();
     (document.querySelector("[data-role=combo-assign]") as HTMLButtonElement).click(); flushSync();
     expect(document.querySelectorAll("li[data-step]")).toHaveLength(3);
-    (document.querySelector("[data-role=pop-step]") as HTMLButtonElement).click(); flushSync();
+    ([...document.querySelectorAll("[data-role=step-remove]")].at(-1) as HTMLButtonElement).click(); flushSync();
     expect(document.querySelectorAll("li[data-step]")).toHaveLength(2);
     key(rec, "KeyA"); flushSync();
     (document.querySelector("[data-role=combo-assign]") as HTMLButtonElement).click(); flushSync();

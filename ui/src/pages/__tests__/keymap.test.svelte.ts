@@ -32,7 +32,7 @@ describe("Keymap page stage", () => {
     layer2.click();
     flushSync();
     expect(draft.v.selection.layer).toBe(2);
-    expect(document.body.textContent).toContain("▽");
+    expect([...document.querySelectorAll("button.g")].some((b) => b.textContent?.includes("Transparent"))).toBe(true);
   });
   it("marks active layers on the layer bar", () => {
     setLang("en");

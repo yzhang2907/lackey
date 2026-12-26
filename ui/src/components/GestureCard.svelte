@@ -6,11 +6,12 @@
   const GKEY = { press: "press", double: "doublePress", long: "longPress" } as const;
   const inherited = (g: Gesture) => layer !== 0 && (!override || (override.inheritedGestures ?? []).includes(GKEY[g]));
   const text = (g: Gesture) => {
-    if (inherited(g)) return "▽";
+    if (inherited(g)) return t("Transparent");
     const a = g === "press" ? effectivePress(control) : g === "double" ? effectiveDouble(control) : effectiveLong(control);
-    if (g !== "press" && !a) return "⊠";
+    if (g !== "press" && !a) return t("None");
     return actionLabel(a, null, halos, library);
   };
+  const unset = (g: Gesture) => inherited(g) || (g === "double" && !effectiveDouble(control)) || (g === "long" && !effectiveLong(control));
   const names: Record<Gesture, Key> = { press: "Press", double: "Double", long: "Long press" };
   const gestures = $derived(index >= 4 ? (["press"] as Gesture[]) : [...GESTURES]);
 </script>
@@ -19,7 +20,7 @@
   {#each gestures as g}
     <button class="g" class:on={selected === g} onclick={() => onPick(g)}>
       <small>{t(names[g])}</small>
-      <span class:mark={text(g) === "▽" || text(g) === "⊠"}>{text(g)}</span>
+      <span class:mark={unset(g)}>{text(g)}</span>
     </button>
   {/each}
 </div>

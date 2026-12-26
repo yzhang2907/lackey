@@ -1186,7 +1186,7 @@ impl Worker {
                     self.fail(tr!(
                         "光环选项按键失败：{e}",
                         "Halo option: sending keys failed: {e}",
-                        "ハローの項目：キーを送れませんでした：{e}"
+                        "ハローの選択肢：キーを送れませんでした：{e}"
                     ));
                 }
             }
@@ -1196,7 +1196,7 @@ impl Worker {
                         self.fail(tr!(
                             "光环选项指针移动失败：{e}",
                             "Halo option: moving the pointer failed: {e}",
-                            "ハローの項目：ポインターを動かせませんでした：{e}"
+                            "ハローの選択肢：ポインターを動かせませんでした：{e}"
                         ));
                     }
                 }
@@ -1209,7 +1209,7 @@ impl Worker {
                         self.fail(tr!(
                             "光环选项滚动失败：{e}",
                             "Halo option: scrolling failed: {e}",
-                            "ハローの項目：スクロールできませんでした：{e}"
+                            "ハローの選択肢：スクロールできませんでした：{e}"
                         ));
                     }
                 }
@@ -1221,7 +1221,7 @@ impl Worker {
                         self.fail(tr!(
                             "光环选项无法排队：{e}",
                             "Halo option could not be queued: {e}",
-                            "ハローの項目をキューに入れられませんでした：{e}"
+                            "ハローの選択肢をキューに入れられませんでした：{e}"
                         ));
                     }
                 }
@@ -1244,14 +1244,15 @@ impl Worker {
         let mut errors = Vec::new();
         let mut halos = Vec::new();
         for (index, action) in applied.execute {
+            let name = Control::name_of(index);
             match action {
                 HostAction::Halo(id) => halos.push(id),
                 HostAction::PointerMove(delta) => {
                     if let Err(e) = injector.pointer_move(delta.dx, delta.dy) {
                         errors.push(tr!(
-                            "控件 {index} 指针移动失败：{e}",
-                            "Control {index}: moving the pointer failed: {e}",
-                            "コントロール {index}：ポインターを動かせませんでした：{e}"
+                            "{name}指针移动失败：{e}",
+                            "{name}: moving the pointer failed: {e}",
+                            "{name}：ポインターを動かせませんでした：{e}"
                         ));
                     }
                 }
@@ -1260,9 +1261,9 @@ impl Worker {
                     // burst queue, so fast turning does not build up a backlog.
                     if let Err(e) = injector.wheel(-delta.dy, delta.dx) {
                         errors.push(tr!(
-                            "控件 {index} 滚动失败：{e}",
-                            "Control {index}: scrolling failed: {e}",
-                            "コントロール {index}：スクロールできませんでした：{e}"
+                            "{name}滚动失败：{e}",
+                            "{name}: scrolling failed: {e}",
+                            "{name}：スクロールできませんでした：{e}"
                         ));
                     }
                 }
@@ -1270,9 +1271,9 @@ impl Worker {
                     if let Some(runner) = self.runner.as_mut() {
                         if let Err(e) = runner.enqueue(index, other) {
                             errors.push(tr!(
-                                "控件 {index} 的动作无法排队：{e}",
-                                "Control {index}: the action could not be queued: {e}",
-                                "コントロール {index}：動作をキューに入れられませんでした：{e}"
+                                "{name}的动作无法排队：{e}",
+                                "{name}: the action could not be queued: {e}",
+                                "{name}：動作をキューに入れられませんでした：{e}"
                             ));
                         }
                     }
@@ -1281,10 +1282,11 @@ impl Worker {
         }
         self.injector = Some(injector);
         for (index, e) in applied.failures {
+            let name = Control::name_of(index);
             errors.push(tr!(
-                "控件 {index} 注入失败：{e}",
-                "Control {index}: sending input failed: {e}",
-                "コントロール {index}：入力を送れませんでした：{e}"
+                "{name}注入失败：{e}",
+                "{name}: sending input failed: {e}",
+                "{name}：入力を送れませんでした：{e}"
             ));
             self.router.cancel_index(index);
         }
@@ -1331,10 +1333,11 @@ impl Worker {
         self.apply(transitions);
         if let Some(injector) = self.injector.as_mut() {
             for (index, e) in self.bridge.release_all(injector.as_mut()) {
+                let name = Control::name_of(index);
                 self.fail(tr!(
-                    "控件 {index} 松开失败：{e}",
-                    "Control {index}: release failed: {e}",
-                    "コントロール {index}：キーを離せませんでした：{e}"
+                    "{name}松开失败：{e}",
+                    "{name}: release failed: {e}",
+                    "{name}：キーを離せませんでした：{e}"
                 ));
             }
         }
@@ -1430,7 +1433,7 @@ fn query_info(transport: &mut Transport) -> DeviceInfo {
         Ok(l) => info.lighting = Some(l),
         Err(e) => info
             .errors
-            .push(tr!("指示灯：{e}", "Lights: {e}", "ライト：{e}")),
+            .push(tr!("灯光：{e}", "Lights: {e}", "ライト：{e}")),
     }
     info
 }
@@ -1475,7 +1478,7 @@ fn write_layer_lighting(transport: &mut Transport, desired: &LayerLighting) -> R
             })
             .map_err(|e| {
                 tr!(
-                    "指示灯写入未确认：{e}",
+                    "灯光写入未确认：{e}",
                     "Light write was not acknowledged: {e}",
                     "ライトの書き込みが確認されませんでした：{e}"
                 )
@@ -1496,7 +1499,7 @@ fn set_lighting(transport: &mut Transport, desired: &Lighting) -> Result<Lightin
             })
             .map_err(|e| {
                 tr!(
-                    "指示灯写入未确认：{e}",
+                    "灯光写入未确认：{e}",
                     "Light write was not acknowledged: {e}",
                     "ライトの書き込みが確認されませんでした：{e}"
                 )
@@ -1505,7 +1508,7 @@ fn set_lighting(transport: &mut Transport, desired: &Lighting) -> Result<Lightin
     let after = read_lighting(transport)?;
     if &after != desired {
         return Err(tr!(
-            "指示灯写入后读回与期望不一致",
+            "灯光写入后读回与期望不一致",
             "Lights read back differently from what was written",
             "ライトの読み戻しが書き込んだ値と一致しません"
         ));
@@ -1557,7 +1560,7 @@ fn query_power(transport: &mut Transport) -> PowerInfo {
     ) {
         Ok(v) => info.standby_delay = Some(v),
         Err(e) => info.errors.push(tr!(
-            "待机延时：{e}",
+            "待机时间：{e}",
             "Standby delay: {e}",
             "スタンバイまで：{e}"
         )),

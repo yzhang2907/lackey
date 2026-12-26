@@ -1,8 +1,8 @@
 import type { KeyEntry } from "./keymap";
-import { keyName } from "./labels";
 import type { Key } from "../lib/i18n";
 
-export type Keycap = { label: string; entry: KeyEntry };
+/** The label is not stored: it depends on the language, so components call keyName(entry) when they render. */
+export type Keycap = { entry: KeyEntry };
 export type CategoryId = "common" | "letters" | "fkeys" | "keypad" | "mouse" | "combo" | "layer" | "app" | "macro" | "halo" | "pointer";
 export type Category = { id: CategoryId; name: Key; keycaps?: Keycap[] };
 
@@ -10,7 +10,7 @@ export type Category = { id: CategoryId; name: Key; keycaps?: Keycap[] };
 export function isAllowedKeyboardCode(code: number): boolean {
   return code === 0 || code === 1 || (code >= 0x04 && code <= 0x63) || code === 0x65 || (code >= 0x68 && code <= 0x73) || (code >= 0xe0 && code <= 0xe7);
 }
-const kb = (code: number, label?: string): Keycap => ({ label: label ?? keyName({ type: 2, code }), entry: { type: 2, code } });
+const kb = (code: number): Keycap => ({ entry: { type: 2, code } });
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => kb(from + i));
 
 export const CATEGORIES: Category[] = [
@@ -18,10 +18,10 @@ export const CATEGORIES: Category[] = [
   { id: "letters", name: "Letters", keycaps: [...range(0x04, 0x1d), ...range(0x1e, 0x27), ...range(0x2d, 0x38)] },
   { id: "fkeys", name: "F keys", keycaps: [...range(0x3a, 0x45), ...range(0x68, 0x73)] },
   { id: "keypad", name: "Keypad", keycaps: range(0x53, 0x63) },
-  { id: "mouse", name: "Mouse", keycaps: Array.from({ length: 7 }, (_, code) => ({ label: keyName({ type: 7, code }), entry: { type: 7, code } })) },
+  { id: "mouse", name: "Mouse", keycaps: Array.from({ length: 7 }, (_, code) => ({ entry: { type: 7, code } })) },
   { id: "combo", name: "Combo" },
   { id: "layer", name: "Layer" },
-  { id: "app", name: "APP" },
+  { id: "app", name: "App" },
   { id: "macro", name: "Macro" },
   { id: "halo", name: "Halo" },
   { id: "pointer", name: "Pointer" },

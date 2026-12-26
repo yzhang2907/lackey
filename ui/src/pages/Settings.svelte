@@ -9,7 +9,7 @@
   import type { HostKeymap } from "../model/keymap";
 
   /** Settings page: every change is written to the device / settings file at once and read back; failures show in red at the right of the row (§6 / §9); there is no save button. */
-  let { snapshot, dirty = false, hasBacklight = false, onKeymapReplaced }: { snapshot: UiSnapshot | null; dirty?: boolean; hasBacklight?: boolean; onKeymapReplaced?: (map: HostKeymap) => void } = $props();
+  let { snapshot, dirty = false, onKeymapReplaced }: { snapshot: UiSnapshot | null; dirty?: boolean; onKeymapReplaced?: (map: HostKeymap) => void } = $props();
   let info = $state<UiDeviceInfo | null>(null);
   let power = $state<UiPower | null>(null);
   let idle = $state(5);
@@ -86,7 +86,7 @@
   }
   async function exportFile() {
     fileNote = ""; fileError = "";
-    try { const p = await api.exportKeymap(); if (p) fileNote = `${t("Exported to")} ${p}`; } catch (e) { fileError = String(e); }
+    try { const p = await api.exportKeymap(); if (p) fileNote = t("Exported to {path}", { path: p }); } catch (e) { fileError = String(e); }
   }
   async function changeAutostart() {
     try { autostart = await api.setAutostart(autostart); } catch (e) { note = String(e); }
@@ -94,18 +94,16 @@
 </script>
 
 <div class="page">
-  <div class="ph"><h2>{t("Settings")}</h2><label class="lang"><Icon name="globe" size={15} /> {t("Language")} <select value={lang()} onchange={(e) => setLang((e.target as HTMLSelectElement).value as Lang)}>{#each LANGS as l}<option value={l}>{LANG_NAMES[l]}</option>{/each}</select></label></div>
-
   <section class="card">
     <h3>{t("Vibe Key")} <span class="r"><button onclick={load}>{t("Refresh")}</button></span></h3>
-    <div class="row"><span class="k">{t("Status")}</span><span class="v">{snapshot?.connected ? "● " + (snapshot.online === false ? t("Key unit offline") : t("Key unit online")) : "○ " + t("Disconnected")}{#if snapshot?.battery} · <Icon name="battery" size={15} level={snapshot.battery[0]} /> {snapshot.battery[0] ?? "?"}% · {snapshot.battery[1]} mV{/if}</span><span class="h">{t("heartbeats")} {snapshot?.heartbeats ?? 0} · {t("echoes")} {snapshot?.echoes ?? 0}</span></div>
-    <div class="row"><span class="k">{t("Firmware")}</span><span class="v mono">{info?.firmware ?? "—"} / {info?.dongleFirmware ?? "—"}</span></div>
-    <div class="row"><span class="k">{t("Hand back when idle")}</span><span class="v"><select data-role="idle" value={String(idle)} onchange={changeIdle}>{#each IDLE as m}<option value={String(m)}>{m === 0 ? t("Never") : `${m} ${t("min")}`}</option>{/each}</select></span>{#if rowError.idle}<span class="h bad">{rowError.idle}</span>{/if}</div>
+    <div class="row"><span class="k">{t("Firmware")}</span><span class="v"><span class="muted">{t("Key unit")}</span><span class="mono">{info?.firmware ?? "—"}</span><span class="muted">{t("Receiver")}</span><span class="mono">{info?.dongleFirmware ?? "—"}</span></span></div>
+    <div class="row"><span class="k" title={t("After this long without input, the device uses its own keys")}>{t("Idle timeout")}</span><span class="v"><select data-role="idle" value={String(idle)} onchange={changeIdle}>{#each IDLE as m}<option value={String(m)}>{m === 0 ? t("Never") : `${m} ${t("min")}`}</option>{/each}</select></span>{#if rowError.idle}<span class="h bad">{rowError.idle}</span>{/if}</div>
     <div class="row"><span class="k">{t("Device key table")}</span><span class="v"><button data-role="write-device" disabled={!snapshot?.connected} onclick={writeDevice}>{t("Write to device")}</button><button data-role="read-device" disabled={!snapshot?.connected} onclick={readDevice}>{t("Read from device")}</button></span>{#if rowError.deviceKeys}<span class="h bad">{rowError.deviceKeys}</span>{/if}</div>
     {#if deviceKeys}
       <ul class="keys">{#each deviceKeys as [index, entries]}<li><span class="k">{t(CONTROL_NAMES[index] ?? "")}</span><span class="mono">{entriesLabel(entries.map(([type, code]) => ({ type, code })))}</span></li>{/each}</ul>
     {/if}
     {#if writeReport.length}<ul class="keys">{#each writeReport as line}<li class="mono">{line}</li>{/each}</ul>{/if}
+    {#if !snapshot?.connected || snapshot.online === false}
     <details class="help"><summary>{t("Connection help")}</summary>
       <ol>
         <li>{t("Linux needs a udev rule")}{colon()}<span class="mono">/etc/udev/rules.d/70-lackey.rules</span>{t(" (the .deb installs it; see packaging/linux for manual setup)")}</li>
@@ -113,27 +111,27 @@
         <li>{t("Press any key to wake the unit from standby; holding the power key turns it off")}</li>
       </ol>
     </details>
+    {/if}
   </section>
 
   <div class="two">
     <section class="card">
       <h3>{t("Lighting")}</h3>
-      <div class="row"><span class="k">{t("Light mode")}</span><span class="v"><span class="seg">{#each [0, 1, 2] as m}<button data-light-mode={m} class:on={info?.lighting?.mode === m} disabled={!online || !info?.lighting || busy.lighting} onclick={() => setLightingGlobal({ mode: m })}>{t(modeName[m]!)}</button>{/each}</span></span>{#if rowError.lighting}<span class="h bad">{rowError.lighting}</span>{/if}</div>
-      <div class="row"><span class="k">{t("All-on brightness")}</span><span class="v"><input type="range" data-role="all-on" min="0" max="20" value={info?.lighting?.brightness ?? 0} disabled={!online || !info?.lighting || busy.lighting} onchange={(e) => setLightingGlobal({ brightness: Number((e.target as HTMLInputElement).value) })} /><span class="mono">{info?.lighting?.brightness ?? "—"} / 20</span></span></div>
-      <div class="row"><span class="k"></span><span class="v muted">{hasBacklight ? t("Work: follows the Keymap page's layer backlight; Off / All on ignore it") : t("Per-light effects are set per layer on the Keymap page")}</span></div>
+      <div class="row"><span class="k">{t("Light mode")}</span><span class="v"><span class="seg">{#each [0, 1, 2] as m}<button data-light-mode={m} title={m === 2 ? t("Uses the layer backlight set on the Keymap page") : undefined} class:on={info?.lighting?.mode === m} disabled={!online || !info?.lighting || busy.lighting} onclick={() => setLightingGlobal({ mode: m })}>{t(modeName[m]!)}</button>{/each}</span></span>{#if rowError.lighting}<span class="h bad">{rowError.lighting}</span>{/if}</div>
+      <div class="row"><span class="k">{t("All-on brightness")}</span><span class="v"><input type="range" data-role="all-on" min="0" max="20" value={info?.lighting?.brightness ?? 0} disabled={!online || !info?.lighting || busy.lighting} onchange={(e) => setLightingGlobal({ brightness: Number((e.target as HTMLInputElement).value) })} /><span class="mono">{info?.lighting?.brightness ?? "—"}</span></span></div>
     </section>
     <section class="card">
       <h3>{t("Microphone")}</h3>
       <div class="row"><span class="k">{t("Noise reduction")}</span><span class="v"><input class="switch" type="checkbox" data-role="noise" aria-label={t("Noise reduction")} checked={!!power?.noiseReduction} disabled={!online || power?.noiseReduction == null || busy.noise} onchange={(e) => setNoise(e.target as HTMLInputElement)}></span>{#if rowError.noise}<span class="h bad">{rowError.noise}</span>{/if}</div>
-      <div class="row"><span class="k">{t("System default input")}</span><span class="v"><button data-role="default-input" disabled={busy.audio} onclick={setDefaultInput}>{t("Set as default input")}</button></span>{#if rowError.audio}<span class="h bad">{rowError.audio}</span>{:else if audioSource}<span class="h ok" data-role="audio-source" title={audioSource}>✓ {t("Set as the system default input")}</span>{/if}</div>
+      <div class="row"><span class="k">{t("Default input")}</span><span class="v"><button data-role="default-input" disabled={busy.audio} onclick={setDefaultInput}>{t("Set as default input")}</button></span>{#if rowError.audio}<span class="h bad">{rowError.audio}</span>{:else if audioSource}<span class="h ok" data-role="audio-source" title={audioSource}>{t("Set as the system default input")}</span>{/if}</div>
     </section>
   </div>
 
   <div class="two">
     <section class="card">
       <h3>{t("Power")}</h3>
-      <div class="row"><span class="k">{t("Sleep / auto power-off")}</span><span class="v"><select data-role="sleep" value={String(power?.sleepDelay ?? "")} disabled={!online || power?.sleepDelay == null || busy.sleep} onchange={(e) => setSleep(e.target as HTMLSelectElement)}>{#if power?.sleepDelay == null}<option value="">—</option>{/if}{#each SLEEP as s}<option value={String(s)}>{sleepLabel(s)}</option>{/each}</select></span>{#if rowError.sleep}<span class="h bad">{rowError.sleep}</span>{/if}</div>
-      <div class="row"><span class="k">{t("Standby delay")}</span><span class="v"><select data-role="standby" value={String(power?.standbyDelay ?? "")} disabled={!online || power?.standbyDelay == null || busy.standby} onchange={(e) => setStandby(e.target as HTMLSelectElement)}>{#if power?.standbyDelay == null}<option value="">—</option>{/if}{#each STANDBY as s}<option value={String(s)}>{s} {t("s")}</option>{/each}</select></span>{#if rowError.standby}<span class="h bad">{rowError.standby}</span>{/if}</div>
+      <div class="row"><span class="k">{t("Auto power-off")}</span><span class="v"><select data-role="sleep" value={String(power?.sleepDelay ?? "")} disabled={!online || power?.sleepDelay == null || busy.sleep} onchange={(e) => setSleep(e.target as HTMLSelectElement)}>{#if power?.sleepDelay == null}<option value="">—</option>{/if}{#each SLEEP as s}<option value={String(s)}>{sleepLabel(s)}</option>{/each}</select></span>{#if rowError.sleep}<span class="h bad">{rowError.sleep}</span>{/if}</div>
+      <div class="row"><span class="k">{t("Standby delay")}</span><span class="v"><select data-role="standby" value={String(power?.standbyDelay ?? "")} disabled={!online || power?.standbyDelay == null || busy.standby} onchange={(e) => setStandby(e.target as HTMLSelectElement)}>{#if power?.standbyDelay == null}<option value="">—</option>{/if}{#each STANDBY as s}<option value={String(s)}>{s / 60} {t("min")}</option>{/each}</select></span>{#if rowError.standby}<span class="h bad">{rowError.standby}</span>{/if}</div>
     </section>
     <section class="card">
       <h3>{t("Halo wheel")}</h3>
@@ -160,6 +158,7 @@
 
   <section class="card">
     <h3>{t("General")}</h3>
+    <div class="row"><span class="k"><Icon name="globe" size={15} /> {t("Language")}</span><span class="v"><select data-role="lang" aria-label={t("Language")} value={lang()} onchange={(e) => setLang((e.target as HTMLSelectElement).value as Lang)}>{#each LANGS as l}<option value={l}>{LANG_NAMES[l]}</option>{/each}</select></span></div>
     <div class="row"><span class="k">{t("Launch at login")}</span><span class="v"><input class="switch" type="checkbox" data-role="autostart" aria-label={t("Launch at login")} bind:checked={autostart} onchange={changeAutostart}></span></div>
     <div class="row"><span class="k">{t("On window close")}</span><span class="v"><span class="seg">
       <button data-close="tray" class:on={closeToTray} onclick={() => setClose(true)}>{t("Stay in tray")}</button>
@@ -169,25 +168,20 @@
   </section>
   <section class="card" id="updates"><UpdateCard /></section>
   {#if note}<p class="bad">{note}</p>{/if}
-  <p class="about mono">Lackey {snapshot?.version ?? "—"} · {snapshot?.configPath ?? "—"}</p>
 </div>
 
 <style>
   .page { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
-  .ph { display: flex; align-items: center; } .ph h2 { margin: 0; font-size: 18px; } .lang { margin-left: auto; color: var(--muted); }
   .card { background: var(--card); border-radius: var(--r-lg); padding: 14px 18px; }
-  /* Card titles are styled as eyebrows: 12px, muted, letter-spaced, to set them apart from the body text. */
-  .card h3 .r button { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); padding: 4px 12px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--text-2); }
+  .card h3 .r button { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); padding: 4px 12px; font-size: 13px; font-weight: 500; color: var(--text-2); }
   .card h3 .r button:hover { background: var(--card-on); }
-  .card h3 { margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--muted); display: flex; align-items: center; } .card h3 .r { margin-left: auto; }
-  .about { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; display: flex; align-items: center; } .card h3 .r { margin-left: auto; }
   /* Switch: a native checkbox drawn as a sliding switch. */
   .switch { appearance: none; width: 36px; height: 20px; border-radius: 999px; background: var(--card-on); border: 0; padding: 0; position: relative; cursor: pointer; margin: 0; }
   .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: left 120ms; }
   .switch:checked { background: var(--accent); }
   .switch:checked::after { left: 18px; background: var(--accent-text); }
-  .row { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
-  .row:first-of-type { border-top: 0; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 6px 0; }
   .k { width: 140px; color: var(--text-2); } .v { display: flex; align-items: center; gap: 10px; flex: 1; }
   /* Hints on the right take at most about half the width and may wrap; they must not squash the controls on the left. */
   .h { color: var(--muted); font-size: 12px; margin-left: auto; max-width: 45%; text-align: right; overflow-wrap: anywhere; }

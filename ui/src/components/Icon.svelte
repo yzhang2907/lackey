@@ -38,6 +38,24 @@
     <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
   {:else if name === "globe"}
     <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+  {:else if name === "close"}
+    <path d="M6 6l12 12M18 6 6 18" />
+  {:else if name === "plus"}
+    <path d="M12 5v14M5 12h14" />
+  {:else if name === "edit"}
+    <path d="M4 20h4L19 9l-4-4L4 16z" />
+  {:else if name === "back"}
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  {:else if name === "up"}
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  {:else if name === "down"}
+    <path d="M12 5v14M6 13l6 6 6-6" />
+  {:else if name === "chevron"}
+    <path d="m6 9 6 6 6-6" />
+  {:else if name === "turn-left"}
+    <path d="M4 4v5h5M4.6 9A8 8 0 1 1 4 13" />
+  {:else if name === "turn-right"}
+    <path d="M20 4v5h-5M19.4 9A8 8 0 1 0 20 13" />
   {/if}
 </svg>
 

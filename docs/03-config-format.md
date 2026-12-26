@@ -82,7 +82,7 @@ Actions use olanzi's tagged form `{ "<kind>": { "_0": <value> } }`:
 
 The active layers are the union of layers held by `momentaryLayer`, layers locked by `toggleLayer` / `toLayer`, and the pending one-shot layer; where several define the same gesture, the higher-numbered layer wins. Locked layers survive the idle hand-back and reconnects and are cleared when a new keymap is saved; the one-shot layer is dropped on idle, disconnect and save. The AU05 has no screen, so give each locked layer its own `lighting` to see which one is on, and give Layer 0 a record too, or the lights keep the last layer's effect after returning to it.
 
-The settings window edits `actionLibrary` through the APP and Macro editors (the APP editor can pick WM_CLASS / executable from the current X11 windows via `list_windows`), and records key combinations from the real keyboard (modifiers `0xE0`–`0xE7` first, then the main key). Macro steps copy the application inline; they never reference the library.
+The settings window edits `actionLibrary` through the app and macro editors (the app editor can pick WM_CLASS / executable from the current X11 windows via `list_windows`), and records key combinations from the real keyboard (modifiers `0xE0`–`0xE7` first, then the main key). Macro steps copy the application inline; they never reference the library.
 
 ## 4. Halos
 

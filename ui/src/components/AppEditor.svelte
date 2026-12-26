@@ -51,15 +51,15 @@
 </script>
 
 <div class="backdrop" role="presentation" onmousedown={(e) => { if (e.target === e.currentTarget) onClose(null); }}>
-  <div class="dialog" role="dialog" aria-modal="true">
+  <div class="dialog" role="dialog" aria-modal="true" aria-label={existing ? t("Edit app") : t("Add app")}>
     <h3>{existing ? t("Edit app") : t("Add app")}</h3>
-    <label><span>{t("Name")}</span><input data-role="app-name" bind:value={name} placeholder={t("Display name")} /></label>
+    <label><span>{t("Name")}</span><input data-role="app-name" bind:value={name} /></label>
     <label><span>WM_CLASS</span><input data-role="app-class" bind:value={cls} placeholder="google-chrome" /></label>
     <label><span>{t("Executable path")}</span><input data-role="app-path" bind:value={path} placeholder="/usr/bin/google-chrome" /></label>
     <div class="windows">
       <div class="muted">{t("Pick from open windows")}{#if listError}{colon()}{listError}{/if}</div>
       <div class="list">
-        {#each windows as w (w.class)}<button data-window={w.class} onclick={() => pick(w)}><b>{w.class}</b><small>{w.title}</small></button>{/each}
+        {#each windows as w (w.class)}<button data-window={w.class} onclick={() => pick(w)}><b>{w.title || w.class}</b><small>{w.class}</small></button>{/each}
         {#if !windows.length && !listError}<span class="muted">{t("No windows found")}</span>{/if}
       </div>
     </div>

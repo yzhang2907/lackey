@@ -125,7 +125,7 @@ describe("Palette action mode", () => {
     flushSync();
     expect(byText("Layer")).toBeUndefined();
     expect(byText("Hold")).toBeUndefined();
-    expect(byText("⊠")).toBeUndefined(); // action mode has no "no action" keycap; clearing goes through the slot's ✕
+    expect(byText("Clear")).toBeUndefined(); // action mode has no "Clear"; clearing goes through the slot's ✕
     expect(document.body.textContent).toContain("Slot 1");
     byText("Enter")!.click();
     flushSync();
@@ -149,7 +149,7 @@ describe("Palette action mode", () => {
     flushSync();
     byText("Halo")!.click();
     flushSync();
-    byText("＋ New halo")!.click();
+    byText("New halo")!.click();
     flushSync();
     expect(edits).toEqual([null]);
     ([...document.querySelectorAll("button[data-edit-halo]")][0] as HTMLButtonElement).click();
@@ -161,13 +161,13 @@ describe("Palette action mode", () => {
     const draft = $state<{ v: Draft }>({ v: loadSaved(initialDraft(), load()) });
     app = mount(Keymap, { target: document.body, props: { get draft() { return draft.v; }, set draft(d: Draft) { draft.v = d; }, snapshot: null } });
     flushSync();
-    expect(byText("▽")).toBeUndefined(); // the base layer has no "Transparent"
-    byText("⊠")!.click();
+    expect(byText("Transparent")).toBeUndefined(); // the base layer has no "Transparent"
+    byText("Clear")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 0, 0)!.press).toEqual([{ type: 2, code: 0 }]);
     ([...document.querySelectorAll(".seg button")].find((b) => b.textContent?.trim() === "1") as HTMLButtonElement).click();
     flushSync();
-    byText("▽")!.click();
+    byText("Transparent")!.click();
     flushSync();
     expect(controlAt(draft.v.map!, 1, 0)!.inheritedGestures).toContain("press");
     expect(document.querySelectorAll(".grid .special")).toHaveLength(0); // the keycap grid no longer has clear / transparent

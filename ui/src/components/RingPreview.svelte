@@ -16,7 +16,6 @@
     <text class="name" class:sel={i === selected} class:empty={!s.action} x={p.x} y={p.y + 4} text-anchor="middle" font-size={s.action ? 11 : 12}>{s.action ? s.label || t("(unnamed)") : i + 1}</text>
   {/each}
   <circle cx={C} cy={C} r="40" class="hub" />
-  <text x={C} y={C + 4} text-anchor="middle" font-size="12" class="hubtext">{selected + 1} / {slots.length}</text>
 </svg>
 
 <style>
@@ -30,5 +29,4 @@
   .name.empty { fill: var(--muted); font-family: var(--mono); }
   .name.sel { fill: var(--accent-text); }
   .hub { fill: var(--bg); stroke: var(--line); stroke-width: 2; }
-  .hubtext { fill: var(--muted); }
 </style>

@@ -23,7 +23,7 @@
       {/each}
     </svg>
     <div class="center" style:top={`${c}px`} style:width={`${inner * 1.45}px`} style:height={`${inner * 1.45}px`}>{halo.options[selected]?.label ?? halo.name}</div>
-    <div class="hint"><span>{t("Turn to choose · press to confirm · any key cancels")}</span></div>
+    <div class="hint"><span>{t("Turn to choose, press to confirm, any key cancels")}</span></div>
   </div>
 {/if}
 
@@ -31,6 +31,7 @@
   :global(html, body) { margin: 0; background: transparent; overflow: hidden; }
   /* The overlay is drawn over any wallpaper, so it does not follow the theme, but uses the same warm grey hues as the main UI. */
   .wheel { position: relative; font: 13px/1.3 -apple-system, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif; color: #ececee; }
+  .wheel:lang(ja) { font-family: -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic UI", system-ui, sans-serif; }
   .wedge { fill: rgba(28, 28, 30, .92); stroke: rgba(236, 236, 238, .16); stroke-width: 1.5; transition: fill 90ms; }
   .wedge.sel { fill: #f2c9b5; }
   .label { fill: #ececee; pointer-events: none; }

@@ -4,7 +4,7 @@ import { t, type Key } from "../lib/i18n";
 // The names below are i18n keys; callers pass them through t(). Tables are in lib/i18n.ts.
 
 export const CONTROL_NAMES = ["Top key", "Middle key", "Bottom key", "Knob press", "Turn right", "Turn left"] as const satisfies readonly Key[];
-export const LIGHT_NAMES = ["Key 1", "Key 2", "Key 3", "Knob"] as const satisfies readonly Key[];
+export const LIGHT_NAMES = ["Top key", "Middle key", "Bottom key", "Knob"] as const satisfies readonly Key[];
 /** Key legends, the same in every language. Not passed through t(): "Delete" here is the key, not the UI verb. */
 const SPECIAL: Record<number, string> = {
   0x28: "Enter", 0x29: "Esc", 0x2a: "⌫", 0x2b: "Tab", 0x2c: "Space", 0x2d: "−", 0x2e: "=", 0x2f: "[", 0x30: "]",

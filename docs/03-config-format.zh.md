@@ -82,7 +82,7 @@ Lackey 只保存一个 JSON 文件，Linux 上在 `~/.config/lackey/keymap.json`
 
 活动层是三者的并集：`momentaryLayer` 按住的层、`toggleLayer` / `toLayer` 锁定的层、还没用掉的一次性层；几层都定义了同一手势时，编号高的层优先。锁定层在空闲交还和重连后保留，保存新键位时清空；一次性层在空闲、断线和保存时丢弃。AU05 没有屏幕，给每个锁定层配自己的 `lighting` 才看得出当前在哪层；Layer 0 也要有记录，否则切回 Layer 0 后灯会停在上一层的效果。
 
-设置窗口通过 APP 编辑器与宏编辑器维护 `actionLibrary`（APP 编辑器可借 `list_windows` 从当前 X11 窗口里挑 WM_CLASS / 可执行文件），组合键从真实键盘录制（修饰键 `0xE0`–`0xE7` 在前、主键在后）。宏步骤内联复制应用，不引用功能库。
+设置窗口通过应用编辑器与宏编辑器维护 `actionLibrary`（应用编辑器可借 `list_windows` 从当前 X11 窗口里挑 WM_CLASS / 可执行文件），组合键从真实键盘录制（修饰键 `0xE0`–`0xE7` 在前、主键在后）。宏步骤内联复制应用，不引用动作库。
 
 ## 4. 光环菜单
 

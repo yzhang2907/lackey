@@ -30,7 +30,7 @@
 <div class="combo">
   <button class="rec" data-role="combo-rec" onkeydown={onKey}>
     <span class="preview">{entries.length ? entriesLabel(entries) : t("Click here, then press the combo")}</span>
-    <small class:bad={!!hint}>{hint || t("Recording: modifiers first, then the main key; Esc clears")}</small>
+    <small class:bad={!!hint}>{hint || (entries.length ? t("Press Esc to clear") : "")}</small>
   </button>
   <div class="manual">
     {#each MODIFIER_USAGES as u}
@@ -38,9 +38,9 @@
     {/each}
     <select data-role="combo-main" value={main === null ? "" : String(main)} onchange={(e) => { const v = (e.target as HTMLSelectElement).value; main = v === "" ? null : Number(v); }}>
       <option value="">{t("Main key…")}</option>
-      {#each MAIN_KEYS as k}<option value={String(k.entry.code)}>{k.label}</option>{/each}
+      {#each MAIN_KEYS as k}<option value={String(k.entry.code)}>{keyName(k.entry)}</option>{/each}
     </select>
-    <button class="primary" data-role="combo-assign" disabled={!entries.length} onclick={assign}>{assignLabel ?? t("Assign combo")}</button>
+    <button data-role="combo-assign" disabled={!entries.length} onclick={assign}>{assignLabel ?? t("Assign combo")}</button>
   </div>
 </div>
 
@@ -50,7 +50,7 @@
   .rec:hover { background: var(--card); border-color: var(--muted); }
   .rec:focus { outline: 2px solid var(--accent); border-color: transparent; }
   .preview { font-size: 18px; font-weight: 600; }
-  .rec small { color: var(--muted); font-size: 12px; }
+  .rec small { min-height: 18px; color: var(--muted); font-size: 12px; }
   .rec small.bad { color: var(--bad); }
   .manual { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; position: relative; }
   .chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--card); cursor: pointer; user-select: none; }

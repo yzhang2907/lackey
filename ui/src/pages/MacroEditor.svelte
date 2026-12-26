@@ -40,11 +40,6 @@
   const addApp = (a: NamedHostAction) => add({ application: { _0: JSON.parse(JSON.stringify((a.action as { application: { _0: ApplicationTarget } }).application._0)) } });
   const addWindow = (w: WindowInfo) => add({ application: { _0: { bundleIdentifier: w.class, path: w.exe, name: [...(w.title || w.class)].slice(0, 200).join("") } } });
   const addKeys = (entries: KeyEntry[]) => add({ keyboard: { _0: entries } });
-  function pop() {
-    if (!steps.length) return;
-    steps = removeStep(steps, steps.length - 1);
-    selected = steps.length ? Math.min(selected ?? 0, steps.length - 1) : null;
-  }
   function save() {
     problems = macroProblems(name, steps);
     if (problems.length) return;
@@ -65,38 +60,37 @@
 
 <div class="page">
   <header>
-    <button class="back" onclick={() => onClose(null)} title={t("Back")}>←</button>
+    <button class="back" onclick={() => onClose(null)} title={t("Back")} aria-label={t("Back")}><Icon name="back" size={18} /></button>
     <h2>{existing ? t("Edit macro") : t("New macro")}</h2>
     <input data-role="macro-name" placeholder={t("Macro name")} bind:value={name} />
   </header>
   <section class="body">
     <div class="steps">
-      <div class="muted head">{t("Steps")}（{steps.length}/32）<button class="small" data-role="pop-step" disabled={!steps.length} onclick={pop}>{t("Remove last step")}</button></div>
+      <h4>{t("Steps")}</h4>
       <ol>
         {#each steps as s, i}
           <li data-step={i} class:on={i === selected}>
             <button class="row" onclick={() => (selected = i)}><span class="n">{i + 1}</span><span class="ic"><Icon name={ICON[stepKind(s)] ?? "macro"} size={14} /></span><span class="lbl">{stepLabel(s)}</span></button>
             <span class="ops">
-              <button data-role="step-up" disabled={i === 0} onclick={() => { steps = moveStep(steps, i, -1); selected = i - 1; }}>↑</button>
-              <button data-role="step-down" disabled={i === steps.length - 1} onclick={() => { steps = moveStep(steps, i, 1); selected = i + 1; }}>↓</button>
-              <button data-role="step-remove" onclick={() => { steps = removeStep(steps, i); selected = null; }}>✕</button>
+              <button data-role="step-up" aria-label={t("Move up")} title={t("Move up")} disabled={i === 0} onclick={() => { steps = moveStep(steps, i, -1); selected = i - 1; }}><Icon name="up" size={12} /></button>
+              <button data-role="step-down" aria-label={t("Move down")} title={t("Move down")} disabled={i === steps.length - 1} onclick={() => { steps = moveStep(steps, i, 1); selected = i + 1; }}><Icon name="down" size={12} /></button>
+              <button data-role="step-remove" aria-label={t("Delete")} title={t("Delete")} onclick={() => { steps = removeStep(steps, i); selected = null; }}><Icon name="close" size={12} /></button>
             </span>
           </li>
         {/each}
       </ol>
-      {#if !steps.length}<p class="muted">{t("Add steps on the right; new steps go after the selected one")}</p>{/if}
+      {#if !steps.length}<p class="muted">{t("Add steps on the right")}</p>{/if}
     </div>
     <div class="adders">
-      <h4><Icon name="keyboard" size={14} /> {t("Combo")}</h4>
-      <p class="muted warn">{t("While recording, keys the device injects into this focused window are captured too")}</p>
-      <ComboRecorder assignLabel={t("Add as step")} onAssign={addKeys} />
-      <h4><Icon name="app" size={14} /> APP</h4>
+      <h4>{t("Combo")}</h4>
+      <div title={t("Keys pressed on the device are recorded too")}><ComboRecorder assignLabel={t("Add as step")} onAssign={addKeys} /></div>
+      <h4>{t("App")}</h4>
       <div class="cards">
-        {#each apps as a (a.id)}<button data-add-app={a.id} onclick={() => addApp(a)}><em>A{a.slot}</em><b>{a.name}</b><small>{appClass(a)}</small></button>{/each}
-        {#each windows as w (w.class)}<button data-add-window={w.class} onclick={() => addWindow(w)}><em>{t("Window")}</em><b>{w.title || w.class}</b><small>{w.class}</small></button>{/each}
+        {#each apps as a (a.id)}<button data-add-app={a.id} onclick={() => addApp(a)}><b>{a.name}</b><small>{appClass(a)}</small></button>{/each}
+        {#each windows as w (w.class)}<button data-add-window={w.class} onclick={() => addWindow(w)}><b>{w.title || w.class}</b><small>{w.class}</small></button>{/each}
         {#if listError}<span class="muted">{listError}</span>{/if}
       </div>
-      <h4><Icon name="clock" size={14} /> {t("Wait")}</h4>
+      <h4>{t("Wait")}</h4>
       <div class="delay"><input type="number" data-role="delay-seconds" min="0.05" max="10" step="0.05" bind:value={delay} /> {t("s")} <button data-role="add-delay" onclick={() => add({ delay: { _0: Number(delay) } })}>{t("Add wait")}</button></div>
     </div>
   </section>
@@ -114,10 +108,9 @@
   header { display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-bottom: 1px solid var(--line); }
   header h2 { margin: 0; font-size: 16px; }
   header input { flex: 0 0 260px; }
-  .back { background: none; font-size: 18px; padding: 2px 8px; }
+  .back { background: none; padding: 4px 8px; }
   .back:hover { background: var(--card); }
   .body { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 16px 22px; align-items: start; flex: 1; }
-  .head { display: flex; align-items: center; }
   ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   li { display: flex; align-items: center; gap: 6px; background: var(--card); border-radius: var(--r-md); padding: 4px 8px 4px 4px; border: 1px solid transparent; }
   li.on { border-color: var(--accent); }
@@ -128,18 +121,15 @@
   .ops { display: flex; gap: 4px; opacity: 0; transition: opacity 120ms; }
   li:hover .ops, li.on .ops, li:focus-within .ops { opacity: 1; }
   .ops button { padding: 2px 8px; }
-  .adders h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
-  .adders h4:first-child { margin-top: 0; }
+  h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
+  h4:first-child { margin-top: 0; }
   .cards { display: flex; flex-wrap: wrap; gap: 8px; }
   .cards button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 160px; padding: 6px 10px; text-align: left; }
-  .cards em { font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--muted); }
   .cards b { font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cards small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
   .delay { display: flex; align-items: center; gap: 8px; }
   .delay input { width: 90px; }
-  .small { padding: 2px 8px; font-size: 12px; margin-left: 8px; }
   .muted { color: var(--muted); font-size: 13px; }
-  .warn { margin: 0 0 8px; }
   footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--bg); }
   .bad { color: var(--bad); margin-right: auto; font-size: 13px; }
 </style>

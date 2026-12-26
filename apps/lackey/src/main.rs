@@ -372,7 +372,7 @@ fn install_keymap(state: &App, map: HostKeymap) -> Result<serde_json::Value, Str
     let guard = state.service.lock().map_err(|e| e.to_string())?;
     let service = guard.as_ref().ok_or_else(|| {
         tr!(
-            "服务未运行，文件未改动",
+            "设备服务未运行，文件未改动",
             "The device service is not running; the file was not changed",
             "デバイスサービスが動いていないため、ファイルは変更していません"
         )
@@ -587,9 +587,9 @@ fn vibe_source_from_pactl(ok: bool, stdout: &str, stderr: &str) -> Result<String
     }
     pick_vibe_source(stdout).ok_or_else(|| {
         tr!(
-            "没有找到 Vibe Key 的麦克风（本体开着、收音打开了吗？）",
-            "Vibe Key microphone not found (is the key unit on and capture enabled?)",
-            "Vibe Key のマイクが見つかりません（本体の電源と集音はオンになっていますか？）"
+            "没有找到 Vibe Key 的麦克风（本体开着吗？）",
+            "Vibe Key microphone not found (is the key unit on?)",
+            "Vibe Key のマイクが見つかりません（本体の電源は入っていますか？）"
         )
     })
 }
@@ -692,7 +692,7 @@ impl TryFrom<UiLighting> for Lighting {
     fn try_from(u: UiLighting) -> Result<Lighting, String> {
         if u.lights.len() != 4 {
             return Err(tr!(
-                "指示灯参数必须有四盏灯",
+                "灯光参数必须有四盏灯",
                 "Light settings must cover four lights",
                 "ライトの設定には 4 つのライトが必要です"
             ));
@@ -879,9 +879,9 @@ fn merge_settings(
     })?;
     if !(1..=60).contains(&settings.halo.timeout_seconds) {
         return Err(tr!(
-            "转盘自动关闭时间应为 1–60 秒",
+            "光环自动关闭时间应为 1–60 秒",
             "Halo wheel auto-close must be 1–60 s",
-            "ハローの自動クローズは 1–60 秒にしてください"
+            "ハローを自動で閉じるまでの時間は 1–60 秒にしてください"
         ));
     }
     if settings.idle_minutes > 1440 {
@@ -1198,7 +1198,7 @@ fn set_autostart(enabled: bool) -> Result<bool, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let entry = if cfg!(target_os = "macos") {
         if is_translocated(&exe) {
-            return Err(tr!("Lackey 正从临时位置运行（App Translocation），这个路径下次登录就失效了。请先把 Lackey 拖进「应用程序」文件夹，再打开它开启登录启动", "Lackey is running from a temporary location (App Translocation), which will not exist at next login. Drag Lackey into the Applications folder, open it from there, then turn on Launch at login", "Lackey が一時的な場所から実行されています（App Translocation）。この場所は次回ログイン時には使えません。Lackey を「アプリケーション」フォルダにドラッグし、そこから開いてからログイン時の起動をオンにしてください"));
+            return Err(tr!("Lackey 正从临时位置运行（App Translocation），这个路径下次登录就失效了。请先把 Lackey 拖进「应用程序」文件夹，再从那里打开它，然后开启「登录时启动」", "Lackey is running from a temporary location (App Translocation), which will not exist at next login. Drag Lackey into the Applications folder, open it from there, then turn on Launch at login", "Lackey が一時的な場所から実行されています（App Translocation）。この場所は次回ログイン時には使えません。Lackey を「アプリケーション」フォルダにドラッグし、そこから開いてからログイン時の起動をオンにしてください"));
         }
         launch_agent_plist(&exe)
     } else {
@@ -1227,12 +1227,12 @@ async fn write_device_keys(state: State<'_, App>) -> Result<Vec<String>, String>
     };
     let mut report = Vec::new();
     for control in &map.controls {
+        let name = lackey_proto::Control::name_of(control.index);
         let Some(HostAction::Keyboard(entries)) = Some(control.effective_press()) else {
-            let index = control.index;
             report.push(tr!(
-                "控件 {index}：非键盘动作，设备表保持不变",
-                "Control {index}: not a keyboard action; the device table was left unchanged",
-                "コントロール {index}：キーボード動作ではないため、デバイスの表は変更していません"
+                "{name}：不是键盘动作，设备上的按键未改动",
+                "{name}: not a keyboard action, so the device's key was left unchanged",
+                "{name}：キーボード動作ではないため、デバイスのキーは変更していません"
             ));
             continue;
         };
@@ -1247,12 +1247,11 @@ async fn write_device_keys(state: State<'_, App>) -> Result<Vec<String>, String>
             entries
         };
         if entries.len() > lackey_proto::keyconfig::MAX_ENTRIES {
-            let index = control.index;
             let max = lackey_proto::keyconfig::MAX_ENTRIES;
             report.push(tr!(
-                "控件 {index}：条目超过 {max} 个，跳过",
-                "Control {index}: more than {max} entries, skipped",
-                "コントロール {index}：エントリが {max} 個を超えるためスキップしました"
+                "{name}：超过 {max} 个按键，已跳过",
+                "{name}: more than {max} keys, skipped",
+                "{name}：キーが {max} 個を超えるためスキップしました"
             ));
             continue;
         }
@@ -1261,22 +1260,16 @@ async fn write_device_keys(state: State<'_, App>) -> Result<Vec<String>, String>
             |tx| Command::WriteKey(control.index, entries, tx),
             12,
         )? {
-            Ok(reply) => {
-                let (index, count) = (reply.index, reply.entries.len());
-                report.push(tr!(
-                    "控件 {index}：已写入 {count} 个条目并读回核对",
-                    "Control {index}: wrote {count} entries and verified them by reading back",
-                    "コントロール {index}：{count} 個のエントリを書き込み、読み戻して確認しました"
-                ))
-            }
-            Err(e) => {
-                let index = control.index;
-                report.push(tr!(
-                    "控件 {index}：失败 {e}",
-                    "Control {index}: failed: {e}",
-                    "コントロール {index}：失敗しました：{e}"
-                ))
-            }
+            Ok(_) => report.push(tr!(
+                "{name}：已写入",
+                "{name}: written",
+                "{name}：書き込みました"
+            )),
+            Err(e) => report.push(tr!(
+                "{name}：写入失败：{e}",
+                "{name}: writing failed: {e}",
+                "{name}：書き込みに失敗しました：{e}"
+            )),
         }
     }
     Ok(report)
@@ -1423,7 +1416,7 @@ fn main() {
 /// Common error for commands when the device service is not up (or is restarting).
 fn service_not_running() -> String {
     tr!(
-        "服务未运行",
+        "设备服务未运行",
         "The device service is not running",
         "デバイスサービスが動いていません"
     )
@@ -1506,10 +1499,7 @@ mod tests {
                 "1\talsa_input.usb-Other-00.analog-stereo\tPipeWire\n",
                 ""
             ),
-            Err(
-                "Vibe Key microphone not found (is the key unit on and capture enabled?)"
-                    .to_string()
-            )
+            Err("Vibe Key microphone not found (is the key unit on?)".to_string())
         );
         assert_eq!(
             vibe_source_from_pactl(

@@ -77,8 +77,8 @@
 
 <style>
   /* Same row styles as the Settings page cards (those styles are scoped to Settings, so the few needed ones are repeated here). */
-  h3 { margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--muted); }
-  .row { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
+  h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 6px 0; }
   .k { width: 140px; color: var(--text-2); } .v { display: flex; align-items: center; gap: 10px; }
   .h { color: var(--muted); font-size: 12px; margin-left: auto; max-width: 60%; text-align: right; overflow-wrap: anywhere; }
   .st { font-size: 13px; }

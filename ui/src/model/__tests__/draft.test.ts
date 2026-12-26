@@ -180,13 +180,13 @@ describe("draft halos", () => {
       setLang("zh");
       expect(haloReferences(m, "main")).toEqual(["旋钮按下 › 单击", "光环「More」槽位 2"]);
       setLang("ja");
-      expect(haloReferences(m, "main")).toEqual(["ノブ押下 › 押す", "ハロー「More」スロット 2"]);
+      expect(haloReferences(m, "main")).toEqual(["ノブ押下 › 押す", "ハロー「More」のスロット 2"]);
     } finally { setLang("en"); }
   });
   it("finds references inside layers", () => {
     let d = loadSaved(initialDraft(), loadHalo());
     d = assignAction(select(d, { layer: 2, index: 1, gesture: "long" }), { halo: { _0: "more" } });
-    expect(haloReferences(d.map!, "more")).toEqual([`Halo “${d.map!.halos![0]!.name}” slot 7`, "Layer 2 · Middle key › Long press"]);
+    expect(haloReferences(d.map!, "more")).toEqual([`Halo “${d.map!.halos![0]!.name}” slot 7`, "Layer 2 › Middle key › Long press"]);
   });
   it("blocks self-reference, library and layer actions in halo options", () => {
     expect(haloActionAllowed({ halo: { _0: "x" } }, "x")).toBe(false);
@@ -223,7 +223,7 @@ describe("draft action library", () => {
     d = upsertLibraryItem(d, app(id, 0, "Chrome"));
     d = assignAction(select(d, { layer: 0, index: 0, gesture: "long" }), { library: { _0: id } });
     d = assignAction(select(d, { layer: 1, index: 2, gesture: "press" }), { library: { _0: id } });
-    expect(libraryReferences(d.map!, id)).toEqual(["Top key › Long press", "Layer 1 · Bottom key › Press"]);
+    expect(libraryReferences(d.map!, id)).toEqual(["Top key › Long press", "Layer 1 › Bottom key › Press"]);
     const r = deleteLibraryItem(d, id);
     expect(r.blockedBy).toHaveLength(2);
     expect(r.draft.map!.actionLibrary).toHaveLength(1);
