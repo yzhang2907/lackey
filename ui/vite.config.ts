@@ -12,7 +12,10 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2022",
     rollupOptions: {
-      input: { main: resolve(__dirname, "index.html"), halo: resolve(__dirname, "halo.html") },
+      input: {
+        main: resolve(import.meta.dirname, "index.html"),
+        halo: resolve(import.meta.dirname, "halo.html"),
+      },
     },
   },
 });
