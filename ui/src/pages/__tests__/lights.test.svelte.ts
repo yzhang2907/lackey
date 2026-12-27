@@ -68,12 +68,13 @@ describe("Lights page", () => {
     expect(draft.v.dirty).toBe(true);
     expect(document.querySelectorAll(".device .spot[data-mode=breathe]")).toHaveLength(1);
   });
-  it("has no controls for the top key, which has no visible light", async () => {
+  it("greys out the top key, which has no visible light", async () => {
     await open("layer-backlight", true, (map) => {
       map.lighting!.lights[0] = { mode: "solid", brightness: 20 };
     });
-    expect(rows()[1]!.textContent).toContain("No light");
-    expect(rows()[1]!.querySelector("button, input")).toBeNull();
+    expect(rows()[1]!.textContent).toContain("This key has no light");
+    expect(rows()[1]!.querySelectorAll("button")).toHaveLength(4);
+    expect(rows()[1]!.querySelector("button:enabled, .on, input")).toBeNull();
     expect(q<HTMLElement>(".device .spot[data-control='0']").dataset.mode).toBe("off");
   });
   it("shows brightness as a percentage, and only for a light that is on", async () => {

@@ -118,18 +118,17 @@
       {@const light = lighting?.lights[i]}
       <div class="light" data-control={i}>
         <span>{t(LIGHT_NAMES[i]!)}</span>
-        {#if hasLight(i)}
-          <Segmented
-            dense
-            options={MODE_OPTIONS}
-            value={isTrigger(light?.mode) ? FIRST_TRIGGER : light?.mode}
-            onSelect={(mode) => {
-              if (!(isTrigger(mode) && isTrigger(light?.mode))) setMode(i, mode);
-            }}
-          />
-        {/if}
+        <Segmented
+          dense
+          disabled={!hasLight(i)}
+          options={MODE_OPTIONS}
+          value={!hasLight(i) ? null : isTrigger(light?.mode) ? FIRST_TRIGGER : light?.mode}
+          onSelect={(mode) => {
+            if (!(isTrigger(mode) && isTrigger(light?.mode))) setMode(i, mode);
+          }}
+        />
         {#if !hasLight(i)}
-          <span class="muted">{t("No light")}</span>
+          <span class="muted note">{t("This key has no light")}</span>
         {:else if light && isTrigger(light.mode)}
           <div class="triggers">
             <Segmented
@@ -190,6 +189,10 @@
   .triggers {
     grid-column: 3 / -1;
     justify-self: end;
+  }
+  .note {
+    grid-column: 3 / -1;
+    font-size: var(--fs-control);
   }
   .light {
     display: grid;
