@@ -275,9 +275,6 @@
           {/each}
         </div>
       {:else if category === "halo"}
-        <p class="muted">
-          {t("A ring menu on the screen. Turn the knob to choose, press it to confirm.")}
-        </p>
         <div class="cards">
           {#each visibleHalos as h (h.id)}
             <ItemCard
@@ -289,7 +286,11 @@
               onEdit={onEditHalo}
             />
           {/each}
-          {#if onEditHalo}<button class="ghost new" onclick={() => onEditHalo?.(null)}>
+          {#if onEditHalo}<button
+              class="ghost new"
+              title={t("A menu on the screen that you use with the knob")}
+              onclick={() => onEditHalo?.(null)}
+            >
               <Icon name="plus" size={14} />{t("New halo")}
             </button>{/if}
         </div>

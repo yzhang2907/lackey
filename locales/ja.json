@@ -72,7 +72,7 @@
   "Held until you press the button again": "もう一度押すまで、押されたままになります",
   "Pressed once, however long you hold the button": "長く押しても 1 回だけ入力します",
   "Pressed several times in a row": "続けて何回か入力します",
-  "A ring menu on the screen. Turn the knob to choose, press it to confirm.": "画面に円形のメニューを表示します。ノブを回して選び、押して決定します。",
+  "A menu on the screen that you use with the knob": "画面に表示され、ノブで操作するメニュー",
   "Left Option": "左 Option",
   "Left Command": "左 Command",
   "Right Option": "右 Option",
