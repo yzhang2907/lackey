@@ -56,7 +56,13 @@
 </script>
 
 <div class="combo">
-  <button class="bare rec" data-role="combo-rec" onkeydown={onKey}>
+  <!-- WebKit on macOS does not focus a button that is clicked, and only a focused one gets the keys. -->
+  <button
+    class="bare rec"
+    data-role="combo-rec"
+    onclick={(e) => e.currentTarget.focus()}
+    onkeydown={onKey}
+  >
     <span class="preview">
       {entries.length ? entriesLabel(entries) : t("Click here, then press the combo")}
     </span>

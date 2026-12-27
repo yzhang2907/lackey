@@ -51,6 +51,14 @@ describe("combo recorder", () => {
     ]);
     expect(assign.disabled).toBe(true);
   });
+  // Like WebKit on macOS, jsdom does not focus a button that is clicked.
+  it("takes the focus on a click, so that it gets the keys", () => {
+    app = mount(ComboRecorder, { target: document.body, props: { onAssign: () => {} } });
+    flushSync();
+    const rec = document.querySelector<HTMLButtonElement>("[data-role=combo-rec]")!;
+    rec.click();
+    expect(document.activeElement).toBe(rec);
+  });
   it("supports manual modifiers and main key, and Escape clears", () => {
     setLang("en");
     const got: KeyEntry[][] = [];
