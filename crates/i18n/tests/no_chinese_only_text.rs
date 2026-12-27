@@ -1,9 +1,8 @@
-//! Guard: Chinese (and Japanese) belongs only in localized text, that is, in string literals inside `tr!(…)`.
+//! Guard: Chinese (and Japanese) belongs in the locale files, never in the Rust sources.
 //!
-//! Scans the source of the app, the CLI and the library crates; anywhere else it is an offender,
-//! including comments, terminal logs (`eprintln!` / `println!`) and `expect` / `panic!` messages.
-//! Exceptions: test code marked `#[cfg(test)]`, and `apps/lackey/src/text.rs`, which writes out
-//! all three languages for the language given by its caller.
+//! Scans the source of the app, the CLI and the library crates, including comments, terminal logs
+//! (`eprintln!` / `println!`) and `expect` / `panic!` messages. Exception: test code marked
+//! `#[cfg(test)]`, which may quote a translation to check the localization.
 
 use std::path::{Path, PathBuf};
 
@@ -13,13 +12,12 @@ const SCANNED: &[&str] = &[
     "crates/hid/src",
     "crates/host/src",
     "crates/i18n/src",
+    "crates/i18n-macros/src",
     "crates/input/src",
     "crates/proto/src",
     "crates/runtime/src",
     "crates/wm/src",
 ];
-
-const SKIPPED_FILES: &[&str] = &["apps/lackey/src/text.rs"];
 
 /// Han characters, kana, and CJK or full-width punctuation.
 fn is_cjk(c: char) -> bool {
@@ -37,18 +35,15 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// String literals (start and end, counted in characters); comments and the insides of literals are
-/// also marked as "not code".
+/// The characters of a source file; comments and literals are marked as "not code".
 struct Lexed {
     chars: Vec<char>,
     is_code: Vec<bool>,
-    strings: Vec<(usize, usize)>,
 }
 
 fn lex(src: &str) -> Lexed {
     let chars: Vec<char> = src.chars().collect();
     let mut is_code = vec![true; chars.len()];
-    let mut strings = Vec::new();
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
@@ -91,7 +86,6 @@ fn lex(src: &str) -> Lexed {
                 j += 1;
             }
             mark(&mut is_code, start, j);
-            strings.push((start, j));
             i = j;
         } else if c == '"' {
             let start = i;
@@ -104,7 +98,6 @@ fn lex(src: &str) -> Lexed {
             }
             j += 1;
             mark(&mut is_code, start, j);
-            strings.push((start, j.min(chars.len())));
             i = j;
         } else if c == '\'' {
             // Character literals 'x' / '\n'; lifetimes 'a are not handled
@@ -121,11 +114,7 @@ fn lex(src: &str) -> Lexed {
             i += 1;
         }
     }
-    Lexed {
-        chars,
-        is_code,
-        strings,
-    }
+    Lexed { chars, is_code }
 }
 
 fn prev_is_ident(chars: &[char], i: usize) -> bool {
@@ -137,40 +126,6 @@ fn mark(is_code: &mut [bool], from: usize, to: usize) {
     for v in is_code.iter_mut().take(to).skip(from) {
         *v = false;
     }
-}
-
-/// Name of the call before the innermost unclosed parenthesis around index `at`, such as `tr!` or
-/// `expect`.
-fn enclosing_call(lexed: &Lexed, at: usize) -> Option<String> {
-    let mut depth = 0i32;
-    let mut i = at;
-    while i > 0 {
-        i -= 1;
-        if !lexed.is_code[i] {
-            continue;
-        }
-        match lexed.chars[i] {
-            ')' | ']' | '}' => depth += 1,
-            '(' | '[' | '{' if depth > 0 => depth -= 1,
-            '(' => {
-                let mut j = i;
-                while j > 0 && lexed.chars[j - 1].is_whitespace() {
-                    j -= 1;
-                }
-                let end = j;
-                while j > 0
-                    && (lexed.chars[j - 1].is_alphanumeric()
-                        || matches!(lexed.chars[j - 1], '_' | '!'))
-                {
-                    j -= 1;
-                }
-                return Some(lexed.chars[j..end].iter().collect());
-            }
-            '[' | '{' => return None,
-            _ => {}
-        }
-    }
-    None
 }
 
 /// Ranges of the items marked `#[cfg(test)]` (test modules, test functions): from the attribute to
@@ -227,16 +182,10 @@ fn test_items(lexed: &Lexed) -> Vec<(usize, usize)> {
     ranges
 }
 
-/// Lines with Chinese outside `tr!` literals and test code, as `line number: text`.
+/// Lines with Chinese outside test code, as `line number: text`.
 fn offenders(src: &str) -> Vec<String> {
     let lexed = lex(src);
-    let mut allowed = test_items(&lexed);
-    allowed.extend(
-        lexed
-            .strings
-            .iter()
-            .filter(|&&(s, _)| enclosing_call(&lexed, s).as_deref() == Some("tr!")),
-    );
+    let allowed = test_items(&lexed);
     let mut found = Vec::new();
     let mut at = 0;
     for (n, line) in src.split('\n').enumerate() {
@@ -255,7 +204,7 @@ fn offenders(src: &str) -> Vec<String> {
 }
 
 #[test]
-fn chinese_appears_only_in_localized_text() {
+fn chinese_appears_only_in_the_locale_files() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
     for dir in SCANNED {
@@ -273,35 +222,24 @@ fn chinese_appears_only_in_localized_text() {
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
-        if SKIPPED_FILES.contains(&rel.as_str()) {
-            continue;
-        }
         let src = std::fs::read_to_string(&file).unwrap();
         problems.extend(offenders(&src).into_iter().map(|p| format!("{rel}:{p}")));
     }
     assert!(
         problems.is_empty(),
-        "Chinese outside tr!: write text the UI can show as tr!(zh, en, ja), and everything else \
-         (comments, logs, expect/panic messages) in English:\n{}",
+        "Chinese in the sources: write the text in English, as tr!(\"...\") if the UI can show it, \
+         and put its translations in locales/:\n{}",
         problems.join("\n")
     );
 }
 
 #[test]
-fn the_scanner_flags_chinese_everywhere_except_tr_and_tests() {
+fn the_scanner_flags_chinese_everywhere_except_tests() {
     let src = r#"
 fn f(e: &str) -> String {
     // comment 中文
     eprintln!("log 中文");
-    let _ = Some(1).expect("expect 中文");
-    let _ok = tr!("中文", "English", "日本語");
-    let _nested = tr!("中文 {}", "English {}", "日本語 {}", format!("{e}"));
     let _ascii = "plain";
-    let _in_tr = tr!(
-        "中文", // comment inside tr 中文
-        "English",
-        "日本語"
-    );
     format!("format 中文: {e}")
 }
 #[cfg(test)]
@@ -320,5 +258,5 @@ fn after_tests() -> String {
         .iter()
         .map(|p| p.split(':').next().unwrap().to_string())
         .collect();
-    assert_eq!(lines, ["3", "4", "5", "10", "14", "23", "25"]);
+    assert_eq!(lines, ["3", "4", "6", "15", "17"]);
 }

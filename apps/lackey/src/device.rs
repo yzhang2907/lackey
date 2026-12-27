@@ -101,11 +101,7 @@ impl TryFrom<UiLighting> for Lighting {
     type Error = String;
     fn try_from(u: UiLighting) -> Result<Lighting, String> {
         if u.lights.len() != 4 {
-            return Err(tr!(
-                "灯光设置必须包含 4 盏灯",
-                "The light settings must include all four lights",
-                "ライトの設定は 4 つ分すべて必要です"
-            ));
+            return Err(tr!("The light settings must include all four lights"));
         }
         let light = |x: &UiLight| IndicatorLight {
             kind: x.kind,

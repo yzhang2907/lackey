@@ -48,34 +48,18 @@ pub(crate) fn query_info(transport: &mut Transport) -> DeviceInfo {
     }) {
         Ok(f) => match settings::parse_version(&f) {
             Ok(v) => info.dongle_firmware = Some(v.to_string()),
-            Err(e) => info.errors.push(tr!(
-                "接收器版本：{e}",
-                "Receiver version: {e}",
-                "レシーバーのバージョン：{e}"
-            )),
+            Err(e) => info.errors.push(tr!("Receiver version: {e}")),
         },
-        Err(e) => info.errors.push(tr!(
-            "接收器版本：{e}",
-            "Receiver version: {e}",
-            "レシーバーのバージョン：{e}"
-        )),
+        Err(e) => info.errors.push(tr!("Receiver version: {e}")),
     }
     match transport.transact(&settings::FIRMWARE_VERSION_REQUEST, REPLY_TIMEOUT, |f| {
         settings::is_firmware_version_reply(f)
     }) {
         Ok(f) => match settings::parse_version(&f) {
             Ok(v) => info.firmware = Some(v.to_string()),
-            Err(e) => info.errors.push(tr!(
-                "设备版本：{e}",
-                "Device version: {e}",
-                "デバイスのバージョン：{e}"
-            )),
+            Err(e) => info.errors.push(tr!("Device version: {e}")),
         },
-        Err(e) => info.errors.push(tr!(
-            "设备版本：{e}",
-            "Device version: {e}",
-            "デバイスのバージョン：{e}"
-        )),
+        Err(e) => info.errors.push(tr!("Device version: {e}")),
     }
     match transport.transact(&settings::NOISE_REDUCTION_REQUEST, REPLY_TIMEOUT, |f| {
         settings::is_noise_reduction_reply(f)
@@ -88,9 +72,7 @@ pub(crate) fn query_info(transport: &mut Transport) -> DeviceInfo {
     }
     match read_lighting(transport) {
         Ok(l) => info.lighting = Some(l),
-        Err(e) => info
-            .errors
-            .push(tr!("灯光：{e}", "Lights: {e}", "ライト：{e}")),
+        Err(e) => info.errors.push(tr!("Lights: {e}")),
     }
     info
 }
@@ -140,13 +122,7 @@ pub(crate) fn write_lighting(transport: &mut Transport, request: &[u8]) -> Resul
             settings::matches_lighting_write_reply(f, request)
         })
         .map(|_| ())
-        .map_err(|e| {
-            tr!(
-                "设备没有确认灯光更改：{e}",
-                "The device did not confirm the light change: {e}",
-                "ライトの設定がデバイスに反映されたか確認できませんでした：{e}"
-            )
-        })
+        .map_err(|e| tr!("The device did not confirm the light change: {e}"))
 }
 
 /// Read back the current values first, write only the fields that differ, wait for each
@@ -162,11 +138,7 @@ pub(crate) fn set_lighting(
     }
     let after = read_lighting(transport)?;
     if &after != desired {
-        return Err(tr!(
-            "灯光没有改成功，设备上的灯光和设置的不一样",
-            "The device did not apply the light settings",
-            "ライトの設定がデバイスに反映されませんでした"
-        ));
+        return Err(tr!("The device did not apply the light settings"));
     }
     Ok(after)
 }
@@ -202,11 +174,7 @@ pub(crate) fn query_power(transport: &mut Transport) -> PowerInfo {
         settings::is_standby_state_reply,
     ) {
         Ok(v) => info.standby = Some(v),
-        Err(e) => info.errors.push(tr!(
-            "休眠状态：{e}",
-            "Sleep state: {e}",
-            "スリープ状態：{e}"
-        )),
+        Err(e) => info.errors.push(tr!("Sleep state: {e}")),
     }
     match read_u32(
         transport,
@@ -214,11 +182,7 @@ pub(crate) fn query_power(transport: &mut Transport) -> PowerInfo {
         settings::is_standby_delay_reply,
     ) {
         Ok(v) => info.standby_delay = Some(v),
-        Err(e) => info.errors.push(tr!(
-            "休眠时间：{e}",
-            "Sleep time: {e}",
-            "スリープまでの時間：{e}"
-        )),
+        Err(e) => info.errors.push(tr!("Sleep time: {e}")),
     }
     match read_u32(
         transport,
@@ -226,11 +190,7 @@ pub(crate) fn query_power(transport: &mut Transport) -> PowerInfo {
         settings::is_sleep_delay_reply,
     ) {
         Ok(v) => info.sleep_delay = Some(v),
-        Err(e) => info.errors.push(tr!(
-            "关机时间：{e}",
-            "Power-off time: {e}",
-            "電源オフまでの時間：{e}"
-        )),
+        Err(e) => info.errors.push(tr!("Power-off time: {e}")),
     }
     match read_bool(
         transport,
@@ -238,11 +198,7 @@ pub(crate) fn query_power(transport: &mut Transport) -> PowerInfo {
         settings::is_mic_enable_reply,
     ) {
         Ok(v) => info.mic_enabled = Some(v),
-        Err(e) => info.errors.push(tr!(
-            "麦克风开关：{e}",
-            "Microphone switch: {e}",
-            "マイクのオン/オフ：{e}"
-        )),
+        Err(e) => info.errors.push(tr!("Microphone switch: {e}")),
     }
     match transport.transact(&settings::NOISE_REDUCTION_REQUEST, REPLY_TIMEOUT, |f| {
         settings::is_noise_reduction_reply(f)
@@ -270,9 +226,7 @@ pub(crate) fn write_u32_setting(
     let actual = read_u32(transport, read_request, matches)?;
     if actual != expected {
         return Err(tr!(
-            "设置没有生效：应为 {expected}，设备上是 {actual}",
-            "The device did not apply the new value: got {actual}, expected {expected}",
-            "設定がデバイスに反映されませんでした：設定した値 {expected}、デバイスの値 {actual}"
+            "The device did not apply the new value: got {actual}, expected {expected}"
         ));
     }
     Ok(actual)
@@ -290,9 +244,7 @@ pub(crate) fn write_bool_setting(
     let actual = read_bool(transport, read_request, matches)?;
     if actual != expected {
         return Err(tr!(
-            "设置没有生效：应为 {expected}，设备上是 {actual}",
-            "The device did not apply the new value: got {actual}, expected {expected}",
-            "設定がデバイスに反映されませんでした：設定した値 {expected}、デバイスの値 {actual}"
+            "The device did not apply the new value: got {actual}, expected {expected}"
         ));
     }
     Ok(actual)
@@ -303,11 +255,7 @@ pub(crate) fn set_noise_reduction(
     level: u8,
 ) -> Result<NoiseReductionSetting, String> {
     if level > 1 {
-        return Err(tr!(
-            "降噪等级只能是 0 或 1",
-            "Noise reduction level must be 0 or 1",
-            "ノイズ低減のレベルは 0 か 1 にしてください"
-        ));
+        return Err(tr!("Noise reduction level must be 0 or 1"));
     }
     let (low, high) = settings::NOISE_REDUCTION_STUDIO_PARAMS;
     transport
@@ -322,9 +270,7 @@ pub(crate) fn set_noise_reduction(
     let actual = settings::parse_noise_reduction_setting(&frame).map_err(|e| e.to_string())?;
     if actual.level != level {
         return Err(tr!(
-            "降噪等级没有改成功：应为 {level}，设备上是 {}",
             "The device did not apply the noise reduction level: got {}, expected {level}",
-            "ノイズ低減のレベルがデバイスに反映されませんでした：設定した値 {level}、デバイスの値 {}",
             actual.level
         ));
     }
@@ -333,5 +279,5 @@ pub(crate) fn set_noise_reduction(
 
 /// Error written to the device information when the noise reduction setting cannot be read.
 fn noise_reduction_error(e: impl std::fmt::Display) -> String {
-    tr!("降噪：{e}", "Noise reduction: {e}", "ノイズ低減：{e}")
+    tr!("Noise reduction: {e}")
 }

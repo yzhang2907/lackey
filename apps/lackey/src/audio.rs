@@ -16,18 +16,10 @@ fn pick_vibe_source(list: &str) -> Option<String> {
 fn vibe_source_from_pactl(ok: bool, stdout: &str, stderr: &str) -> Result<String, String> {
     if !ok {
         let stderr = stderr.trim();
-        return Err(tr!(
-            "查找麦克风失败（pactl）：{stderr}",
-            "Could not look for microphones (pactl): {stderr}",
-            "マイクを検索できませんでした（pactl）：{stderr}"
-        ));
+        return Err(tr!("Could not look for microphones (pactl): {stderr}"));
     }
     pick_vibe_source(stdout).ok_or_else(|| {
-        tr!(
-            "没找到设备的麦克风。请先打开设备电源，再试一次。",
-            "The device's microphone was not found. Turn the device on and try again.",
-            "デバイスのマイクが見つかりません。デバイスの電源を入れて、もう一度お試しください。"
-        )
+        tr!("The device's microphone was not found. Turn the device on and try again.")
     })
 }
 
@@ -39,11 +31,7 @@ pub(crate) async fn set_default_audio_input() -> Result<String, String> {
             .args(["list", "sources", "short"])
             .output()
             .map_err(|e| {
-                tr!(
-                    "无法运行 pactl，设置默认麦克风需要用到它：{e}",
-                    "Could not run pactl, which is needed to set the default microphone: {e}",
-                    "既定のマイクの設定に必要な pactl を実行できませんでした：{e}"
-                )
+                tr!("Could not run pactl, which is needed to set the default microphone: {e}")
             })?;
         let name = vibe_source_from_pactl(
             out.status.success(),
@@ -58,9 +46,7 @@ pub(crate) async fn set_default_audio_input() -> Result<String, String> {
             let stderr = String::from_utf8_lossy(&out.stderr);
             let stderr = stderr.trim();
             return Err(tr!(
-                "设置默认麦克风失败：{stderr}",
-                "Could not set the default microphone (pactl): {stderr}",
-                "既定のマイクに設定できませんでした（pactl）：{stderr}"
+                "Could not set the default microphone (pactl): {stderr}"
             ));
         }
         Ok(name)

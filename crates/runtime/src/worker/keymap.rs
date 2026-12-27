@@ -56,9 +56,7 @@ impl Worker {
             }
             Err(e) => {
                 let error = tr!(
-                    "读不到设备里保存的按键。先用默认键位，稍后会再试：{e}",
-                    "Could not read the keys stored on the device. Lackey uses the default keymap and will try again: {e}",
-                    "デバイスに保存されたキーを読み取れませんでした。既定のキーマップを使用し、あとで再試行します：{e}"
+                    "Could not read the keys stored on the device. Lackey uses the default keymap and will try again: {e}"
                 );
                 let report = self
                     .keymap_pending

@@ -25,11 +25,7 @@ impl HostProfile {
     /// Validate the name and keymap.
     pub fn validate(&self) -> Result<(), Error> {
         if !is_uuid(&self.id) {
-            return Err(Error::Json(tr!(
-                "键位的 ID 不是 UUID",
-                "the keymap ID is not a UUID",
-                "キーマップの ID が UUID ではありません"
-            )));
+            return Err(Error::Json(tr!("the keymap ID is not a UUID")));
         }
         if self.name.trim().is_empty() || self.name.chars().count() > 80 {
             return Err(Error::InvalidName);

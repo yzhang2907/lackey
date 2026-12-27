@@ -41,21 +41,13 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Unsupported(platform) => f.write_str(&tr!(
-                "Lackey 暂不支持在 {platform} 上发送按键",
-                "Lackey cannot send keys on {platform} yet",
-                "Lackey はまだ {platform} でのキー送信に対応していません"
-            )),
-            Error::UnmappedKey(code) => f.write_str(&tr!(
-                "这个系统上没有键码 0x{code:02X} 对应的按键",
-                "This system has no key for code 0x{code:02X}",
-                "キーコード 0x{code:02X} に対応するキーがこの OS にはありません"
-            )),
-            Error::Io(e) => f.write_str(&tr!(
-                "没能把操作发给系统：{e}",
-                "Could not send input: {e}",
-                "入力を送信できませんでした：{e}"
-            )),
+            Error::Unsupported(platform) => {
+                f.write_str(&tr!("Lackey cannot send keys on {platform} yet"))
+            }
+            Error::UnmappedKey(code) => {
+                f.write_str(&tr!("This system has no key for code 0x{code:02X}"))
+            }
+            Error::Io(e) => f.write_str(&tr!("Could not send input: {e}")),
         }
     }
 }

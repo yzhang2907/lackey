@@ -11,6 +11,7 @@ authors.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+lackey-i18n-macros = { path = "../i18n-macros" }
 
 [lints]
 workspace = true

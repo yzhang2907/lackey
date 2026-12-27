@@ -69,21 +69,18 @@ impl Control {
 
     /// Display name of the control with this index; an unknown index is shown as a number.
     pub fn name_of(index: u8) -> String {
-        Control::from_index(index).map_or_else(
-            |_| tr!("控件 {index}", "Control {index}", "コントロール {index}"),
-            Control::name,
-        )
+        Control::from_index(index).map_or_else(|_| tr!("Control {index}"), Control::name)
     }
 
     /// Display name, in the current language and with the same words as the settings window.
     pub fn name(self) -> String {
         match self {
-            Control::Key1 => tr!("顶部按键", "Top key", "上のキー"),
-            Control::Key2 => tr!("中间按键", "Middle key", "中のキー"),
-            Control::Key3 => tr!("底部按键", "Bottom key", "下のキー"),
-            Control::KnobPress => tr!("旋钮按下", "Knob press", "ノブ押し込み"),
-            Control::KnobRight => tr!("右旋", "Turn right", "右回し"),
-            Control::KnobLeft => tr!("左旋", "Turn left", "左回し"),
+            Control::Key1 => tr!("Top key"),
+            Control::Key2 => tr!("Middle key"),
+            Control::Key3 => tr!("Bottom key"),
+            Control::KnobPress => tr!("Knob press"),
+            Control::KnobRight => tr!("Turn right"),
+            Control::KnobLeft => tr!("Turn left"),
         }
     }
 }

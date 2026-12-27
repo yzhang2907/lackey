@@ -56,11 +56,7 @@ impl Worker {
             .as_ref()
             .and_then(|m| m.halo(id).cloned())
         else {
-            self.fail(tr!(
-                "光环「{id}」不存在",
-                "The halo \"{id}\" does not exist",
-                "ハロー「{id}」が存在しません"
-            ));
+            self.fail(tr!("The halo \"{id}\" does not exist"));
             return;
         };
         self.halo = Some(HaloState {
@@ -89,21 +85,13 @@ impl Worker {
                     .and_then(|()| self.bridge.release(injector.as_mut(), HALO_OWNER));
                 self.injector = Some(injector);
                 if let Err(e) = result {
-                    self.fail(tr!(
-                        "光环选项发送按键失败：{e}",
-                        "Halo slot: sending keys failed: {e}",
-                        "ハローの項目：キーを送信できませんでした：{e}"
-                    ));
+                    self.fail(tr!("Halo slot: sending keys failed: {e}"));
                 }
             }
             HostAction::PointerMove(delta) => {
                 if let Some(injector) = self.injector.as_mut() {
                     if let Err(e) = injector.pointer_move(delta.dx, delta.dy) {
-                        self.fail(tr!(
-                            "光环选项移动指针失败：{e}",
-                            "Halo slot: moving the pointer failed: {e}",
-                            "ハローの項目：ポインターを移動できませんでした：{e}"
-                        ));
+                        self.fail(tr!("Halo slot: moving the pointer failed: {e}"));
                     }
                 }
             }
@@ -112,11 +100,7 @@ impl Worker {
                     // Positive vertical is up in the injection interface, while positive dy is down
                     // in the config.
                     if let Err(e) = injector.wheel(-delta.dy, delta.dx) {
-                        self.fail(tr!(
-                            "光环选项滚动失败：{e}",
-                            "Halo slot: scrolling failed: {e}",
-                            "ハローの項目：スクロールできませんでした：{e}"
-                        ));
+                        self.fail(tr!("Halo slot: scrolling failed: {e}"));
                     }
                 }
             }
@@ -124,11 +108,7 @@ impl Worker {
             other => {
                 if let Some(runner) = self.runner.as_mut() {
                     if let Err(e) = runner.enqueue(HALO_OWNER, other) {
-                        self.fail(tr!(
-                            "光环选项执行失败：{e}",
-                            "Halo slot: the action could not start: {e}",
-                            "ハローの項目を実行できませんでした：{e}"
-                        ));
+                        self.fail(tr!("Halo slot: the action could not start: {e}"));
                     }
                 }
             }

@@ -33,22 +33,17 @@ pub(crate) async fn write_device_keys(state: State<'_, App>) -> Result<Vec<Strin
     let map = {
         let guard = state.service.lock().map_err(|e| e.to_string())?;
         let service = guard.as_ref().ok_or_else(service_not_running)?;
-        service.snapshot().keymap.ok_or_else(|| {
-            tr!(
-                "还没有读到键位",
-                "No keymap yet",
-                "まだキーマップがありません"
-            )
-        })?
+        service
+            .snapshot()
+            .keymap
+            .ok_or_else(|| tr!("No keymap yet"))?
     };
     let mut report = Vec::new();
     for control in &map.controls {
         let name = lackey_proto::Control::name_of(control.index);
         let Some(HostAction::Keyboard(entries)) = Some(control.effective_press()) else {
             report.push(tr!(
-                "{name}：设备只能保存按键和鼠标键，所以设备上原来的按键不变",
-                "{name}: the device can store only keys and mouse buttons, so it keeps its current key",
-                "{name}：キーやマウスボタン以外の動作のため、デバイスのキーは変更していません"
+                "{name}: the device can store only keys and mouse buttons, so it keeps its current key"
             ));
             continue;
         };
@@ -64,11 +59,7 @@ pub(crate) async fn write_device_keys(state: State<'_, App>) -> Result<Vec<Strin
         };
         if entries.len() > lackey_proto::keyconfig::MAX_ENTRIES {
             let max = lackey_proto::keyconfig::MAX_ENTRIES;
-            report.push(tr!(
-                "{name}：超过 {max} 个按键，已跳过",
-                "{name}: more than {max} keys, skipped",
-                "{name}：キーが {max} 個を超えるためスキップしました"
-            ));
+            report.push(tr!("{name}: more than {max} keys, skipped"));
             continue;
         }
         match ask(
@@ -76,16 +67,8 @@ pub(crate) async fn write_device_keys(state: State<'_, App>) -> Result<Vec<Strin
             |tx| Command::WriteKey(control.index, entries, tx),
             12,
         )? {
-            Ok(_) => report.push(tr!(
-                "{name}：已写入",
-                "{name}: copied",
-                "{name}：書き込みました"
-            )),
-            Err(e) => report.push(tr!(
-                "{name}：写入失败：{e}",
-                "{name}: copying failed: {e}",
-                "{name}：書き込めませんでした：{e}"
-            )),
+            Ok(_) => report.push(tr!("{name}: copied")),
+            Err(e) => report.push(tr!("{name}: copying failed: {e}")),
         }
     }
     Ok(report)

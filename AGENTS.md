@@ -15,11 +15,12 @@
 | Internal plans and specs (`docs/superpowers/`), this file | English |
 | Commit messages | English (the repository is public) |
 | Documentation (`README`, `docs/`) | **English and Chinese (mandatory)**, see §2 |
-| Text visible in the UI | **English, Chinese and Japanese**: `t()` in the frontend, `lackey_i18n::tr!(zh, en, ja)` in the backend |
+| Text visible in the UI | **English, Chinese and Japanese**: `t()` in the frontend, `lackey_i18n::tr!()` in the backend; translations in `locales/` |
 
-- Chinese appears only in the localization, nowhere else in the repository: `*.zh.md` files, the Chinese argument of `tr!(zh, en, ja)`, `apps/lackey/src/text.rs` (tray and notification text), and the `ZH` table in `ui/src/lib/i18n.ts`. Language-switch links such as `[中文](README.zh.md)` are part of it, and a test may quote a localized string only to check the localization itself.
-- Frontend: the English text is the lookup key, `t("Save locally")`; the `ZH` and `JA` tables in `ui/src/lib/i18n.ts` hold the translations. A new string needs an entry in both tables.
-- Backend: any text that can reach the UI (errors, status, prompts) is written as `lackey_i18n::tr!(zh, en, ja)`; the test `crates/i18n/tests/no_chinese_only_text.rs` fails on Chinese anywhere outside `tr!`, comments and logs included. Terminal logs and `lackey-cli` output do not need `tr!`; write them in plain English.
+- Chinese appears only in the localization, nowhere else in the repository: `*.zh.md` files, `locales/zh.json`, and the language names and separators in `ui/src/lib/i18n.ts`. Language-switch links such as `[中文](README.zh.md)` are part of it, and a test may quote a localized string only to check the localization itself.
+- The English text is the lookup key and is written in the code. `locales/zh.json` and `locales/ja.json` hold the translations for the frontend and the backend; a new string needs an entry in both files, and a changed English string needs its key changed in both.
+- Frontend: `t("Save")`. When one English word needs different translations, add a context that is never shown: `t("Press|light")`.
+- Backend: any text that can reach the UI (errors, status, prompts) is written as `lackey_i18n::tr!("Could not read {path}: {e}")`, which takes the translations from the locale files at compile time, so a missing one does not build; the test `crates/i18n/tests/no_chinese_only_text.rs` fails on Chinese anywhere in the Rust sources, comments and logs included. Terminal logs and `lackey-cli` output do not need `tr!`; write them in plain English.
 
 ## 2. Bilingual documentation rules
 

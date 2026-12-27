@@ -18,7 +18,8 @@ Design notes for Lackey. Everything here is a plan unless marked **[CONFIRMED]**
 
 ```text
 crates/i18n      language of user-facing backend messages (zh / en / ja). The app sets it from the
-                 interface language; every crate writes such messages with `tr!(zh, en, ja)`.
+                 interface language; every crate writes such messages in English with `tr!("...")`.
+crates/i18n-macros  the `tr!` macro. Looks up the translations in `locales/` at compile time.
 crates/proto     TEA (32 rounds, ECB, little-endian halves), 64-byte frames, command table,
                  key-config codec, entry types 0x02 / 0x03 / 0x07. No I/O, no platform code.
 crates/hid       hidapi transport. Opens interface 3 (usage page 0xFFFC), writes report ID 0x55

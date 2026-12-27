@@ -14,7 +14,6 @@ mod service;
 mod settings;
 #[cfg(test)]
 mod tests;
-mod text;
 mod tray;
 mod update;
 
@@ -85,12 +84,12 @@ fn main() {
             // Backend messages (errors, status) follow the UI language; set it before starting the
             // device service, so that errors reported right at startup are in the right language
             // too
-            let lang = text::resolve_lang(&load_settings(&app.state::<App>().config_path).lang);
+            let lang = lackey_i18n::resolve(&load_settings(&app.state::<App>().config_path).lang);
             lackey_i18n::set(lang);
             let service = spawn_service(app.handle());
             *app.state::<App>().service.lock().expect("state lock") = Some(service);
 
-            let menu = build_tray_menu(app.handle(), lang, None)?;
+            let menu = build_tray_menu(app.handle(), None)?;
             TrayIconBuilder::with_id("tray")
                 .icon(TRAY_ICON)
                 .icon_as_template(cfg!(target_os = "macos"))

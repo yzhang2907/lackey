@@ -89,29 +89,15 @@ pub(crate) fn ask<T: Send + 'static>(
     let (tx, rx) = std::sync::mpsc::channel();
     send_command(state, make(tx))?;
     rx.recv_timeout(std::time::Duration::from_secs(secs))
-        .map_err(|_| {
-            tr!(
-                "设备没有响应",
-                "The device did not reply in time",
-                "デバイスから応答がありませんでした"
-            )
-        })
+        .map_err(|_| tr!("The device did not reply in time"))
 }
 
 /// Common error for commands when the device service is not up (or is restarting).
 pub(crate) fn service_not_running() -> String {
-    tr!(
-        "Lackey 没连上设备，请重启 Lackey。",
-        "Lackey is not talking to the device. Restart Lackey.",
-        "デバイスと通信できていません。Lackey を再起動してください。"
-    )
+    tr!("Lackey is not talking to the device. Restart Lackey.")
 }
 
 /// Common error when the device thread has exited and commands cannot be sent.
 fn device_thread_stopped() -> String {
-    tr!(
-        "Lackey 和设备断开了，请重启 Lackey。",
-        "Lackey stopped talking to the device. Restart Lackey.",
-        "デバイスとの通信が止まりました。Lackey を再起動してください。"
-    )
+    tr!("Lackey stopped talking to the device. Restart Lackey.")
 }

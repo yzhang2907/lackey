@@ -116,14 +116,10 @@ impl<E: std::fmt::Display> std::fmt::Display for RunError<E> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RunError::ActivationFailed => f.write_str(&lackey_i18n::tr!(
-                "没能切换到应用，动作已停止。",
-                "The app could not be brought to the front, so the action was stopped.",
-                "アプリを前面に表示できなかったため、動作を停止しました。"
+                "The app could not be brought to the front, so the action was stopped."
             )),
             RunError::ForegroundChanged => f.write_str(&lackey_i18n::tr!(
-                "前台应用变了，宏已停止，以免把按键发到别的窗口。",
-                "Another app came to the front, so the macro was stopped to avoid typing into the wrong window.",
-                "前面のアプリが変わったため、別のウィンドウに入力しないようマクロを停止しました。"
+                "Another app came to the front, so the macro was stopped to avoid typing into the wrong window."
             )),
             RunError::Callback(e) => write!(f, "{e}"),
         }

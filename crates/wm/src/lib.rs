@@ -55,11 +55,7 @@ pub fn open_default() -> Box<dyn Launcher> {
     #[cfg(not(target_os = "linux"))]
     {
         Box::new(Unavailable {
-            reason: tr!(
-                "暂不支持在这个系统上切换应用",
-                "Lackey cannot switch apps on this system yet",
-                "この OS でのアプリの切り替えには、まだ対応していません"
-            ),
+            reason: tr!("Lackey cannot switch apps on this system yet"),
         })
     }
 }
@@ -108,13 +104,8 @@ pub struct WindowList {
 fn session_note(wayland_display: Option<&str>, session_type: Option<&str>) -> Option<String> {
     let wayland = wayland_display.is_some_and(|d| !d.is_empty())
         || session_type.is_some_and(|t| t.eq_ignore_ascii_case("wayland"));
-    wayland.then(|| {
-        tr!(
-            "Wayland 下只能列出 XWayland 窗口，原生 Wayland 应用请手动填写",
-            "On Wayland, only XWayland windows can be listed; enter other apps by hand",
-            "Wayland では、XWayland のウィンドウだけが一覧に表示されます。Wayland ネイティブのアプリは手動で入力してください"
-        )
-    })
+    wayland
+        .then(|| tr!("On Wayland, only XWayland windows can be listed; enter other apps by hand"))
 }
 
 /// List the current top-level windows; when unavailable or possibly incomplete, include the reason
@@ -135,20 +126,8 @@ pub fn list_windows() -> WindowList {
             Err(e) => WindowList {
                 windows: Vec::new(),
                 error: Some(note.map_or_else(
-                    || {
-                        tr!(
-                            "连不上 X 服务器：{e}",
-                            "Could not connect to the X server: {e}",
-                            "X サーバーに接続できませんでした：{e}"
-                        )
-                    },
-                    |n| {
-                        tr!(
-                            "{n}（连不上 X 服务器：{e}）",
-                            "{n} (X connection failed: {e})",
-                            "{n}（X サーバーに接続できませんでした：{e}）"
-                        )
-                    },
+                    || tr!("Could not connect to the X server: {e}"),
+                    |n| tr!("{n} (X connection failed: {e})"),
                 )),
             },
         }
@@ -157,11 +136,7 @@ pub fn list_windows() -> WindowList {
     {
         WindowList {
             windows: Vec::new(),
-            error: Some(tr!(
-                "暂不支持在这个系统上列出窗口",
-                "Lackey cannot list open windows on this system yet",
-                "この OS でのウィンドウの一覧表示には、まだ対応していません"
-            )),
+            error: Some(tr!("Lackey cannot list open windows on this system yet")),
         }
     }
 }

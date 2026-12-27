@@ -124,11 +124,8 @@ impl Worker {
                 match (backends.injector)() {
                     Ok(i) => i,
                     Err(e) => {
-                        let error = tr!(
-                            "Lackey 无法发送按键，设备暂时用不了：{e}",
-                            "Lackey cannot send keys, so the device does nothing for now: {e}",
-                            "Lackey からキーを送信できないため、現在デバイスは使えません：{e}"
-                        );
+                        let error =
+                            tr!("Lackey cannot send keys, so the device does nothing for now: {e}");
                         self.fail(error.clone());
                         self.injector_retry = Some(InjectorRetry {
                             factory: backends.injector,
@@ -145,11 +142,7 @@ impl Worker {
             let api = match HidApi::new() {
                 Ok(api) => api,
                 Err(e) => {
-                    self.fail(tr!(
-                        "查找 USB 接收器时出错：{e}",
-                        "Could not look for the receiver on USB: {e}",
-                        "USB のレシーバーを検索できませんでした：{e}"
-                    ));
+                    self.fail(tr!("Could not look for the receiver on USB: {e}"));
                     if self.wait_or_stop(RETRY_INTERVAL) {
                         break;
                     }
@@ -171,11 +164,7 @@ impl Worker {
             let mut transport = match Transport::open(&api, &id) {
                 Ok(t) => t,
                 Err(e) => {
-                    self.fail(tr!(
-                        "连不上接收器：{e}",
-                        "Could not open the receiver: {e}",
-                        "レシーバーに接続できませんでした：{e}"
-                    ));
+                    self.fail(tr!("Could not open the receiver: {e}"));
                     if self.wait_or_stop(RETRY_INTERVAL) {
                         break;
                     }
@@ -270,9 +259,5 @@ impl Worker {
 
 /// Common reply to commands when no receiver is connected.
 fn not_connected() -> String {
-    tr!(
-        "接收器未连接",
-        "Receiver not connected",
-        "レシーバーが接続されていません"
-    )
+    tr!("Receiver not connected")
 }

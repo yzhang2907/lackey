@@ -44,28 +44,14 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Hid(e) => {
-                f.write_str(&tr!("USB 出错：{e}", "USB error: {e}", "USB エラー：{e}"))
-            }
+            Error::Hid(e) => f.write_str(&tr!("USB error: {e}")),
             Error::NoDevice => f.write_str(&tr!(
-                "没找到接收器。请插上接收器，或者换个 USB 口试试。",
-                "Receiver not found. Plug it in, or try another USB port.",
-                "レシーバーが見つかりません。レシーバーを挿すか、別の USB ポートをお試しください。"
+                "Receiver not found. Plug it in, or try another USB port."
             )),
-            Error::Timeout => f.write_str(&tr!(
-                "设备没有响应",
-                "The device did not reply in time",
-                "デバイスから応答がありませんでした"
-            )),
-            Error::Protocol(e) => f.write_str(&tr!(
-                "和设备收发数据时出错：{e}",
-                "Communication error: {e}",
-                "通信エラー：{e}"
-            )),
+            Error::Timeout => f.write_str(&tr!("The device did not reply in time")),
+            Error::Protocol(e) => f.write_str(&tr!("Communication error: {e}")),
             Error::ReadbackMismatch { expected, actual } => f.write_str(&tr!(
-                "按键没有写对：应为 {expected:?}，设备上是 {actual:?}",
-                "The device did not store the new key: expected {expected:?}, got {actual:?}",
-                "キーがデバイスに正しく保存されませんでした：書き込み {expected:?}、デバイス側 {actual:?}"
+                "The device did not store the new key: expected {expected:?}, got {actual:?}"
             )),
         }
     }

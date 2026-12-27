@@ -2209,6 +2209,19 @@ dependencies = [
 [[package]]
 name = "lackey-i18n"
 version = "0.1.6"
+dependencies = [
+ "lackey-i18n-macros",
+]
+
+[[package]]
+name = "lackey-i18n-macros"
+version = "0.1.6"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_json",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "lackey-input"

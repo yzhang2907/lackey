@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use lackey_i18n::tr;
 use serde::Serialize;
 use tauri::utils::config::BundleType;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -14,7 +15,6 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::service::App;
-use crate::text;
 
 /// Whether this app may look for updates. Off, because Lackey has no releases and no update signing
 /// key of its own yet: `plugins.updater.pubkey` in `tauri.conf.json` is still the key of HaloKey,
@@ -146,9 +146,11 @@ fn state_after_install_error(version: &str) -> UpdateState {
 /// Error text given to the settings page when a download or install fails (shown once, in the error
 /// line only). If the user cancelled the system authorization, give a sentence in the UI language;
 /// otherwise use the plugin's original error.
-fn install_error_message(err: &tauri_plugin_updater::Error, lang: text::Lang) -> String {
+fn install_error_message(err: &tauri_plugin_updater::Error) -> String {
     match err {
-        tauri_plugin_updater::Error::AuthenticationFailed => text::install_cancelled(lang).into(),
+        tauri_plugin_updater::Error::AuthenticationFailed => {
+            tr!("Authorization cancelled; you can try again later")
+        }
         // The enum is non_exhaustive; everything else keeps its original text
         other => other.to_string(),
     }
@@ -457,16 +459,12 @@ fn notify_once(app: &AppHandle, version: &str, manual: bool) {
         eprintln!("[lackey] could not record the notified version: {e}");
     }
     if show {
-        let (title, body) = text::update_notification(text::resolve_lang(&settings.lang), version);
+        let title = tr!("Lackey v{version} is available");
+        let body = tr!("Open Settings to install it.");
         if let Err(e) = app.notification().builder().title(title).body(body).show() {
             eprintln!("[lackey] could not send the system notification: {e}");
         }
     }
-}
-
-/// UI language from the settings (used to display error messages and the like).
-fn ui_lang(app: &AppHandle) -> text::Lang {
-    text::resolve_lang(&crate::settings::load_settings(&app.state::<App>().config_path).lang)
 }
 
 /// Download and install the currently available version. On success the app restarts (on Windows
@@ -480,9 +478,7 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     let version = match updates.begin_install() {
         InstallStart::Started { version } => version,
         InstallStart::AlreadyRunning => return Ok(()),
-        InstallStart::NothingToInstall => {
-            return Err(text::nothing_to_install(ui_lang(app)).to_string())
-        }
+        InstallStart::NothingToInstall => return Err(tr!("No update to install")),
     };
     // begin_install has already switched Available to downloading: notify the settings page and
     // remove the tray item
@@ -503,7 +499,7 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
         // Cannot happen: pending is always stored before entering Available. Return to Idle and
         // fetch it again at the next check
         set_state(app, UpdateState::Idle);
-        return Err(text::nothing_to_install(ui_lang(app)).to_string());
+        return Err(tr!("No update to install"));
     };
     // The check timeout (CHECK_TIMEOUT) must not cut off the download: plugin 2.14 does not carry
     // it into `Update` anyway, but clear it explicitly here so that a different plugin version does
@@ -528,7 +524,7 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
             // and report
             eprintln!("[lackey] could not download the update: {e}");
             set_state(app, state_after_install_error(&version));
-            return Err(install_error_message(&e, ui_lang(app)));
+            return Err(install_error_message(&e));
         }
     };
 
@@ -546,7 +542,7 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
         Ok(Ok(())) => app.restart(),
         Ok(Err(e)) => {
             eprintln!("[lackey] could not install the update: {e}");
-            install_error_message(&e, ui_lang(app))
+            install_error_message(&e)
         }
         Err(e) => {
             eprintln!("[lackey] could not install the update: {e}");
@@ -616,7 +612,7 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
 /// Open this version's release notes in the system browser.
 #[tauri::command]
 pub fn open_release_notes(app: AppHandle, version: String) -> Result<(), String> {
-    let url = release_notes_url(&version).ok_or_else(|| text::invalid_version(ui_lang(&app)))?;
+    let url = release_notes_url(&version).ok_or_else(|| tr!("Invalid version number"))?;
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| e.to_string())
@@ -741,19 +737,12 @@ mod tests {
         // plugin's English error
         let cancelled = tauri_plugin_updater::Error::AuthenticationFailed;
         assert_eq!(
-            install_error_message(&cancelled, text::Lang::En),
+            install_error_message(&cancelled),
             "Authorization cancelled; you can try again later"
-        );
-        assert_eq!(
-            install_error_message(&cancelled, text::Lang::Zh),
-            "已取消授权，可以稍后再试"
         );
         // Everything else keeps the plugin's original text
         assert_eq!(
-            install_error_message(
-                &tauri_plugin_updater::Error::DebInstallFailed,
-                text::Lang::Zh
-            ),
+            install_error_message(&tauri_plugin_updater::Error::DebInstallFailed),
             "Failed to install .deb package"
         );
     }

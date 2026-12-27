@@ -21,31 +21,13 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
-            Error::InvalidFrame => tr!(
-                "Lackey 读不懂设备发来的数据",
-                "The device sent something Lackey does not understand",
-                "デバイスから不明なデータを受信しました"
-            ),
-            Error::RequestTooLong => tr!(
-                "要发送的内容太长，超过了 64 字节",
-                "Lackey tried to send more than the 64 bytes the device accepts",
-                "送信データが 64 バイトの上限を超えています"
-            ),
-            Error::InvalidEntries => tr!(
-                "按键设置不完整或格式不对",
-                "The list of keys is incomplete or not valid",
-                "キーの設定データが不完全か、正しくありません"
-            ),
-            Error::InvalidControl => tr!(
-                "控件编号超出范围",
-                "The device has no control with this number",
-                "コントロール番号が書き込める範囲を超えています"
-            ),
-            Error::UnsupportedKey => tr!(
-                "暂不支持这个键码",
-                "This key is not known to work on the device",
-                "このキーコードは動作が確認されていません"
-            ),
+            Error::InvalidFrame => tr!("The device sent something Lackey does not understand"),
+            Error::RequestTooLong => {
+                tr!("Lackey tried to send more than the 64 bytes the device accepts")
+            }
+            Error::InvalidEntries => tr!("The list of keys is incomplete or not valid"),
+            Error::InvalidControl => tr!("The device has no control with this number"),
+            Error::UnsupportedKey => tr!("This key is not known to work on the device"),
         };
         f.write_str(&text)
     }

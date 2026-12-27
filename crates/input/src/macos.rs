@@ -127,18 +127,11 @@ impl CgEventInjector {
         let prompt = !PROMPTED.swap(true, Ordering::Relaxed);
         if !accessibility_trusted(prompt) {
             return Err(io_err(&tr!(
-                "没有辅助功能权限。请打开「系统设置 → 隐私与安全性 → 辅助功能」，允许 Lackey（如果列表里的 Lackey 已经打开，比如刚更新过，请先用「−」删掉，再重新添加）。授权后等两三秒，再按一下键就能用，不用重启",
-                "Lackey needs the Accessibility permission. Allow it under System Settings > Privacy & Security > Accessibility. If Lackey is already listed and on, for example right after an update, remove it with \"-\" and add it again. Then wait a few seconds and press a key; no restart is needed",
-                "アクセシビリティの権限がありません。「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」で Lackey を許可してください（アップデート直後など、Lackey がすでにオンになっている場合は、「−」で削除してから追加し直してください）。許可したら、数秒待ってからキーを押してください。再起動は不要です"
+                "Lackey needs the Accessibility permission. Allow it under System Settings > Privacy & Security > Accessibility. If Lackey is already listed and on, for example right after an update, remove it with \"-\" and add it again. Then wait a few seconds and press a key; no restart is needed"
             )));
         }
-        let source = CGEventSource::new(CGEventSourceStateID::HIDSystemState).map_err(|()| {
-            io_err(&tr!(
-                "系统没能准备好发送按键",
-                "Could not get ready to send keys",
-                "キーを送信する準備ができませんでした"
-            ))
-        })?;
+        let source = CGEventSource::new(CGEventSourceStateID::HIDSystemState)
+            .map_err(|()| io_err(&tr!("Could not get ready to send keys")))?;
         Ok(CgEventInjector {
             source,
             held_flags: CGEventFlags::CGEventFlagNull,
@@ -170,13 +163,8 @@ impl CgEventInjector {
         down: bool,
         is_repeat: bool,
     ) -> Result<(), Error> {
-        let event = CGEvent::new_keyboard_event(self.source.clone(), code, down).map_err(|()| {
-            io_err(&tr!(
-                "系统没能生成按键操作",
-                "Could not create a keyboard event",
-                "キーボードイベントを作成できませんでした"
-            ))
-        })?;
+        let event = CGEvent::new_keyboard_event(self.source.clone(), code, down)
+            .map_err(|()| io_err(&tr!("Could not create a keyboard event")))?;
         // F keys need the function flag; modifiers themselves are handled by the system with
         // flagsChanged semantics.
         let mut flags = self.held_flags;
@@ -192,13 +180,8 @@ impl CgEventInjector {
     }
 
     fn location(&self) -> Result<CGPoint, Error> {
-        let probe = CGEvent::new(self.source.clone()).map_err(|()| {
-            io_err(&tr!(
-                "读不到指针的位置",
-                "Could not read the pointer position",
-                "ポインターの位置を取得できませんでした"
-            ))
-        })?;
+        let probe = CGEvent::new(self.source.clone())
+            .map_err(|()| io_err(&tr!("Could not read the pointer position")))?;
         Ok(probe.location())
     }
 
@@ -213,15 +196,8 @@ impl CgEventInjector {
             _ => return Err(Error::UnmappedKey(button)),
         };
         let point = self.location()?;
-        let event = CGEvent::new_mouse_event(self.source.clone(), kind, point, cg_button).map_err(
-            |()| {
-                io_err(&tr!(
-                    "系统没能生成鼠标操作",
-                    "Could not create a mouse event",
-                    "マウスイベントを作成できませんでした"
-                ))
-            },
-        )?;
+        let event = CGEvent::new_mouse_event(self.source.clone(), kind, point, cg_button)
+            .map_err(|()| io_err(&tr!("Could not create a mouse event")))?;
         if button >= 3 {
             // Buttons 3–5 use OtherMouse, with the button number field starting at 2 (0 left, 1
             // right, 2 middle).
@@ -278,13 +254,7 @@ impl Injector for CgEventInjector {
             horizontal,
             0,
         )
-        .map_err(|()| {
-            io_err(&tr!(
-                "系统没能生成滚动操作",
-                "Could not create a scroll event",
-                "スクロールイベントを作成できませんでした"
-            ))
-        })?;
+        .map_err(|()| io_err(&tr!("Could not create a scroll event")))?;
         event.post(CGEventTapLocation::HID);
         Ok(())
     }
@@ -298,13 +268,7 @@ impl Injector for CgEventInjector {
             CGEventType::MouseMoved
         };
         let event = CGEvent::new_mouse_event(self.source.clone(), kind, point, CGMouseButton::Left)
-            .map_err(|()| {
-                io_err(&tr!(
-                    "系统没能生成指针移动操作",
-                    "Could not create a pointer-move event",
-                    "ポインター移動イベントを作成できませんでした"
-                ))
-            })?;
+            .map_err(|()| io_err(&tr!("Could not create a pointer-move event")))?;
         event.post(CGEventTapLocation::HID);
         Ok(())
     }

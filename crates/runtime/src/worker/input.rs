@@ -69,32 +69,20 @@ impl Worker {
                 HostAction::Halo(id) => halos.push(id),
                 HostAction::PointerMove(delta) => {
                     if let Err(e) = injector.pointer_move(delta.dx, delta.dy) {
-                        errors.push(tr!(
-                            "{name}：移动指针失败：{e}",
-                            "{name}: moving the pointer failed: {e}",
-                            "{name}：ポインターを移動できませんでした：{e}"
-                        ));
+                        errors.push(tr!("{name}: moving the pointer failed: {e}"));
                     }
                 }
                 HostAction::Scroll(delta) => {
                     // One knob notch injects N wheel notches at once instead of going through the
                     // burst queue, so fast turning does not build up a backlog.
                     if let Err(e) = injector.wheel(-delta.dy, delta.dx) {
-                        errors.push(tr!(
-                            "{name}：滚动失败：{e}",
-                            "{name}: scrolling failed: {e}",
-                            "{name}：スクロールできませんでした：{e}"
-                        ));
+                        errors.push(tr!("{name}: scrolling failed: {e}"));
                     }
                 }
                 other => {
                     if let Some(runner) = self.runner.as_mut() {
                         if let Err(e) = runner.enqueue(index, other) {
-                            errors.push(tr!(
-                                "{name}：动作执行失败：{e}",
-                                "{name}: the action could not start: {e}",
-                                "{name}：動作を実行できませんでした：{e}"
-                            ));
+                            errors.push(tr!("{name}: the action could not start: {e}"));
                         }
                     }
                 }
@@ -104,11 +92,7 @@ impl Worker {
         let failed = !applied.failures.is_empty();
         for (index, e) in applied.failures {
             let name = Control::name_of(index);
-            errors.push(tr!(
-                "{name}：发送按键失败：{e}",
-                "{name}: sending input failed: {e}",
-                "{name}：入力を送信できませんでした：{e}"
-            ));
+            errors.push(tr!("{name}: sending input failed: {e}"));
             self.router.cancel_index(index);
         }
         if failed {
@@ -132,11 +116,7 @@ impl Worker {
             injector: injector.as_mut(),
         };
         if let Err(e) = runner.pump(now, &mut keys) {
-            let text = tr!(
-                "动作执行失败：{e}",
-                "Action failed: {e}",
-                "動作を実行できませんでした：{e}"
-            );
+            let text = tr!("Action failed: {e}");
             self.update(|s| s.last_error = Some(text.clone()));
             (self.on_event)(Event::Error(text));
         }
@@ -148,11 +128,7 @@ impl Worker {
             return;
         };
         if let Err(e) = injector.repeat(Instant::now()) {
-            self.fail(tr!(
-                "按住的键没能连续输入：{e}",
-                "Could not repeat the held key: {e}",
-                "キーリピートを送信できませんでした：{e}"
-            ));
+            self.fail(tr!("Could not repeat the held key: {e}"));
         }
     }
 
@@ -175,11 +151,7 @@ impl Worker {
         if let Some(injector) = self.injector.as_mut() {
             for (index, e) in self.bridge.release_all(injector.as_mut()) {
                 let name = Control::name_of(index);
-                self.fail(tr!(
-                    "{name}：松开按键失败：{e}",
-                    "{name}: releasing the key failed: {e}",
-                    "{name}：キーを離せませんでした：{e}"
-                ));
+                self.fail(tr!("{name}: releasing the key failed: {e}"));
             }
         }
         // Releasing an MO produces no transitions, so apply does not refresh the active layers.

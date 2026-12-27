@@ -10,13 +10,8 @@ use lackey_i18n::tr;
 fn autostart_path() -> Result<PathBuf, String> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if cfg!(target_os = "macos") {
-        let home = home.ok_or_else(|| {
-            tr!(
-                "没有 HOME 环境变量，找不到 ~/Library/LaunchAgents",
-                "HOME is not set, so ~/Library/LaunchAgents cannot be found",
-                "環境変数 HOME が設定されていないため、~/Library/LaunchAgents が見つかりません"
-            )
-        })?;
+        let home =
+            home.ok_or_else(|| tr!("HOME is not set, so ~/Library/LaunchAgents cannot be found"))?;
         return Ok(home
             .join("Library/LaunchAgents")
             .join(format!("{LAUNCH_AGENT_LABEL}.plist")));
@@ -95,7 +90,7 @@ pub(crate) fn set_autostart(enabled: bool) -> Result<bool, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let entry = if cfg!(target_os = "macos") {
         if is_translocated(&exe) {
-            return Err(tr!("Lackey 现在是从临时位置运行的，下次登录时这个位置就没了。请先把 Lackey 拖进「应用程序」文件夹，从那里打开，再开启「开机自启动」", "Lackey is running from a temporary location that will be gone at the next login. Drag Lackey into the Applications folder, open it from there, then turn on Launch at login", "Lackey が一時的な場所から実行されています。この場所は次回のログイン時にはなくなります。Lackey を「アプリケーション」フォルダにドラッグし、そこから開き直して、「ログイン時に起動」をオンにしてください"));
+            return Err(tr!("Lackey is running from a temporary location that will be gone at the next login. Drag Lackey into the Applications folder, open it from there, then turn on Launch at login"));
         }
         launch_agent_plist(&exe)
     } else {

@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ZH, JA, t, colon, setLang, resolveLang } from "../i18n";
+import ZH from "../../../../locales/zh.json";
+import JA from "../../../../locales/ja.json";
+import { t, colon, setLang, resolveLang } from "../i18n";
 
 const SRC = join(__dirname, "../..");
 const HAN = /\p{Script=Han}/u;
@@ -16,6 +18,11 @@ function walk(dir: string, out: string[] = []): string[] {
 const files = walk(SRC)
   .filter((f) => /\.(ts|svelte|css|html)$/.test(f))
   .map((f) => ({ name: relative(SRC, f).replaceAll("\\", "/"), text: readFileSync(f, "utf8") }));
+/** The backend's messages, written as tr!("..."), share the locale files. */
+const rust = ["apps", "crates"]
+  .flatMap((dir) => walk(join(SRC, "../..", dir)))
+  .filter((f) => f.endsWith(".rs"))
+  .map((f) => readFileSync(f, "utf8"));
 const sources = files.filter((f) => !f.name.includes("__tests__"));
 
 /** Tests that check the Chinese and Japanese localization itself. */
@@ -39,7 +46,7 @@ describe("i18n", () => {
   });
   it("has the same keys in both tables, no empty text, and the same placeholders everywhere", () => {
     expect(Object.keys(JA).sort()).toEqual(Object.keys(ZH).sort());
-    const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
+    const placeholders = (s: string) => (s.match(/\{[^}]*\}/g) ?? []).sort();
     for (const table of [ZH, JA])
       for (const [k, v] of Object.entries(table)) {
         expect(v, k).not.toBe("");
@@ -50,6 +57,7 @@ describe("i18n", () => {
     const code = sources
       .filter((f) => f.name !== "lib/i18n.ts")
       .map((f) => f.text)
+      .concat(rust)
       .join();
     expect(Object.keys(ZH).filter((k) => !code.includes(JSON.stringify(k)))).toEqual([]);
   });

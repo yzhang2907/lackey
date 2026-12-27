@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::service::App;
 use crate::tray::refresh_tray_menu;
-use crate::{text, update};
+use crate::update;
 
 #[derive(Serialize, serde::Deserialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "lowercase")]
@@ -121,26 +121,13 @@ fn merge_settings(
         current = serde_json::json!({});
     }
     deep_merge(&mut current, patch);
-    let settings: AppSettings = serde_json::from_value(current).map_err(|e| {
-        tr!(
-            "设置格式无效：{e}",
-            "The settings are not valid: {e}",
-            "設定の形式が正しくありません：{e}"
-        )
-    })?;
+    let settings: AppSettings =
+        serde_json::from_value(current).map_err(|e| tr!("The settings are not valid: {e}"))?;
     if !(1..=60).contains(&settings.halo.timeout_seconds) {
-        return Err(tr!(
-            "光环的自动关闭时间必须在 1–60 秒之间",
-            "The halo must close after 1 to 60 s",
-            "ハローを自動で閉じるまでの時間は 1–60 秒にしてください"
-        ));
+        return Err(tr!("The halo must close after 1 to 60 s"));
     }
     if settings.idle_minutes > 1440 {
-        return Err(tr!(
-            "待机最多只能设为 1440 分钟后",
-            "Idle time can be at most 1440 minutes",
-            "アイドルにするまでの時間は 1440 分以内にしてください"
-        ));
+        return Err(tr!("Idle time can be at most 1440 minutes"));
     }
     Ok(settings)
 }
@@ -228,7 +215,7 @@ pub(crate) fn set_settings(
     // The language changed: switch the backend messages at once and rebuild the tray menu, keeping
     // the "Install update" item when an update can be installed.
     if patch.get("lang").is_some() {
-        lackey_i18n::set(text::resolve_lang(&settings.lang));
+        lackey_i18n::set(lackey_i18n::resolve(&settings.lang));
         let available = app.state::<update::Updates>().available_version();
         refresh_tray_menu(&app, available.as_deref());
     }
@@ -243,11 +230,7 @@ pub(crate) fn set_settings(
             settings.halo.timeout_seconds,
         )))
     {
-        return Err(tr!(
-            "设置已保存，重启 Lackey 后生效。",
-            "The setting was saved. Restart Lackey to use it.",
-            "設定を保存しました。反映するには Lackey を再起動してください。"
-        ));
+        return Err(tr!("The setting was saved. Restart Lackey to use it."));
     }
     Ok(settings)
 }
@@ -299,7 +282,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(merged.idle_minutes, 10);
-        assert!(matches!(text::resolve_lang(&merged.lang), text::Lang::En));
+        assert_eq!(lackey_i18n::resolve(&merged.lang), lackey_i18n::Lang::En);
         assert!(merged.updates.auto_check);
         assert_eq!(merged.updates.notified_version, None);
         let off = merge_settings(
