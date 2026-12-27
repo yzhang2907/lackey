@@ -74,7 +74,7 @@ Lackey is at an early stage, and some features depend on your system:
 
 ## Use Lackey
 
-Lackey starts without a window. Click its icon in the tray or menu bar, then choose Open settings.
+When you close the window, Lackey keeps running. To open the window again, click the Lackey icon in the tray or menu bar.
 
 To change a button:
 

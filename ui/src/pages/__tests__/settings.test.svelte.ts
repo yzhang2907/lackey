@@ -155,6 +155,18 @@ describe("Settings page", () => {
     await settle();
     expect((await api.getSettings()).closeToTray).toBe(true);
   });
+  it("chooses between the window and the tray icon at startup", async () => {
+    setLang("en");
+    app = mount(Settings, { target: document.body, props: { snapshot } });
+    await settle();
+    expect((await api.getSettings()).showWindowOnStart).toBe(true);
+    q<HTMLButtonElement>("[data-role=start] button[data-value='tray']").click();
+    await settle();
+    expect((await api.getSettings()).showWindowOnStart).toBe(false);
+    q<HTMLButtonElement>("[data-role=start] button[data-value='window']").click();
+    await settle();
+    expect((await api.getSettings()).showWindowOnStart).toBe(true);
+  });
   it("replaces the keymap file from import / default / device, and guards unsaved edits", async () => {
     setLang("en");
     const replaced: unknown[] = [];

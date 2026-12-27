@@ -35,6 +35,7 @@
   let power = $state<UiPower | null>(null);
   let idle = $state(5);
   let autostart = $state(false);
+  let showOnStart = $state(true);
   let closeToTray = $state(true);
   let halo = $state<HaloSettings>({ position: "pointer", timeoutSeconds: 4, size: "medium" });
   let theme = $state<Theme>(getTheme());
@@ -59,6 +60,10 @@
   const POSITIONS = labels<HaloSettings["position"]>([
     ["pointer", "Around the pointer"],
     ["center", "Screen center"],
+  ]);
+  const START = labels<"window" | "tray">([
+    ["window", "Open window"],
+    ["tray", platform() === "macos" ? "Menu bar only" : "Tray only"],
   ]);
   const CLOSE = labels<"tray" | "quit">([
     ["tray", "Keep running"],
@@ -88,6 +93,7 @@
       write("idle", api.getSettings, (s) => {
         idle = s.idleMinutes;
         halo = s.halo;
+        showOnStart = s.showWindowOnStart;
         closeToTray = s.closeToTray;
       }),
       write("autostart", api.getAutostart, (on) => {
@@ -176,6 +182,14 @@
       () => api.setSettings({ halo: patch }),
       (s) => {
         halo = s.halo;
+      },
+    );
+  const setStart = (showWindowOnStart: boolean) =>
+    write(
+      "start",
+      () => api.setSettings({ showWindowOnStart }),
+      (s) => {
+        showOnStart = s.showWindowOnStart;
       },
     );
   const setClose = (tray: boolean) =>
@@ -470,6 +484,14 @@
         label={t("Launch at login")}
         checked={autostart}
         onChange={setAutostart}
+      />
+    </SettingRow>
+    <SettingRow label={t("When Lackey starts")} error={rowError.start}>
+      <Segmented
+        role="start"
+        options={START}
+        value={showOnStart ? "window" : "tray"}
+        onSelect={(v) => setStart(v === "window")}
       />
     </SettingRow>
     <SettingRow label={t("When you close the window")} error={rowError.close}>

@@ -76,16 +76,11 @@ fn main() {
             // macOS: show only the menu bar icon, without a Dock or Cmd-Tab entry.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            // For debugging: LACKEY_SHOW_MAIN=1 shows the settings window at startup, saving a
-            // click on the tray.
-            if std::env::var_os("LACKEY_SHOW_MAIN").is_some() {
-                show_main(app.handle());
-            }
             // Backend messages (errors, status) follow the UI language; set it before starting the
             // device service, so that errors reported right at startup are in the right language
             // too
-            let lang = lackey_i18n::resolve(&load_settings(&app.state::<App>().config_path).lang);
-            lackey_i18n::set(lang);
+            let settings = load_settings(&app.state::<App>().config_path);
+            lackey_i18n::set(lackey_i18n::resolve(&settings.lang));
             let service = spawn_service(app.handle());
             *app.state::<App>().service.lock().expect("state lock") = Some(service);
 
@@ -127,6 +122,9 @@ fn main() {
             // Start the background checks only after the tray is built, so there is a tray to
             // update when a new version is found.
             update::spawn_loop(app.handle().clone());
+            if settings.show_window_on_start {
+                show_main(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -145,6 +143,13 @@ fn main() {
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("Lackey failed to start");
+        .build(tauri::generate_context!())
+        .expect("Lackey failed to start")
+        .run(|_app, _event| {
+            // macOS: opening Lackey while it is already running shows the window.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show_main(_app);
+            }
+        });
 }

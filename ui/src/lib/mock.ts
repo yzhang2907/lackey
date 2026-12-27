@@ -17,6 +17,7 @@ import { clone } from "./clone";
 const defaultSettings = (): AppSettings => ({
   idleMinutes: 5,
   halo: { position: "pointer", timeoutSeconds: 4, size: "medium" },
+  showWindowOnStart: true,
   closeToTray: true,
   lang: "en",
   updates: { autoCheck: true, notifiedVersion: null },

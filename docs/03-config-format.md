@@ -120,6 +120,7 @@ Application preferences live next to the keymap in `settings.json` and never ent
 | `halo.position` | `pointer` or `center` | `pointer` |
 | `halo.timeoutSeconds` | seconds before the halo wheel closes | `4` |
 | `halo.size` | `small`, `medium`, `large` | `medium` |
+| `showWindowOnStart` | starting Lackey opens the settings window (`true`) or shows only the tray or menu bar icon (`false`) | `true` |
 | `closeToTray` | closing the settings window hides it to the tray (`true`) or quits (`false`) | `true` |
 
 Language and appearance are per-machine browser preferences, not part of this file.

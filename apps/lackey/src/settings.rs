@@ -61,6 +61,8 @@ impl HaloSettings {
 pub(crate) struct AppSettings {
     pub(crate) idle_minutes: u64,
     pub(crate) halo: HaloSettings,
+    /// When Lackey starts, open the settings window (true) or show only the tray icon (false).
+    pub(crate) show_window_on_start: bool,
     /// When the settings window closes, stay in the tray (true) or quit (false).
     pub(crate) close_to_tray: bool,
     /// UI language: `en` / `zh` / `ja`. Stored as a string; unknown values are treated as English
@@ -93,6 +95,7 @@ impl Default for AppSettings {
         AppSettings {
             idle_minutes: 5,
             halo: HaloSettings::default(),
+            show_window_on_start: true,
             close_to_tray: true,
             lang: "en".into(),
             updates: UpdateSettings::default(),
@@ -249,6 +252,13 @@ mod tests {
         let off: AppSettings =
             serde_json::from_value(serde_json::json!({ "closeToTray": false })).unwrap();
         assert!(!off.close_to_tray);
+    }
+
+    #[test]
+    fn the_window_opens_on_start_unless_turned_off() {
+        let settings = |v| merge_settings(v, &serde_json::json!({})).unwrap();
+        assert!(settings(serde_json::json!({ "idleMinutes": 3 })).show_window_on_start);
+        assert!(!settings(serde_json::json!({ "showWindowOnStart": false })).show_window_on_start);
     }
 
     #[test]

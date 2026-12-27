@@ -77,6 +77,7 @@ export type UpdateSettings = { autoCheck: boolean; notifiedVersion: string | nul
 export type AppSettings = {
   idleMinutes: number;
   halo: HaloSettings;
+  showWindowOnStart: boolean;
   closeToTray: boolean;
   lang: Lang;
   updates: UpdateSettings;
@@ -88,6 +89,7 @@ export type WindowInfo = { class: string; instance: string; title: string; exe: 
 export type WindowList = { windows: WindowInfo[]; error: string | null };
 export type SettingsPatch = {
   idleMinutes?: number;
+  showWindowOnStart?: boolean;
   closeToTray?: boolean;
   halo?: Partial<HaloSettings>;
   lang?: Lang;

@@ -120,6 +120,7 @@ Lackey 只保存一个 JSON 文件，Linux 上在 `~/.config/lackey/keymap.json`
 | `halo.position` | `pointer` 或 `center` | `pointer` |
 | `halo.timeoutSeconds` | 光环几秒后自动关闭 | `4` |
 | `halo.size` | `small`、`medium`、`large` | `medium` |
+| `showWindowOnStart` | 启动 Lackey 时打开设置窗口（`true`）还是只显示托盘或菜单栏图标（`false`） | `true` |
 | `closeToTray` | 关闭设置窗口时留在托盘（`true`）还是退出（`false`） | `true` |
 
 界面语言与外观是本机偏好，不进这个文件。
