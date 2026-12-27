@@ -67,8 +67,14 @@ describe("Lights page", () => {
     expect(draft.v.map!.lighting!.lights[2]!.mode).toBe("breathe");
     expect(draft.v.dirty).toBe(true);
     expect(document.querySelectorAll(".device .spot[data-mode=breathe]")).toHaveLength(1);
-    click(rows()[1]!.querySelector("button[data-value=off]")!);
-    expect(draft.v.map!.lighting!.lights[0]!.mode).toBe("off");
+  });
+  it("has no controls for the top key, which has no visible light", async () => {
+    await open("layer-backlight", true, (map) => {
+      map.lighting!.lights[0] = { mode: "solid", brightness: 20 };
+    });
+    expect(rows()[1]!.textContent).toContain("No light");
+    expect(rows()[1]!.querySelector("button, input")).toBeNull();
+    expect(q<HTMLElement>(".device .spot[data-control='0']").dataset.mode).toBe("off");
   });
   it("shows brightness as a percentage, and only for a light that is on", async () => {
     const draft = await open();
@@ -86,7 +92,7 @@ describe("Lights page", () => {
     expect(document.querySelectorAll(".light .on")).toHaveLength(0);
     click(rows()[0]!.querySelector("button[data-value=solid]")!);
     expect(draft.v.map!.lighting!.lights[3]).toEqual({ mode: "solid", brightness: 20 });
-    expect(document.querySelectorAll(".light .on")).toHaveLength(4);
+    expect(document.querySelectorAll(".light .on")).toHaveLength(3);
   });
   it("lets another layer use the lights of layer 0", async () => {
     const draft = await open();
@@ -150,7 +156,7 @@ describe("Lights page", () => {
       const buttons = rows()[row]!.querySelectorAll<HTMLElement>("[data-role=trigger] button");
       return [...buttons].map((b) => b.dataset.value);
     };
-    expect(values(1)).toEqual(["press", "toggleHold"]);
+    expect(values(2)).toEqual(["press", "toggleHold"]);
     expect(values(0)).toEqual(["press", "toggleHold", "turn"]);
     click(rows()[0]!.querySelector("button[data-value=turn]")!);
     expect(draft.v.map!.lighting!.lights[3]).toEqual({ mode: "turn", brightness: 20 });

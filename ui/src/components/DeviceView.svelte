@@ -3,7 +3,7 @@
   import { inStep } from "../lib/breathe";
   import { t } from "../lib/i18n";
   import { CONTROL_NAMES } from "../model/labels";
-  import type { LightEffect } from "../model/keymap";
+  import { hasLight, type LightEffect } from "../model/keymap";
   let {
     lights,
     selectedIndex,
@@ -14,7 +14,7 @@
     /** Without it the picture is only a picture. */
     onPick?: (index: number) => void;
   } = $props();
-  const mode = (i: number) => lights?.[i]?.mode ?? "off";
+  const mode = (i: number) => (hasLight(i) && lights?.[i]?.mode) || "off";
   const glow = (i: number) => String(0.3 + 0.7 * ((lights?.[i]?.brightness ?? 0) / 20));
   // [index, centre x%, centre y%, diameter as a percentage of the width]; on a key, the round part.
   const SPOTS: [number, number, number, number][] = [

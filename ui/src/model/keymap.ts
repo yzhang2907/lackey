@@ -53,8 +53,10 @@ export type ControlActionMap = {
  * knob turns. */
 export type LightMode = "off" | "solid" | "breathe" | "press" | "toggleHold" | "turn";
 export type LightEffect = { mode: LightMode; brightness: number };
-/** Four lights: key 1, key 2, key 3, knob (key 1's light is not visible on the AU05). */
+/** Four lights: key 1, key 2, key 3, knob. */
 export type LayerLighting = { lights: LightEffect[] };
+/** Key 1 has an entry in the record too, but on the AU05 its light never lights. */
+export const hasLight = (light: number) => light !== 0;
 export type HostLayer = {
   id: number;
   controls: ControlActionMap[];

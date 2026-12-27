@@ -1,5 +1,5 @@
 import type { Key } from "../lib/i18n";
-import type { LayerLighting, LightEffect } from "./keymap";
+import { hasLight, type LayerLighting, type LightEffect } from "./keymap";
 
 export type LightPreset = { name: Key; lighting: LayerLighting };
 
@@ -7,7 +7,7 @@ const OFF: LightEffect = { mode: "off", brightness: 0 };
 const SOLID: LightEffect = { mode: "solid", brightness: 20 };
 const preset = (name: Key, keys: LightEffect, knob: LightEffect): LightPreset => ({
   name,
-  lighting: { lights: [keys, keys, keys, knob] },
+  lighting: { lights: [OFF, keys, keys, knob] },
 });
 
 /** Ready-made settings for the four lights of a layer. */
@@ -24,5 +24,7 @@ export const LIGHT_PRESETS: LightPreset[] = [
 export const looksLike = (a: LayerLighting, b: LayerLighting): boolean =>
   a.lights.every((x, i) => {
     const y = b.lights[i]!;
-    return x.mode === y.mode && (x.mode === "off" || x.brightness === y.brightness);
+    return (
+      !hasLight(i) || (x.mode === y.mode && (x.mode === "off" || x.brightness === y.brightness))
+    );
   });

@@ -76,10 +76,13 @@ impl From<LayerLighting> for LayerLightingWire {
 
 impl LayerLighting {
     pub const MAX_BRIGHTNESS: u8 = 20;
+    /// The device has a record for the light of key 1, but on the AU05 it never lights.
+    pub const UNLIT: usize = 0;
 
     /// These lights with every trigger replaced by what it shows now: solid if the light's control
     /// is in the given set, or for `Turn` if the knob is turning, else off. Lights and the controls
-    /// that have one share their indices.
+    /// that have one share their indices. [`Self::UNLIT`] is always off, so that nothing is written
+    /// for a change that cannot be seen: a write restarts the effects of the other lights.
     pub fn resolve(mut self, pressed: &[u8], toggle_held: &[u8], turning: bool) -> LayerLighting {
         for (index, light) in (0u8..).zip(self.lights.iter_mut()) {
             let on = match light.mode {
@@ -90,6 +93,7 @@ impl LayerLighting {
             };
             light.mode = if on { LightMode::Solid } else { LightMode::Off };
         }
+        self.lights[Self::UNLIT].mode = LightMode::Off;
         self
     }
 

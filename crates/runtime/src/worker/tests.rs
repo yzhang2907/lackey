@@ -450,8 +450,11 @@ fn triggered_lights_follow_presses_and_toggle_holds() {
     };
     assert_eq!(modes(&rig), [Off; 4]);
     rig.key(Control::Key1, true);
-    assert_eq!(modes(&rig), [Solid, Off, Off, Off]);
+    assert_eq!(modes(&rig), [Off; 4], "key 1 has no visible light");
     rig.key(Control::Key1, false);
+    rig.key(Control::KnobPress, true);
+    assert_eq!(modes(&rig), [Off, Off, Off, Solid]);
+    rig.key(Control::KnobPress, false);
     assert_eq!(modes(&rig), [Off; 4]);
     rig.key(Control::Key2, true);
     rig.key(Control::Key2, false);

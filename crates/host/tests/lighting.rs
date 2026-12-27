@@ -190,7 +190,8 @@ fn triggers_are_solid_while_active_and_off_otherwise() {
     assert_eq!(shown(&[], &[]).map(|l| l.mode), [Off, Off, Breathe, Off]);
     assert_eq!(
         shown(&[0, 1, 2], &[0]).map(|l| l.mode),
-        [Solid, Off, Breathe, Off]
+        [Off, Off, Breathe, Off],
+        "key 1 has no visible light"
     );
     assert_eq!(
         shown(&[3], &[1, 2]).map(|l| l.mode),
@@ -205,7 +206,7 @@ fn turn_is_solid_only_while_the_knob_turns() {
     let lighting = effects(LightMode::Turn, 20);
     let shown = |turning| lighting.resolve(&[3], &[3], turning).lights.map(|l| l.mode);
     assert_eq!(shown(false), [Off; 4]);
-    assert_eq!(shown(true), [Solid; 4]);
+    assert_eq!(shown(true), [Off, Solid, Solid, Solid]);
 }
 
 #[test]

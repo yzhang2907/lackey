@@ -15,7 +15,7 @@
     setLighting,
     type Draft,
   } from "../model/draft";
-  import { hasToggleHold, type LightMode } from "../model/keymap";
+  import { hasLight, hasToggleHold, type LightMode } from "../model/keymap";
   import { LIGHT_NAMES } from "../model/labels";
 
   /** The lights of each layer, which are part of the keymap, and the device's own switch for all of them. */
@@ -118,15 +118,19 @@
       {@const light = lighting?.lights[i]}
       <div class="light" data-control={i}>
         <span>{t(LIGHT_NAMES[i]!)}</span>
-        <Segmented
-          dense
-          options={MODE_OPTIONS}
-          value={isTrigger(light?.mode) ? FIRST_TRIGGER : light?.mode}
-          onSelect={(mode) => {
-            if (!(isTrigger(mode) && isTrigger(light?.mode))) setMode(i, mode);
-          }}
-        />
-        {#if light && isTrigger(light.mode)}
+        {#if hasLight(i)}
+          <Segmented
+            dense
+            options={MODE_OPTIONS}
+            value={isTrigger(light?.mode) ? FIRST_TRIGGER : light?.mode}
+            onSelect={(mode) => {
+              if (!(isTrigger(mode) && isTrigger(light?.mode))) setMode(i, mode);
+            }}
+          />
+        {/if}
+        {#if !hasLight(i)}
+          <span class="muted">{t("No light")}</span>
+        {:else if light && isTrigger(light.mode)}
           <div class="triggers">
             <Segmented
               dense
