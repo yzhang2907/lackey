@@ -6,7 +6,7 @@ Lackey 是一个免费的开源应用，用来设置 Ulanzi Vibe Key（AU05）�
 
 Lackey 基于 jiangzhuo 的 [HaloKey](https://github.com/jiangzhuo/halokey)。它是一个独立的项目，所以 Lackey 的问题请在这里报告，不要报告给 HaloKey。
 
-Lackey 还在早期阶段。Linux 版可以用。macOS 版和 Windows 版能编译，但还没有人用真机测试过。
+Lackey 还在早期阶段。Linux 版可以用。在 macOS 上，按键和旋钮可以用，光环和鼠标输出还没有测试。Windows 版还没有人用真机测试过。
 
 ![键位页](docs/screenshots/keymap-zh.png)
 
@@ -23,11 +23,12 @@ Lackey 还在早期阶段。Linux 版可以用。macOS 版和 Windows 版能编�
 
 有些功能和系统有关：
 
-| 功能 | Linux | macOS 和 Windows |
-|---|---|---|
-| 按键、鼠标和旋钮 | 可用 | 能编译，没有测试 |
-| 光环 | 可用。在 Wayland 上，菜单的位置由桌面决定 | 能编译，没有测试 |
-| 切换应用 | 在 X11 上可用。在 Wayland 上，只能找到通过 XWayland 运行的应用 | 还不能用 |
+| 功能 | Linux | macOS | Windows |
+|---|---|---|---|
+| 按键和旋钮 | 可用 | 可用 | 没有测试 |
+| 鼠标输出 | 可用 | 没有测试 | 没有测试 |
+| 光环 | 可用。在 Wayland 上，菜单的位置由桌面决定 | 没有测试 | 没有测试 |
+| 切换应用 | 在 X11 上可用。在 Wayland 上，只能找到通过 XWayland 运行的应用 | 还不能用 | 还不能用 |
 
 ## 安装
 
@@ -35,7 +36,7 @@ Lackey 还在早期阶段。Linux 版可以用。macOS 版和 Windows 版能编�
 |---|---|
 | Linux | 看[在 Linux 上安装](docs/install-linux.zh.md)。里面有 Debian、Ubuntu、Arch、CachyOS 和 Fedora 的步骤 |
 | macOS | 看[在 macOS 上安装](docs/install-macos.zh.md) |
-| Windows | 还没有可以下载的安装包 |
+| Windows | 从[最新版本](https://github.com/yzhang2907/lackey/releases/latest)下载 `.msi` 或 `-setup.exe` 文件，然后运行 |
 
 ## 使用 Lackey
 
@@ -57,7 +58,7 @@ Lackey 运行时，你的设置才有效。一次只运行一个 Lackey。如果
 
 ## 更新
 
-Lackey 不会检查更新。请获取新代码，再编译一次。
+Lackey 不会检查更新。请从[发布页](https://github.com/yzhang2907/lackey/releases/latest)下载新版本，直接覆盖安装。
 
 ## 命令行
 

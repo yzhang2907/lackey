@@ -3,7 +3,7 @@
 
 > 📚 文档集：[README](../README.zh.md) · [01 架构](01-architecture.zh.md) · [02 协议笔记](02-protocol-notes.zh.md) · [03 配置格式](03-config-format.zh.md) · **04 发版**
 
-这一页写给维护者。它说明怎么发布新版本。Lackey 还没有发布过版本。
+这一页写给维护者。它说明怎么发布新版本。
 
 ---
 

@@ -6,7 +6,7 @@ Lackey is a free, open-source app for the Ulanzi Vibe Key (AU05). It lets you ch
 
 Lackey is based on [HaloKey](https://github.com/jiangzhuo/halokey) by jiangzhuo. It is a separate project, so please report problems with Lackey here and not to HaloKey.
 
-Lackey is at an early stage. It works on Linux. The macOS and Windows versions build, but nobody has tested them with a real device yet.
+Lackey is at an early stage. It works on Linux. On macOS, the keys and the knob work, but the halo and mouse output are not tested yet. Nobody has tested the Windows version with a real device.
 
 ![Keymap page](docs/screenshots/keymap-en.png)
 
@@ -23,11 +23,12 @@ Lackey is at an early stage. It works on Linux. The macOS and Windows versions b
 
 Some features depend on your system:
 
-| Feature | Linux | macOS and Windows |
-|---|---|---|
-| Keys, mouse and knob | Works | Builds, not tested |
-| Halo menu | Works. On Wayland, the desktop decides where the menu appears | Builds, not tested |
-| App switching | Works on X11. On Wayland, it only finds apps that run through XWayland | Not available yet |
+| Feature | Linux | macOS | Windows |
+|---|---|---|---|
+| Keys and knob | Works | Works | Not tested |
+| Mouse output | Works | Not tested | Not tested |
+| Halo menu | Works. On Wayland, the desktop decides where the menu appears | Not tested | Not tested |
+| App switching | Works on X11. On Wayland, it only finds apps that run through XWayland | Not available yet | Not available yet |
 
 ## Install
 
@@ -35,7 +36,7 @@ Some features depend on your system:
 |---|---|
 | Linux | Follow [Install on Linux](docs/install-linux.md). It covers Debian, Ubuntu, Arch, CachyOS and Fedora |
 | macOS | Follow [Install on macOS](docs/install-macos.md) |
-| Windows | There is no download yet |
+| Windows | Download the `.msi` or `-setup.exe` file from the [latest release](https://github.com/yzhang2907/lackey/releases/latest) and run it |
 
 ## Use Lackey
 
@@ -57,7 +58,7 @@ On Linux, Lackey keeps your settings in `~/.config/lackey/keymap.json`. There ar
 
 ## Updates
 
-Lackey does not look for updates. Get the new code and build it again.
+Lackey does not look for updates. Download the new version from the [releases page](https://github.com/yzhang2907/lackey/releases/latest) and install it over the old one.
 
 ## Command line
 

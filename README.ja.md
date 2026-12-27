@@ -6,7 +6,7 @@ Lackey は、Ulanzi Vibe Key（AU05）を設定するための無料のオープ
 
 Lackey は、jiangzhuo さんの [HaloKey](https://github.com/jiangzhuo/halokey) をもとにしています。別のプロジェクトなので、Lackey の問題は HaloKey ではなく、ここに報告してください。
 
-Lackey はまだ開発の初期段階です。Linux では動きます。macOS 版と Windows 版はビルドできますが、実機で試した人はまだいません。
+Lackey はまだ開発の初期段階です。Linux では動きます。macOS では、キーとノブは動きますが、ハローとマウス出力は未テストです。Windows 版を実機で試した人はまだいません。
 
 ![キーマップ画面](docs/screenshots/keymap-en.png)
 
@@ -23,11 +23,12 @@ Lackey はまだ開発の初期段階です。Linux では動きます。macOS �
 
 一部の機能はシステムによって違います。
 
-| 機能 | Linux | macOS と Windows |
-|---|---|---|
-| キー、マウス、ノブ | 使えます | ビルドできますが、未テストです |
-| ハローメニュー | 使えます。Wayland では、メニューの位置はデスクトップが決めます | ビルドできますが、未テストです |
-| アプリの切り替え | X11 で使えます。Wayland では、XWayland で動くアプリだけが見つかります | まだ使えません |
+| 機能 | Linux | macOS | Windows |
+|---|---|---|---|
+| キーとノブ | 使えます | 使えます | 未テストです |
+| マウス出力 | 使えます | 未テストです | 未テストです |
+| ハローメニュー | 使えます。Wayland では、メニューの位置はデスクトップが決めます | 未テストです | 未テストです |
+| アプリの切り替え | X11 で使えます。Wayland では、XWayland で動くアプリだけが見つかります | まだ使えません | まだ使えません |
 
 ## インストール
 
@@ -35,7 +36,7 @@ Lackey はまだ開発の初期段階です。Linux では動きます。macOS �
 |---|---|
 | Linux | [Install on Linux](docs/install-linux.md)（英語）を見てください。Debian、Ubuntu、Arch、CachyOS、Fedora の手順があります |
 | macOS | [Install on macOS](docs/install-macos.md)（英語）を見てください |
-| Windows | ダウンロードできるものはまだありません |
+| Windows | [最新リリース](https://github.com/yzhang2907/lackey/releases/latest)から `.msi` か `-setup.exe` をダウンロードして実行してください |
 
 ## 使い方
 
@@ -57,7 +58,7 @@ Linux では、設定は `~/.config/lackey/keymap.json` に保存されます。
 
 ## アップデート
 
-Lackey はアップデートを確認しません。新しいコードを取得して、もう一度ビルドしてください。
+Lackey はアップデートを確認しません。[リリースページ](https://github.com/yzhang2907/lackey/releases/latest)から新しいバージョンをダウンロードして、上書きインストールしてください。
 
 ## コマンドライン
 

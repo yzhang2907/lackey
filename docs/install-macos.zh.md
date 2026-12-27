@@ -3,25 +3,13 @@
 
 > 📚 文档集：[README](../README.zh.md) · [在 Linux 上安装](install-linux.zh.md) · **在 macOS 上安装**
 
-Lackey 能在 macOS 上编译，但还没有人用真机测试过。
+按键和旋钮在 macOS 上可以用。光环和鼠标输出还没有测试。
 
 ---
 
-## 1. 编译应用
+## 1. 下载应用
 
-还没有可以下载的应用，所以请从源代码编译。
-
-从 [rustup.rs](https://rustup.rs) 安装 Rust，并安装 Node.js 22.12 或更高版本。运行 `xcode-select --install` 安装 Xcode 命令行工具。然后在 Lackey 文件夹里运行：
-
-```sh
-cargo install tauri-cli --version "=2.12.3" --locked
-cd ui
-npm install
-cd ../apps/lackey
-cargo tauri build --bundles dmg
-```
-
-`.dmg` 文件在 `target/release/bundle/dmg/` 里。
+从[最新版本](https://github.com/yzhang2907/lackey/releases/latest)下载 `.dmg` 文件。Apple 芯片的 Mac 选 `aarch64`，Intel 处理器的 Mac 选 `x64`。
 
 ## 2. 安装应用
 
@@ -35,8 +23,22 @@ Lackey 显示在菜单栏里，不在程序坞里。
 
 ## 3. 如果更新后按键没有反应
 
-每次重新编译应用后都会这样。
+每次安装新版本或重新编译应用后都会这样。
 
 1. 打开"系统设置 > 隐私与安全性 > 辅助功能"。
 2. 从列表里移除 Lackey。
 3. 再把它加回去。
+
+## 4. 从源代码编译
+
+从 [rustup.rs](https://rustup.rs) 安装 Rust，并安装 Node.js 22.12 或更高版本。运行 `xcode-select --install` 安装 Xcode 命令行工具。然后在 Lackey 文件夹里运行：
+
+```sh
+cargo install tauri-cli --version "=2.12.3" --locked
+cd ui
+npm install
+cd ../apps/lackey
+cargo tauri build --bundles dmg
+```
+
+`.dmg` 文件在 `target/release/bundle/dmg/` 里。

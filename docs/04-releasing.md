@@ -3,7 +3,7 @@
 
 > 📚 Docs set: [README](../README.md) · [01 Architecture](01-architecture.md) · [02 Protocol Notes](02-protocol-notes.md) · [03 Configuration Format](03-config-format.md) · **04 Releasing**
 
-This page is for maintainers. It explains how to publish a new version. Lackey has not published one yet.
+This page is for maintainers. It explains how to publish a new version.
 
 ---
 

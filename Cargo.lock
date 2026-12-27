@@ -2154,7 +2154,7 @@ dependencies = [
 
 [[package]]
 name = "lackey-app"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "lackey-host",
  "lackey-i18n",
@@ -2173,7 +2173,7 @@ dependencies = [
 
 [[package]]
 name = "lackey-cli"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "clap",
  "ctrlc",
@@ -2189,7 +2189,7 @@ dependencies = [
 
 [[package]]
 name = "lackey-hid"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "hidapi",
  "lackey-i18n",
@@ -2198,7 +2198,7 @@ dependencies = [
 
 [[package]]
 name = "lackey-host"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "lackey-i18n",
  "lackey-proto",
@@ -2208,14 +2208,14 @@ dependencies = [
 
 [[package]]
 name = "lackey-i18n"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "lackey-i18n-macros",
 ]
 
 [[package]]
 name = "lackey-i18n-macros"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2225,7 +2225,7 @@ dependencies = [
 
 [[package]]
 name = "lackey-input"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "core-foundation 0.10.1",
  "core-graphics",
@@ -2238,14 +2238,14 @@ dependencies = [
 
 [[package]]
 name = "lackey-proto"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "lackey-i18n",
 ]
 
 [[package]]
 name = "lackey-runtime"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "lackey-hid",
  "lackey-host",
@@ -2257,7 +2257,7 @@ dependencies = [
 
 [[package]]
 name = "lackey-wm"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "lackey-host",
  "lackey-i18n",

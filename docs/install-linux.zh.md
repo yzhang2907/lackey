@@ -3,13 +3,23 @@
 
 > 📚 文档集：[README](../README.zh.md) · **在 Linux 上安装** · [在 macOS 上安装](install-macos.zh.md)
 
-还没有可以下载的软件包，所以请从源代码编译 Lackey。
+在 Debian 和 Ubuntu 上，请安装软件包。在其他系统上，请从源代码编译 Lackey。
 
 ---
 
-## 1. 从源代码编译
+## 1. 在 Debian 或 Ubuntu 上安装软件包
 
-### 1.1 安装工具
+从[最新版本](https://github.com/yzhang2907/lackey/releases/latest)下载 `.deb` 文件。大多数电脑选 `amd64`，ARM 处理器选 `arm64`。然后在文件所在的文件夹里运行：
+
+```sh
+sudo apt install ./lackey_*.deb
+```
+
+软件包会同时添加让你的用户访问接收器的规则。拔下接收器，再重新插上，然后从应用菜单启动 Lackey。
+
+## 2. 从源代码编译
+
+### 2.1 安装工具
 
 从 [rustup.rs](https://rustup.rs) 安装 Rust。Node.js 要用 22.12 或更高版本。然后安装系统库。
 
@@ -32,7 +42,7 @@ sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel l
 sudo dnf group install c-development
 ```
 
-### 1.2 允许访问设备
+### 2.2 允许访问设备
 
 Linux 默认只让 root 用户访问接收器。这条规则让你的用户也能访问。只需要添加一次。在 Lackey 文件夹里运行：
 
@@ -43,7 +53,7 @@ sudo udevadm control --reload
 
 拔下接收器，再重新插上。
 
-### 1.3 编译并启动应用
+### 2.3 编译并启动应用
 
 先编译 `ui` 文件夹，因为它会成为应用的一部分。
 
@@ -58,7 +68,7 @@ cargo build --release -p lackey-app
 
 以后拿到新代码，再运行一遍同样的命令。
 
-## 2. 从 HaloKey 换过来
+## 3. 从 HaloKey 换过来
 
 Lackey 把设置保存在自己的文件夹里。如果你以前用 HaloKey，请先退出这两个应用，再复制设置：
 
@@ -69,7 +79,7 @@ cp ~/.config/halokey/*.json ~/.config/lackey/
 
 这会替换你在 Lackey 里已有的设置。不要同时运行 Lackey 和 HaloKey，否则每次按键都会算两次。
 
-## 3. 如果有问题
+## 4. 如果有问题
 
 | 问题 | 怎么做 |
 |---|---|

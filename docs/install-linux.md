@@ -3,13 +3,23 @@
 
 > 📚 Docs set: [README](../README.md) · **Install on Linux** · [Install on macOS](install-macos.md)
 
-There is no package to download yet, so build Lackey from the source code.
+On Debian and Ubuntu, install the package. On other systems, build Lackey from the source code.
 
 ---
 
-## 1. Build from source
+## 1. Install the package on Debian or Ubuntu
 
-### 1.1 Install the tools
+Download the `.deb` file from the [latest release](https://github.com/yzhang2907/lackey/releases/latest). Choose `amd64` for most computers, or `arm64` for an ARM processor. Then run this command in the folder with the file:
+
+```sh
+sudo apt install ./lackey_*.deb
+```
+
+The package also adds the rule that gives your user account access to the receiver. Unplug the receiver and plug it in again, then start Lackey from the application menu.
+
+## 2. Build from source
+
+### 2.1 Install the tools
 
 Get Rust from [rustup.rs](https://rustup.rs). Use Node.js 22.12 or later. Then install the system libraries.
 
@@ -32,7 +42,7 @@ sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel l
 sudo dnf group install c-development
 ```
 
-### 1.2 Allow access to the device
+### 2.2 Allow access to the device
 
 Linux only lets the root user talk to the receiver. This rule gives access to your user account too. You only need to add it once. Run these commands in the Lackey folder:
 
@@ -43,7 +53,7 @@ sudo udevadm control --reload
 
 Unplug the receiver and plug it in again.
 
-### 1.3 Build and start the app
+### 2.3 Build and start the app
 
 Build the `ui` folder first, because it becomes part of the app.
 
@@ -58,7 +68,7 @@ cargo build --release -p lackey-app
 
 When you get new code, run the same commands again.
 
-## 2. Move from HaloKey
+## 3. Move from HaloKey
 
 Lackey keeps its settings in its own folder. If you used HaloKey before, quit both apps and copy your settings:
 
@@ -69,7 +79,7 @@ cp ~/.config/halokey/*.json ~/.config/lackey/
 
 This replaces any settings that you already made in Lackey. Do not run Lackey and HaloKey at the same time, because each press then counts twice.
 
-## 3. If something does not work
+## 4. If something does not work
 
 | Problem | What to do |
 |---|---|
