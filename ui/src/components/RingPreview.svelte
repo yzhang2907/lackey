@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
-  import { wedgePath, wedgeCenter } from "../lib/wedge";
+  import { wedgePath } from "../lib/wedge";
   import type { Slot } from "../model/halo";
+  import DialKnob from "./DialKnob.svelte";
+  import DialLabel from "./DialLabel.svelte";
   let {
     slots,
     selected,
@@ -11,73 +13,82 @@
   const SIZE = 260,
     C = 130,
     OUTER = 124,
-    INNER = 72;
+    KNOB = 43,
+    GAP = 4,
+    ROUND = 5;
 </script>
 
-<svg class="ring" data-control="3" width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+<div class="ring" data-control="3" style:width={`${SIZE}px`}>
+  <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+    <circle class="disc" cx={C} cy={C} r={OUTER} />
+    {#each slots as _s, i}
+      <path
+        class="wedge"
+        class:sel={i === selected}
+        data-index={i}
+        stroke-width={2 * ROUND}
+        d={wedgePath(slots.length, i, OUTER, KNOB, C, C, GAP + ROUND)}
+        role="button"
+        tabindex="0"
+        onmousedown={(e) => e.preventDefault()}
+        onclick={() => onPick(i)}
+        onkeydown={(e) => e.key === "Enter" && onPick(i)}
+      />
+    {/each}
+    <DialKnob c={C} r={KNOB} angle={(selected * 360) / slots.length} />
+  </svg>
   {#each slots as s, i}
-    <path
-      class="wedge"
-      class:sel={i === selected}
-      class:filled={!!s.action}
-      data-index={i}
-      d={wedgePath(slots.length, i, OUTER, INNER, C, C)}
-      role="button"
-      tabindex="0"
-      onmousedown={(e) => e.preventDefault()}
-      onclick={() => onPick(i)}
-      onkeydown={(e) => e.key === "Enter" && onPick(i)}
-    />
+    <div class="name" class:empty={!s.action}>
+      <DialLabel
+        text={s.action ? s.label || t("(unnamed)") : i + 1}
+        n={slots.length}
+        {i}
+        c={C}
+        outer={OUTER}
+        knob={KNOB}
+        selected={i === selected}
+      />
+    </div>
   {/each}
-  {#each slots as s, i}
-    {@const p = wedgeCenter(slots.length, i, (OUTER + INNER) / 2, C, C)}
-    <text
-      class="name"
-      class:sel={i === selected}
-      class:empty={!s.action}
-      x={p.x}
-      y={p.y + 4}
-      text-anchor="middle"
-    >
-      {s.action ? s.label || t("(unnamed)") : i + 1}
-    </text>
-  {/each}
-  <circle cx={C} cy={C} r="40" class="hub" />
-</svg>
+</div>
 
 <style>
+  .ring {
+    position: relative;
+    --dial-choice: var(--on-accent);
+  }
+  .ring svg {
+    display: block;
+  }
+  .disc {
+    fill: var(--track);
+  }
   .wedge {
     fill: var(--track);
-    stroke: var(--page);
-    stroke-width: 2;
+    stroke: var(--track);
+    stroke-linejoin: round;
     cursor: pointer;
   }
-  .wedge.filled {
+  .wedge:hover {
     fill: var(--control);
+    stroke: var(--control);
   }
   .wedge.sel {
     fill: var(--own);
+    stroke: var(--own);
   }
-  /* Mouse clicks do not take focus (see onmousedown); keyboard focus is shown with a stroke instead of a bounding-box outline. */
+  /* Mouse clicks do not take focus (see onmousedown); keyboard focus is shown with the edge instead of a bounding-box outline. */
   .wedge:focus {
     outline: none;
   }
   .wedge:focus-visible {
-    stroke: var(--own);
-    stroke-width: 3;
+    stroke: var(--text);
   }
   .name {
     font-size: var(--fs-note);
-    fill: var(--text);
-    pointer-events: none;
+    color: var(--text);
   }
   .name.empty {
-    fill: var(--muted);
-  }
-  .name.sel {
-    fill: var(--on-accent);
-  }
-  .hub {
-    fill: var(--track);
+    color: var(--muted);
   }
 </style>

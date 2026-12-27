@@ -12,7 +12,11 @@ export function wedgeCenter(n: number, i: number, r: number, cx = 0, cy = 0) {
   return { x: fmt(p.x), y: fmt(p.y) };
 }
 
-/** SVG path of wedge i (outer radius `outer`, inner radius `inner`); a single option draws the whole ring. */
+/**
+ * SVG path of wedge i (outer radius `outer`, inner radius `inner`); a single option draws the whole ring.
+ * `inset` moves every edge inwards by that distance: with a round stroke of the same colour, the
+ * wedge gets rounded corners.
+ */
 export function wedgePath(
   n: number,
   i: number,
@@ -20,7 +24,10 @@ export function wedgePath(
   inner: number,
   cx = 0,
   cy = 0,
+  inset = 0,
 ): string {
+  outer -= inset;
+  inner += inset;
   if (n <= 1) {
     // Whole ring: two half circles joined (outer clockwise, inner counter-clockwise); evenodd fill leaves the centre hole.
     const o1 = polar(outer, 0, cx, cy),
@@ -35,10 +42,17 @@ export function wedgePath(
   const step = (2 * Math.PI) / n;
   const start = i * step - step / 2,
     end = start + step;
-  const large = step > Math.PI ? 1 : 0;
-  const o1 = polar(outer, start, cx, cy),
-    o2 = polar(outer, end, cx, cy);
-  const i1 = polar(inner, end, cx, cy),
-    i2 = polar(inner, start, cx, cy);
-  return `M ${fmt(o1.x)} ${fmt(o1.y)} A ${outer} ${outer} 0 ${large} 1 ${fmt(o2.x)} ${fmt(o2.y)} L ${fmt(i1.x)} ${fmt(i1.y)} A ${inner} ${inner} 0 ${large} 0 ${fmt(i2.x)} ${fmt(i2.y)} Z`;
+  // The angle that moves a side by `inset`; it is larger closer to the centre.
+  const outerGap = Math.asin(inset / outer),
+    innerGap = Math.asin(inset / inner);
+  const o1 = polar(outer, start + outerGap, cx, cy),
+    o2 = polar(outer, end - outerGap, cx, cy);
+  const i1 = polar(inner, end - innerGap, cx, cy),
+    i2 = polar(inner, start + innerGap, cx, cy);
+  return `M ${fmt(o1.x)} ${fmt(o1.y)} A ${outer} ${outer} 0 0 1 ${fmt(o2.x)} ${fmt(o2.y)} L ${fmt(i1.x)} ${fmt(i1.y)} A ${inner} ${inner} 0 0 0 ${fmt(i2.x)} ${fmt(i2.y)} Z`;
+}
+
+/** The step count nearest to `from` that points at option `selected` of n, so a dial turns the short way round. */
+export function nearestTurn(from: number, selected: number, n: number): number {
+  return selected + n * Math.round((from - selected) / Math.max(n, 1));
 }

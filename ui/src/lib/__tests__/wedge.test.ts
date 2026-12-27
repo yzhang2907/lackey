@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { wedgePath, wedgeCenter } from "../wedge";
+import { nearestTurn, wedgePath, wedgeCenter } from "../wedge";
 
 describe("wedge geometry", () => {
   it("places the first wedge centred on 12 o'clock and goes clockwise", () => {
@@ -18,5 +18,17 @@ describe("wedge geometry", () => {
     expect(two).toContain("A 100 100 0 0 1");
     expect(two).toContain("A 60 60 0 0 0");
     expect(two.endsWith("Z")).toBe(true);
+  });
+  it("moves every edge inwards by the inset", () => {
+    const [x, y] = wedgePath(4, 0, 100, 50, 0, 0, 10).split(" ").slice(1, 3).map(Number);
+    expect(Math.hypot(x!, y!)).toBeCloseTo(90, 2);
+    // The side runs through the centre at 45 degrees to the left.
+    expect(Math.abs(x! - y!) / Math.SQRT2).toBeCloseTo(10, 2);
+  });
+  it("turns the short way round", () => {
+    expect(nearestTurn(6, 0, 7)).toBe(7);
+    expect(nearestTurn(0, 6, 7)).toBe(-1);
+    expect(nearestTurn(7, 1, 7)).toBe(8);
+    expect(nearestTurn(0, 0, 0)).toBe(0);
   });
 });

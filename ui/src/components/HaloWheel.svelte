@@ -1,51 +1,58 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { t } from "../lib/i18n";
-  import { wedgePath, wedgeCenter } from "../lib/wedge";
+  import { nearestTurn, wedgePath } from "../lib/wedge";
   import type { Halo } from "../model/keymap";
+  import DialKnob from "./DialKnob.svelte";
+  import DialLabel from "./DialLabel.svelte";
   let { halo, selected, size }: { halo: Halo | null; selected: number; size: number } = $props();
-  const outer = $derived(size / 2 - 4);
-  const inner = $derived(outer * 0.6);
   const c = $derived(size / 2);
+  const outer = $derived(c - 4);
+  const knob = $derived(outer * 0.35);
   const n = $derived(halo?.options.length ?? 0);
-  const labelR = $derived((outer + inner) / 2);
-  const fontSize = $derived(n > 6 ? 12 : 13);
+  // The highlight keeps this distance to the rim, the knob and its neighbours.
+  const GAP = 6;
+  const ROUND = 7;
+  const fontSize = $derived(Math.max(11, Math.round(size / 26)));
+  // The hint has one line below the dial.
+  const hintSize = $derived(Math.min(12, size / 28));
+  // Steps turned so far; it may leave 0..n so that going from the last option to the first is one step.
+  let turn = $state(0);
+  $effect.pre(() => {
+    turn = nearestTurn(
+      untrack(() => turn),
+      selected,
+      n,
+    );
+  });
+  const angle = $derived((turn * 360) / Math.max(n, 1));
 </script>
 
 {#if halo}
   <div class="wheel" style:width={`${size}px`}>
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      {#each halo.options as _o, i}
-        <path
-          class="wedge"
-          class:sel={i === selected}
-          data-index={i}
-          d={wedgePath(n, i, outer, inner, c, c)}
-        />
-      {/each}
-      {#each halo.options as o, i}
-        {@const p = wedgeCenter(n, i, labelR, c, c)}
-        <text
-          class="label"
-          class:sel={i === selected}
-          x={p.x}
-          y={p.y}
-          font-size={fontSize}
-          text-anchor="middle"
-          dominant-baseline="middle"
-        >
-          {o.label}
-        </text>
-      {/each}
-    </svg>
-    <div
-      class="center"
-      style:top={`${c}px`}
-      style:width={`${inner * 1.45}px`}
-      style:height={`${inner * 1.45}px`}
-    >
-      {halo.options[selected]?.label ?? halo.name}
+    <!-- A halo that opens another one starts at its own selection instead of turning there. -->
+    {#key halo}
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <circle class="disc" cx={c} cy={c} r={outer} />
+        <g class="dial" style:transform={`rotate(${angle}deg)`}>
+          <path
+            class="sel"
+            data-index={selected}
+            stroke-width={2 * ROUND}
+            d={wedgePath(n, 0, outer, knob, c, c, GAP + ROUND)}
+          />
+        </g>
+        <DialKnob {c} r={knob} {angle} />
+      </svg>
+      <div style:font-size={`${fontSize}px`}>
+        {#each halo.options as o, i}
+          <DialLabel text={o.label} {n} {i} {c} {outer} {knob} selected={i === selected} />
+        {/each}
+      </div>
+    {/key}
+    <div class="hint" style:font-size={`${hintSize}px`}>
+      <span>{t("Turn to choose, press to confirm, any key cancels")}</span>
     </div>
-    <div class="hint"><span>{t("Turn to choose, press to confirm, any key cancels")}</span></div>
   </div>
 {/if}
 
@@ -66,43 +73,29 @@
       system-ui,
       sans-serif;
     color: #eef2f5;
+    --dial-turn: 110ms;
+    --dial-choice: #1c232b;
   }
   .wheel:lang(ja) {
     font-family:
       -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic UI", system-ui,
       sans-serif;
   }
-  .wedge {
-    fill: rgba(28, 35, 43, 0.92);
+  .wheel svg {
+    display: block;
+  }
+  .disc {
+    fill: rgba(28, 35, 43, 0.96);
     stroke: rgba(238, 242, 245, 0.16);
-    stroke-width: 1.5;
-    transition: fill 90ms;
   }
-  .wedge.sel {
+  .dial {
+    transform-origin: center;
+    transition: transform var(--dial-turn) ease-out;
+  }
+  path.sel {
     fill: #ffc940;
-  }
-  .label {
-    fill: #eef2f5;
-    pointer-events: none;
-  }
-  .label.sel {
-    fill: #1c232b;
-    font-weight: 700;
-  }
-  .center {
-    position: absolute;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: rgba(22, 28, 34, 0.96);
-    border: 2px solid rgba(255, 201, 64, 0.6);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    font-weight: 600;
-    padding: 8px;
-    box-sizing: border-box;
+    stroke: #ffc940;
+    stroke-linejoin: round;
   }
   .hint {
     text-align: center;
@@ -113,9 +106,14 @@
     display: inline-block;
     color: rgba(238, 242, 245, 0.75);
     background: rgba(28, 35, 43, 0.85);
-    font-size: 12px;
     line-height: 20px;
-    padding: 0 12px;
+    padding: 0 10px;
+    white-space: nowrap;
     border-radius: 999px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wheel {
+      --dial-turn: 0s;
+    }
   }
 </style>
