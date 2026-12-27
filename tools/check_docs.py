@@ -32,8 +32,8 @@ FENCE_RE = re.compile(r"^\s*```")
 HEX_RE = re.compile(r"\b(?:0[xX][0-9a-fA-F]+|[0-9a-fA-F]{2}(?:\s+[0-9a-fA-F]{2})+)\b")
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
-# The language switch line `> 🌐 [<Chinese>](…)` contains Chinese in the English version by design, so it is excluded from the leftover check
-LANG_SWITCH_RE = re.compile(r"^\s*>\s*🌐.*$", re.M)
+# The language switch line `> 🌐 [<Chinese>](…)` (without `>` in the README) contains Chinese in the English version by design, so it is excluded from the leftover check
+LANG_SWITCH_RE = re.compile(r"^\s*(?:>\s*)?🌐.*$", re.M)
 
 
 def hex_tokens(text):
