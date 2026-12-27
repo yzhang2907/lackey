@@ -99,18 +99,30 @@ pub(crate) fn plan_layer_lighting(
         return Ok(Vec::new());
     }
     let target = desired.device_lighting(&current);
-    let mut writes = settings::lighting_writes(&target, &current).map_err(|e| e.to_string())?;
-    // The firmware only (re)starts the lights written this time, and lights not written are
-    // interrupted: for lights that are on, write the effect and work time again whether or not they
-    // changed, so they all restart together.
-    for (i, light) in target.lights.iter().enumerate() {
-        if light.kind != 0 {
-            writes.push(settings::lighting_write_frame(&target, 0x04, i as u8));
-            writes.push(settings::lighting_write_frame(&target, 0x08, i as u8));
-        }
-    }
+    let writes = layer_writes(&target, &current)?;
     if std::env::var_os("LACKEY_DEBUG").is_some() {
         eprintln!("[lackey] backlight: current {current:?}\n[lackey] backlight: target {target:?}\n[lackey] backlight: {} writes", writes.len());
+    }
+    Ok(writes)
+}
+
+/// The writes that change `current` into `target` and restart every light that is on.
+///
+/// The firmware only (re)starts the lights written this time, and lights not written are
+/// interrupted, so a light that is on gets its effect and work time whether or not they changed.
+/// A light starts when its effect arrives: the effects go out back to back, once per light, so that
+/// breathing lights start as close together as possible.
+fn layer_writes(target: &Lighting, current: &Lighting) -> Result<Vec<Vec<u8>>, String> {
+    const EFFECT: u8 = 0x04;
+    const WORK_TIME: u8 = 0x08;
+    let lit = |light: u8| target.lights[usize::from(light)].kind != 0;
+    let mut writes = settings::lighting_writes(target, current).map_err(|e| e.to_string())?;
+    // Bytes 4 and 5 of a frame are the field and the light.
+    writes.retain(|f| f[4] != EFFECT || !lit(f[5]));
+    for field in [EFFECT, WORK_TIME] {
+        for light in (0..target.lights.len() as u8).filter(|&i| lit(i)) {
+            writes.push(settings::lighting_write_frame(target, field, light));
+        }
     }
     Ok(writes)
 }
@@ -280,4 +292,61 @@ pub(crate) fn set_noise_reduction(
 /// Error written to the device information when the noise reduction setting cannot be read.
 fn noise_reduction_error(e: impl std::fmt::Display) -> String {
     tr!("Noise reduction: {e}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lackey_proto::settings::IndicatorLight;
+
+    /// The field and the light of each write.
+    fn order(target: &Lighting, current: &Lighting) -> Vec<(u8, u8)> {
+        let writes = layer_writes(target, current).unwrap();
+        writes.iter().map(|f| (f[4], f[5])).collect()
+    }
+
+    fn lighting(kinds: [u8; 4], brightness: u8) -> Lighting {
+        Lighting {
+            mode: 2,
+            brightness: 7,
+            lights: kinds.map(|kind| IndicatorLight {
+                kind,
+                work_time: 255,
+                breathe_level: 2,
+                breathe_brightness: brightness,
+                always_on_brightness: 4,
+            }),
+        }
+    }
+
+    #[test]
+    fn effects_are_written_back_to_back_after_the_other_settings() {
+        let current = lighting([1, 0, 1, 2], 4);
+        let target = lighting([0, 2, 2, 2], 20);
+        assert_eq!(
+            order(&target, &current),
+            [
+                (0x20, 0),
+                (0x04, 0), // goes dark
+                (0x20, 1),
+                (0x20, 2),
+                (0x20, 3),
+                (0x04, 1),
+                (0x04, 2),
+                (0x04, 3),
+                (0x08, 1),
+                (0x08, 2),
+                (0x08, 3),
+            ]
+        );
+    }
+
+    #[test]
+    fn unchanged_lights_that_are_on_are_restarted() {
+        let same = lighting([0, 1, 0, 2], 4);
+        assert_eq!(
+            order(&same, &same),
+            [(0x04, 1), (0x04, 3), (0x08, 1), (0x08, 3)]
+        );
+    }
 }
