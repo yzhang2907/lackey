@@ -1,13 +1,35 @@
 [workspace]
-resolver = "2"
+resolver = "3"
 members = ["crates/i18n", "crates/i18n-macros", "crates/proto", "crates/hid", "crates/host", "crates/input", "crates/wm", "crates/runtime", "crates/cli", "apps/lackey"]
 
 [workspace.package]
 version = "0.2.0"
-edition = "2021"
+edition = "2024"
+rust-version = "1.90"
 license = "MIT"
 repository = "https://github.com/yzhang2907/lackey"
 authors = ["jiangzhuo"]
 
+[workspace.dependencies]
+lackey-hid = { path = "crates/hid" }
+lackey-host = { path = "crates/host" }
+lackey-i18n = { path = "crates/i18n" }
+lackey-i18n-macros = { path = "crates/i18n-macros" }
+lackey-input = { path = "crates/input" }
+lackey-proto = { path = "crates/proto" }
+lackey-runtime = { path = "crates/runtime" }
+lackey-wm = { path = "crates/wm" }
+hidapi = { version = "2.6.7", default-features = false }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+windows = "0.62"
+
 [workspace.lints.clippy]
 all = "warn"
+undocumented_unsafe_blocks = "warn"
+
+# Backtraces keep function names without this, and it makes up most of the size of `target/`.
+# The crates of this workspace still get full debug info.
+[profile.dev.package."*"]
+debug = false

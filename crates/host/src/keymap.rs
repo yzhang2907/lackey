@@ -1,19 +1,17 @@
-//! Layered keymap `HostKeymap`, compatible with olanzi's JSON format (versions 1–5).
+//! Layered keymap `HostKeymap`. The JSON shape is derived from olanzi's, but the format is lackey's
+//! own: the version is always 6, and any other version is rejected, including olanzi's files.
 //!
 //! Layer 0 is the complete base mapping of the six controls; Layers 1–3 are sparse overrides, where
-//! controls not recorded, or gestures marked as transparent, inherit from lower active layers. The
-//! version number is determined by the content: whichever features are used decide the version
-//! written. Version 6 is a lackey extension (pointer movement, mouse page entries, TG / TO / OSL
-//! layer switches); olanzi rejects it, which is exactly what we want.
+//! controls not recorded, or gestures marked as transparent, inherit from lower active layers.
 
 use std::collections::{BTreeSet, HashSet};
 
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{validate_entries, Halo, HostAction, KeyEntry, NamedHostAction};
-use crate::lighting::LayerLighting;
 use crate::Error;
+use crate::action::{Halo, HostAction, KeyEntry, NamedHostAction, validate_entries};
+use crate::lighting::LayerLighting;
 
 /// Output behavior of a keyboard action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -309,10 +307,10 @@ impl HostKeymap {
         for halo in &self.halos {
             halo.validate()?;
             for option in &halo.options {
-                if let HostAction::Halo(id) = &option.action {
-                    if !halo_ids.contains(id.as_str()) {
-                        return Err(Error::MissingHalo);
-                    }
+                if let HostAction::Halo(id) = &option.action
+                    && !halo_ids.contains(id.as_str())
+                {
+                    return Err(Error::MissingHalo);
                 }
             }
         }
@@ -320,18 +318,18 @@ impl HostKeymap {
             let press = control.effective_press();
             let double = control.effective_double_press();
             let long = control.effective_long_press();
-            if let HostAction::MomentaryLayer(target) = press {
-                if control.index >= 4 || !(1..=3).contains(&target) {
-                    return Err(Error::InvalidLayerAction);
-                }
+            if let HostAction::MomentaryLayer(target) = press
+                && (control.index >= 4 || !(1..=3).contains(&target))
+            {
+                return Err(Error::InvalidLayerAction);
             }
             if matches!(double, Some(HostAction::MomentaryLayer(_))) {
                 return Err(Error::InvalidLayerAction);
             }
-            if let Some(HostAction::MomentaryLayer(target)) = long {
-                if control.index >= 4 || !(1..=3).contains(&target) {
-                    return Err(Error::InvalidLayerAction);
-                }
+            if let Some(HostAction::MomentaryLayer(target)) = long
+                && (control.index >= 4 || !(1..=3).contains(&target))
+            {
+                return Err(Error::InvalidLayerAction);
             }
             // TG / TO / OSL are one-off triggers, so any gesture works; a turn triggers once per
             // notch, so switching layers there makes no sense.
@@ -371,10 +369,10 @@ impl HostKeymap {
             for action in [Some(press), double, long].into_iter().flatten() {
                 let resolved = self.resolve(&action).ok_or(Error::MissingLibraryAction)?;
                 resolved.validate()?;
-                if let HostAction::Halo(id) = &resolved {
-                    if !halo_ids.contains(id.as_str()) {
-                        return Err(Error::MissingHalo);
-                    }
+                if let HostAction::Halo(id) = &resolved
+                    && !halo_ids.contains(id.as_str())
+                {
+                    return Err(Error::MissingHalo);
                 }
             }
             validate_entries(&control.press)?;
@@ -390,15 +388,14 @@ impl HostKeymap {
         for mask in 0u8..8 {
             let active: Vec<u8> = (1..=3u8).filter(|l| mask & (1 << (l - 1)) != 0).collect();
             for index in 0..4u8 {
-                if let Some(control) = self.resolved_control(index, &active) {
-                    if control.effective_press().is_momentary_layer()
-                        && control.effective_double_press().is_some()
-                    {
-                        return Err(Error::HeldLayerWithDouble {
-                            control: index,
-                            layer: active.last().copied().unwrap_or(0),
-                        });
-                    }
+                if let Some(control) = self.resolved_control(index, &active)
+                    && control.effective_press().is_momentary_layer()
+                    && control.effective_double_press().is_some()
+                {
+                    return Err(Error::HeldLayerWithDouble {
+                        control: index,
+                        layer: active.last().copied().unwrap_or(0),
+                    });
                 }
             }
         }

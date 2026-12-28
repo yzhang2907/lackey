@@ -5,7 +5,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::service::App;
-use crate::settings::{load_settings, HaloPosition};
+use crate::settings::{HaloPosition, load_settings};
 
 #[derive(Serialize, Clone)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -49,12 +49,6 @@ pub(crate) enum UiEvent {
     ShowUpdates,
 }
 
-/// With `LACKEY_DEBUG=1`, print every key event and gesture transition to stderr (for
-/// troubleshooting).
-fn debug_log() -> bool {
-    std::env::var_os("LACKEY_DEBUG").is_some()
-}
-
 /// The wheel window has a hint line below the ring.
 const HALO_HINT_HEIGHT: u32 = 28;
 
@@ -70,13 +64,11 @@ pub(crate) fn forward(app: &AppHandle, event: Event) {
         Event::Connected => UiEvent::Connected,
         Event::Disconnected => UiEvent::Disconnected,
         Event::Key(e, at) => {
-            if debug_log() {
-                eprintln!(
-                    "[lackey] key event: {} pressed={} at={at:.3}",
-                    e.control.name(),
-                    e.pressed
-                );
-            }
+            log::debug!(
+                "key event: {} pressed={} at={at:.3}",
+                e.control.name(),
+                e.pressed
+            );
             UiEvent::Key {
                 control: e.control.index(),
                 name: e.control.name().to_string(),
@@ -85,9 +77,7 @@ pub(crate) fn forward(app: &AppHandle, event: Event) {
             }
         }
         Event::Transitions(ts) => {
-            if debug_log() {
-                eprintln!("[lackey] gesture transitions: {ts:?}");
-            }
+            log::debug!("gesture transitions: {ts:?}");
             return;
         }
         Event::Battery(b) => UiEvent::Battery {
@@ -135,22 +125,20 @@ pub(crate) fn forward(app: &AppHandle, event: Event) {
             UiEvent::HaloHide
         }
         Event::Error(text) => {
-            eprintln!("[lackey] runtime error: {text}");
+            log::error!("runtime error: {text}");
             UiEvent::Error { text }
         }
         Event::Paused => {
-            eprintln!("[lackey] idle, control handed back");
+            log::info!("idle, control handed back");
             UiEvent::Paused
         }
         Event::Resumed => {
-            eprintln!("[lackey] device activity, taking control again");
+            log::info!("device activity, taking control again");
             UiEvent::Resumed
         }
         Event::Stopped => UiEvent::Stopped,
         Event::Layers(active) => {
-            if debug_log() {
-                eprintln!("[lackey] active layers: {active:?}");
-            }
+            log::debug!("active layers: {active:?}");
             UiEvent::Layers { active }
         }
         Event::KeymapChanged => UiEvent::KeymapChanged,

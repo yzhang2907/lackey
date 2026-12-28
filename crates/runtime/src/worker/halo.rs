@@ -89,10 +89,10 @@ impl Worker {
                 }
             }
             HostAction::PointerMove(delta) => {
-                if let Some(injector) = self.injector.as_mut() {
-                    if let Err(e) = injector.pointer_move(delta.dx, delta.dy) {
-                        self.fail(tr!("Halo slot: moving the pointer failed: {e}"));
-                    }
+                if let Some(injector) = self.injector.as_mut()
+                    && let Err(e) = injector.pointer_move(delta.dx, delta.dy)
+                {
+                    self.fail(tr!("Halo slot: moving the pointer failed: {e}"));
                 }
             }
             HostAction::Scroll(delta) => {
@@ -106,10 +106,10 @@ impl Worker {
             }
             HostAction::Halo(id) => self.open_halo(&id),
             other => {
-                if let Some(runner) = self.runner.as_mut() {
-                    if let Err(e) = runner.enqueue(HALO_OWNER, other) {
-                        self.fail(tr!("Halo slot: the action could not start: {e}"));
-                    }
+                if let Some(runner) = self.runner.as_mut()
+                    && let Err(e) = runner.enqueue(HALO_OWNER, other)
+                {
+                    self.fail(tr!("Halo slot: the action could not start: {e}"));
                 }
             }
         }

@@ -1,16 +1,17 @@
 [package]
 name = "lackey-input"
-description = "Input injection backends for lackey: uinput on Linux (CGEvent and SendInput to follow)."
+description = "Input injection backends for lackey: uinput on Linux, CGEvent on macOS, SendInput on Windows."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-lackey-i18n = { path = "../i18n" }
-lackey-host = { path = "../host" }
-lackey-proto = { path = "../proto" }
+lackey-i18n.workspace = true
+lackey-host.workspace = true
+lackey-proto.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 evdev = "0.13.2"
@@ -20,7 +21,7 @@ core-foundation = "0.10"
 core-graphics = { version = "0.25", features = ["highsierra"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "0.62", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_Foundation"] }
+windows = { workspace = true, features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_Foundation"] }
 
 [lints]
 workspace = true

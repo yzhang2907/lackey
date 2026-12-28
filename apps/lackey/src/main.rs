@@ -2,14 +2,16 @@
 //! `lackey-runtime` thread.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 mod audio;
 mod autostart;
 mod device;
 mod device_keys;
+mod error;
 mod events;
 mod keymap;
+mod logging;
 mod service;
 mod settings;
 #[cfg(test)]
@@ -19,20 +21,25 @@ mod update;
 
 use std::sync::Mutex;
 
-use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
+use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri_plugin_notification::NotificationExt;
 
-use service::{config_path, quit_app, spawn_service, App};
+use service::{App, config_path, quit_app, spawn_service};
 use settings::load_settings;
-use tray::{build_tray_menu, show_main, show_updates, TRAY_ICON};
+use tray::{TRAY_ICON, build_tray_menu, show_main, show_updates};
 
 fn main() {
     // WebKitGTK's DMA-BUF renderer shows a blank window on NVIDIA; turn it off unless it was set
     // explicitly.
     #[cfg(target_os = "linux")]
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        // SAFETY: this is the start of main, before any other thread exists that could read the
+        // environment at the same time.
+        #[allow(unsafe_code)]
+        unsafe {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
     }
     tauri::Builder::default()
         .manage(App {
@@ -40,6 +47,7 @@ fn main() {
             config_path: config_path(),
         })
         .manage(update::Updates::default())
+        .plugin(logging::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
@@ -117,7 +125,7 @@ fn main() {
                     show_updates(&handle);
                 }
             }) {
-                eprintln!("[lackey] could not register the notification click callback: {e}");
+                log::warn!("could not register the notification click callback: {e}");
             }
             // Start the background checks only after the tray is built, so there is a tray to
             // update when a new version is found.
@@ -130,16 +138,15 @@ fn main() {
         .on_window_event(|window, event| {
             // Closing the settings window: stay in the tray (just hide) or quit, depending on the
             // setting.
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
-                    let close_to_tray =
-                        load_settings(&window.state::<App>().config_path).close_to_tray;
-                    if close_to_tray {
-                        api.prevent_close();
-                        let _ = window.hide();
-                    } else {
-                        quit_app(window.app_handle());
-                    }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+            {
+                let close_to_tray = load_settings(&window.state::<App>().config_path).close_to_tray;
+                if close_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                } else {
+                    quit_app(window.app_handle());
                 }
             }
         })

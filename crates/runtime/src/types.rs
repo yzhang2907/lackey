@@ -6,7 +6,9 @@ use std::time::Duration;
 use lackey_host::{Halo, HostKeymap, Launcher, Transition};
 use lackey_input::Injector;
 use lackey_proto::settings::NoiseReductionSetting;
-use lackey_proto::{Battery, KeyConfigReply, Lighting, VendorKeyEvent};
+use lackey_proto::{Battery, KeyConfigReply, Lighting, NoiseReductionLevel, VendorKeyEvent};
+
+use crate::Error;
 
 /// Service configuration.
 pub struct Config {
@@ -65,20 +67,20 @@ pub enum Command {
     /// Replace the host keymap; releases all held keys first.
     SetKeymap(HostKeymap),
     /// Read the six-slot table.
-    ReadKeys(Sender<Result<Vec<KeyConfigReply>, String>>),
+    ReadKeys(Sender<Result<Vec<KeyConfigReply>, Error>>),
     /// Write one slot and read it back.
     WriteKey(
         u8,
         Vec<lackey_proto::KeyEntry>,
-        Sender<Result<KeyConfigReply, String>>,
+        Sender<Result<KeyConfigReply, Error>>,
     ),
     /// Query the battery.
-    QueryBattery(Sender<Result<Battery, String>>),
+    QueryBattery(Sender<Result<Battery, Error>>),
     /// Read device information (versions, noise reduction, lights); read-only and safe.
     QueryInfo(Sender<DeviceInfo>),
     /// Write light parameters: pass the desired values; the service works out the minimal write
     /// sequence from the current read-back and confirms each write.
-    SetLighting(Lighting, Sender<Result<Lighting, String>>),
+    SetLighting(Lighting, Sender<Result<Lighting, Error>>),
     /// Change the idle timeout; `None` means never pause.
     SetIdleTimeout(Option<Duration>),
     /// Change the halo wheel's auto-close time.
@@ -86,14 +88,16 @@ pub enum Command {
     /// Read the power and microphone settings.
     QueryPower(Sender<PowerInfo>),
     /// Write the sleep delay (seconds, 0 means never), verified by reading back.
-    SetSleepDelay(u32, Sender<Result<u32, String>>),
+    SetSleepDelay(u32, Sender<Result<u32, Error>>),
     /// Write the standby delay (seconds), verified by reading back.
-    SetStandbyDelay(u32, Sender<Result<u32, String>>),
+    SetStandbyDelay(u32, Sender<Result<u32, Error>>),
     /// Microphone switch, verified by reading back.
-    SetMicEnabled(bool, Sender<Result<bool, String>>),
-    /// Noise reduction level 0 / 1 (low and high use Studio's fixed values), verified by reading
-    /// back.
-    SetNoiseReduction(u8, Sender<Result<NoiseReductionSetting, String>>),
+    SetMicEnabled(bool, Sender<Result<bool, Error>>),
+    /// Noise reduction level (low and high use Studio's fixed values), verified by reading back.
+    SetNoiseReduction(
+        NoiseReductionLevel,
+        Sender<Result<NoiseReductionSetting, Error>>,
+    ),
     /// Stop.
     Stop,
 }

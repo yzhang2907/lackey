@@ -732,7 +732,9 @@ fn toggle_without_anything_holdable_only_taps() {
         assert_eq!(r.cancel(false), vec![]);
     }
     // The left mouse button's code is also 0, but it can be held.
-    let left = vec![KeyEntry::mouse(MouseCode::Button(1))];
+    let left = vec![KeyEntry::mouse(MouseCode::Button(
+        lackey_proto::MouseButton::Left,
+    ))];
     let mut m = toggle_map(false, false);
     m.controls[0].press = left.clone();
     let mut r = router(m);

@@ -2,9 +2,9 @@
 //!
 //! Nothing here touches the device, reads a clock or emits events. Time is injected by the caller,
 //! and the output is a sequence of [`Transition`]s that the platform adapter layer turns into real
-//! keyboard / mouse events or action execution. The JSON format is compatible with olanzi's
-//! `HostKeymap` / `HostProfile` (Swift Codable's `{"variant": {"_0": …}}` enum encoding), so
-//! configs exported from olanzi can be imported directly.
+//! keyboard / mouse events or action execution. The JSON shape is derived from olanzi's
+//! `HostKeymap` / `HostProfile` (Swift Codable's `{"variant": {"_0": …}}` enum encoding), but the
+//! keymap format is lackey's own: `HostKeymap` files of any other version are rejected.
 
 #![forbid(unsafe_code)]
 

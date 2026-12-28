@@ -41,10 +41,10 @@ pub(crate) fn refresh_tray_menu(app: &AppHandle, update: Option<&str>) {
     match build_tray_menu(app, update) {
         Ok(menu) => {
             if let Err(e) = tray.set_menu(Some(menu)) {
-                eprintln!("could not update the tray menu: {e}");
+                log::warn!("could not update the tray menu: {e}");
             }
         }
-        Err(e) => eprintln!("could not build the tray menu: {e}"),
+        Err(e) => log::warn!("could not build the tray menu: {e}"),
     }
 }
 
@@ -60,6 +60,6 @@ pub(crate) fn show_main(app: &AppHandle) {
 pub(crate) fn show_updates(app: &AppHandle) {
     show_main(app);
     if let Err(e) = app.emit("lackey", UiEvent::ShowUpdates) {
-        eprintln!("[lackey] could not send showUpdates: {e}");
+        log::warn!("could not send showUpdates: {e}");
     }
 }

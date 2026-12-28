@@ -15,13 +15,13 @@
 sudo apt install ./lackey_*.deb
 ```
 
-软件包会同时添加让你的用户访问接收器的规则。拔下接收器，再重新插上，然后从应用菜单启动 Lackey。
+软件包还会添加一条规则，让你的用户可以访问接收器。拔下接收器，再重新插上，然后从应用菜单启动 Lackey。
 
 ## 2. 从源代码编译
 
 ### 2.1 安装工具
 
-从 [rustup.rs](https://rustup.rs) 安装 Rust。Node.js 要用 22.12 或更高版本。然后安装系统库。
+从 [rustup.rs](https://rustup.rs) 安装 Rust 1.90 或更高版本。Node.js 也需要 22.12 或更高版本。然后安装系统库。
 
 Arch 和 CachyOS：
 
@@ -44,7 +44,7 @@ sudo dnf group install c-development
 
 ### 2.2 允许访问设备
 
-Linux 默认只让 root 用户访问接收器。这条规则让你的用户也能访问。只需要添加一次。在 Lackey 文件夹里运行：
+Linux 默认只让 root 用户访问接收器。下面的规则让你的用户也能访问，只需要添加一次。在 Lackey 文件夹里运行：
 
 ```sh
 sudo cp packaging/linux/70-lackey.rules /etc/udev/rules.d/
@@ -62,11 +62,11 @@ cd ui
 npm install
 npm run build
 cd ..
-cargo build --release -p lackey-app
+cargo build --release --bin lackey-app
 ./target/release/lackey-app
 ```
 
-以后拿到新代码，再运行一遍同样的命令。
+以后更新了代码，再运行一遍同样的命令。
 
 ## 3. 从 HaloKey 换过来
 
@@ -83,7 +83,7 @@ cp ~/.config/halokey/*.json ~/.config/lackey/
 
 | 问题 | 怎么做 |
 |---|---|
-| Lackey 找不到接收器 | 运行 `cargo run -p lackey-cli -- list`。如果列表是空的，检查有没有添加规则，有没有重新插上接收器 |
+| Lackey 找不到接收器 | 运行 `cargo run --bin lackey -- list`。如果列表是空的，检查有没有添加规则，添加后有没有重新插拔接收器 |
 | 看不到托盘图标 | 在 GNOME 上，可能要装一个扩展才能显示托盘图标。在其他桌面上，检查有没有安装 appindicator 库 |
 | 切换应用时找不到某个应用 | 在 Wayland 上，Lackey 只能找到通过 XWayland 运行的应用 |
 | 每次按键都算两次 | 有两个 Lackey 在运行，或者 HaloKey 也在运行。退出其中一个 |

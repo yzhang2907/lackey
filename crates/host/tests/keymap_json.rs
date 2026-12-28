@@ -32,10 +32,11 @@ fn device_migration_preserves_combos_and_sorts_controls() {
         map.controls[1].press,
         vec![KeyEntry::new(0xE3), KeyEntry::new(0x06)]
     );
-    assert!(map
-        .controls
-        .iter()
-        .all(|c| c.double_press.is_none() && c.long_press.is_none()));
+    assert!(
+        map.controls
+            .iter()
+            .all(|c| c.double_press.is_none() && c.long_press.is_none())
+    );
     assert_eq!(
         (
             map.double_press_window,

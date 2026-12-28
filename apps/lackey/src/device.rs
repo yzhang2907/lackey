@@ -1,12 +1,13 @@
 //! Device status, information, lights and power settings for the UI.
 
 use lackey_i18n::tr;
-use lackey_proto::{IndicatorLight, Lighting};
+use lackey_proto::{IndicatorLight, Lighting, NoiseReductionLevel};
 use lackey_runtime::{Command, DeviceInfo, PowerInfo, Snapshot};
 use serde::Serialize;
 use tauri::State;
 
-use crate::service::{ask, service_not_running, App};
+use crate::error::Error;
+use crate::service::{App, ask};
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -53,9 +54,9 @@ impl UiSnapshot {
 }
 
 #[tauri::command]
-pub(crate) fn snapshot(state: State<'_, App>) -> Result<UiSnapshot, String> {
-    let guard = state.service.lock().map_err(|e| e.to_string())?;
-    let service = guard.as_ref().ok_or_else(service_not_running)?;
+pub(crate) fn snapshot(state: State<'_, App>) -> Result<UiSnapshot, Error> {
+    let guard = state.service.lock()?;
+    let service = guard.as_ref().ok_or(Error::ServiceNotRunning)?;
     Ok(UiSnapshot::from(service.snapshot(), &state.config_path))
 }
 
@@ -98,10 +99,12 @@ impl From<Lighting> for UiLighting {
 }
 
 impl TryFrom<UiLighting> for Lighting {
-    type Error = String;
-    fn try_from(u: UiLighting) -> Result<Lighting, String> {
+    type Error = Error;
+    fn try_from(u: UiLighting) -> Result<Lighting, Error> {
         if u.lights.len() != 4 {
-            return Err(tr!("The light settings must include all four lights"));
+            return Err(Error::Rejected(tr!(
+                "The light settings must include all four lights"
+            )));
         }
         let light = |x: &UiLight| IndicatorLight {
             kind: x.kind,
@@ -146,7 +149,7 @@ impl From<DeviceInfo> for UiDeviceInfo {
 }
 
 #[tauri::command]
-pub(crate) async fn device_info(state: State<'_, App>) -> Result<UiDeviceInfo, String> {
+pub(crate) async fn device_info(state: State<'_, App>) -> Result<UiDeviceInfo, Error> {
     ask(&state, Command::QueryInfo, 12).map(UiDeviceInfo::from)
 }
 
@@ -154,7 +157,7 @@ pub(crate) async fn device_info(state: State<'_, App>) -> Result<UiDeviceInfo, S
 pub(crate) async fn set_lighting(
     state: State<'_, App>,
     lighting: UiLighting,
-) -> Result<UiLighting, String> {
+) -> Result<UiLighting, Error> {
     let desired = Lighting::try_from(lighting)?;
     let result = ask(&state, |tx| Command::SetLighting(desired, tx), 20)??;
     Ok(result.into())
@@ -185,21 +188,28 @@ impl From<PowerInfo> for UiPower {
 }
 
 #[tauri::command]
-pub(crate) async fn power_info(state: State<'_, App>) -> Result<UiPower, String> {
+pub(crate) async fn power_info(state: State<'_, App>) -> Result<UiPower, Error> {
     ask(&state, Command::QueryPower, 15).map(UiPower::from)
 }
 
 #[tauri::command]
-pub(crate) async fn set_sleep_delay(state: State<'_, App>, seconds: u32) -> Result<u32, String> {
-    ask(&state, |tx| Command::SetSleepDelay(seconds, tx), 15)?
+pub(crate) async fn set_sleep_delay(state: State<'_, App>, seconds: u32) -> Result<u32, Error> {
+    Ok(ask(&state, |tx| Command::SetSleepDelay(seconds, tx), 15)??)
 }
 
 #[tauri::command]
-pub(crate) async fn set_standby_delay(state: State<'_, App>, seconds: u32) -> Result<u32, String> {
-    ask(&state, |tx| Command::SetStandbyDelay(seconds, tx), 15)?
+pub(crate) async fn set_standby_delay(state: State<'_, App>, seconds: u32) -> Result<u32, Error> {
+    Ok(ask(
+        &state,
+        |tx| Command::SetStandbyDelay(seconds, tx),
+        15,
+    )??)
 }
 
 #[tauri::command]
-pub(crate) async fn set_noise_reduction(state: State<'_, App>, level: u8) -> Result<u8, String> {
-    ask(&state, |tx| Command::SetNoiseReduction(level, tx), 15)?.map(|n| n.level)
+pub(crate) async fn set_noise_reduction(state: State<'_, App>, level: u8) -> Result<u8, Error> {
+    let level = NoiseReductionLevel::from_number(level)
+        .ok_or_else(|| Error::Rejected(tr!("Noise reduction level must be 0 or 1")))?;
+    let setting = ask(&state, |tx| Command::SetNoiseReduction(level, tx), 15)??;
+    Ok(setting.level)
 }

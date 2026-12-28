@@ -62,11 +62,61 @@ impl EntryKind {
     }
 }
 
+/// Mouse button. [INFERRED] The order of left, right and middle; [CONFIRMED] back and forward
+/// measured.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum MouseButton {
+    /// Button 1.
+    Left = 1,
+    /// Button 2.
+    Right = 2,
+    /// Button 3.
+    Middle = 3,
+    /// Button 4.
+    Back = 4,
+    /// Button 5.
+    Forward = 5,
+}
+
+impl MouseButton {
+    /// All buttons, in number order.
+    pub const ALL: [MouseButton; 5] = [
+        MouseButton::Left,
+        MouseButton::Right,
+        MouseButton::Middle,
+        MouseButton::Back,
+        MouseButton::Forward,
+    ];
+
+    /// The button with this number; only 1 to 5 exist.
+    pub const fn from_number(number: u8) -> Option<MouseButton> {
+        match number {
+            1 => Some(MouseButton::Left),
+            2 => Some(MouseButton::Right),
+            3 => Some(MouseButton::Middle),
+            4 => Some(MouseButton::Back),
+            5 => Some(MouseButton::Forward),
+            _ => None,
+        }
+    }
+
+    /// Button number, 1 to 5.
+    pub const fn number(self) -> u8 {
+        self as u8
+    }
+
+    /// The button's bit in the button byte of a standard HID mouse report.
+    pub const fn report_bit(self) -> u8 {
+        1 << (self.number() - 1)
+    }
+}
+
 /// Mouse page keycode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MouseCode {
-    /// Mouse buttons 1–5; [INFERRED] 1–3 are left / right / middle, [CONFIRMED] 4 and 5 measured.
-    Button(u8),
+    /// `0x00` to `0x04`.
+    Button(MouseButton),
     /// `0x05`.
     WheelUp,
     /// `0x06`.
@@ -77,7 +127,11 @@ impl MouseCode {
     /// Parse from a keycode; `0x07` and above are undefined.
     pub const fn from_code(code: u8) -> Option<MouseCode> {
         match code {
-            0x00..=0x04 => Some(MouseCode::Button(code + 1)),
+            0x00 => Some(MouseCode::Button(MouseButton::Left)),
+            0x01 => Some(MouseCode::Button(MouseButton::Right)),
+            0x02 => Some(MouseCode::Button(MouseButton::Middle)),
+            0x03 => Some(MouseCode::Button(MouseButton::Back)),
+            0x04 => Some(MouseCode::Button(MouseButton::Forward)),
             0x05 => Some(MouseCode::WheelUp),
             0x06 => Some(MouseCode::WheelDown),
             _ => None,
@@ -87,7 +141,7 @@ impl MouseCode {
     /// Keycode.
     pub const fn code(self) -> u8 {
         match self {
-            MouseCode::Button(n) => n - 1,
+            MouseCode::Button(button) => button.number() - 1,
             MouseCode::WheelUp => 0x05,
             MouseCode::WheelDown => 0x06,
         }
@@ -97,8 +151,8 @@ impl MouseCode {
     /// wheel has no such bit.
     pub const fn report_bit(self) -> Option<u8> {
         match self {
-            MouseCode::Button(n) => Some(1 << (n - 1)),
-            _ => None,
+            MouseCode::Button(button) => Some(button.report_bit()),
+            MouseCode::WheelUp | MouseCode::WheelDown => None,
         }
     }
 }
@@ -269,12 +323,29 @@ mod tests {
 
     #[test]
     fn mouse_codes_map_to_buttons_and_report_bits() {
-        assert_eq!(MouseCode::from_code(0x03), Some(MouseCode::Button(4)));
-        assert_eq!(MouseCode::Button(4).report_bit(), Some(0x08));
-        assert_eq!(MouseCode::Button(5).report_bit(), Some(0x10));
-        assert_eq!(MouseCode::Button(1).report_bit(), Some(0x01));
+        assert_eq!(
+            MouseCode::from_code(0x03),
+            Some(MouseCode::Button(MouseButton::Back))
+        );
+        assert_eq!(
+            MouseCode::Button(MouseButton::Back).report_bit(),
+            Some(0x08)
+        );
+        assert_eq!(
+            MouseCode::Button(MouseButton::Forward).report_bit(),
+            Some(0x10)
+        );
+        assert_eq!(
+            MouseCode::Button(MouseButton::Left).report_bit(),
+            Some(0x01)
+        );
         assert_eq!(MouseCode::WheelUp.report_bit(), None);
         assert_eq!(MouseCode::from_code(0x07), None);
+        for button in MouseButton::ALL {
+            assert_eq!(MouseButton::from_number(button.number()), Some(button));
+        }
+        assert_eq!(MouseButton::from_number(0), None);
+        assert_eq!(MouseButton::from_number(6), None);
         for code in 0..=6u8 {
             assert_eq!(MouseCode::from_code(code).unwrap().code(), code);
         }
@@ -326,7 +397,7 @@ mod tests {
             vec![1, 6, 0x50, 4, 0, 1, 1, 2, 1]
         );
         assert_eq!(
-            write_request(0, &[KeyEntry::mouse(MouseCode::Button(4))]).unwrap(),
+            write_request(0, &[KeyEntry::mouse(MouseCode::Button(MouseButton::Back))]).unwrap(),
             vec![1, 6, 0x50, 4, 0, 1, 1, 7, 3]
         );
         let combo = [KeyEntry::keyboard(0xE0), KeyEntry::keyboard(0x06)];
@@ -362,14 +433,16 @@ mod tests {
             ),
             Err(Error::UnsupportedKey)
         );
-        assert!(write_request(
-            0,
-            &[KeyEntry {
-                kind: EntryKind::System,
-                code: 0xE2,
-                sign: false
-            }]
-        )
-        .is_ok());
+        assert!(
+            write_request(
+                0,
+                &[KeyEntry {
+                    kind: EntryKind::System,
+                    code: 0xE2,
+                    sign: false
+                }]
+            )
+            .is_ok()
+        );
     }
 }

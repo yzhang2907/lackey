@@ -9,19 +9,19 @@ On Debian and Ubuntu, install the package. On other systems, build Lackey from t
 
 ## 1. Install the package on Debian or Ubuntu
 
-Download the `.deb` file from the [latest release](https://github.com/yzhang2907/lackey/releases/latest). Choose `amd64` for most computers, or `arm64` for an ARM processor. Then run this command in the folder with the file:
+Download the `.deb` file from the [latest release](https://github.com/yzhang2907/lackey/releases/latest). Choose `amd64` for most computers, or `arm64` for an ARM processor. Then run this command in the folder that contains the file:
 
 ```sh
 sudo apt install ./lackey_*.deb
 ```
 
-The package also adds the rule that gives your user account access to the receiver. Unplug the receiver and plug it in again, then start Lackey from the application menu.
+The package also adds a rule that gives your user account access to the receiver. Unplug the receiver and plug it in again, then start Lackey from the application menu.
 
 ## 2. Build from source
 
 ### 2.1 Install the tools
 
-Get Rust from [rustup.rs](https://rustup.rs). Use Node.js 22.12 or later. Then install the system libraries.
+Install Node.js 22.12 or later, and Rust 1.90 or later from [rustup.rs](https://rustup.rs). Then install the system libraries.
 
 Arch and CachyOS:
 
@@ -44,7 +44,7 @@ sudo dnf group install c-development
 
 ### 2.2 Allow access to the device
 
-Linux only lets the root user talk to the receiver. This rule gives access to your user account too. You only need to add it once. Run these commands in the Lackey folder:
+By default, Linux lets only the root user talk to the receiver. The rule below gives your user account access too. You only need to add it once. Run these commands in the Lackey folder:
 
 ```sh
 sudo cp packaging/linux/70-lackey.rules /etc/udev/rules.d/
@@ -62,7 +62,7 @@ cd ui
 npm install
 npm run build
 cd ..
-cargo build --release -p lackey-app
+cargo build --release --bin lackey-app
 ./target/release/lackey-app
 ```
 
@@ -83,7 +83,7 @@ This replaces any settings that you already made in Lackey. Do not run Lackey an
 
 | Problem | What to do |
 |---|---|
-| Lackey cannot find the receiver | Run `cargo run -p lackey-cli -- list`. If the list is empty, check that you added the rule and plugged the receiver in again |
+| Lackey cannot find the receiver | Run `cargo run --bin lackey -- list`. If the list is empty, check that you added the rule and plugged the receiver in again |
 | You cannot see the tray icon | On GNOME, you may need an extension to show tray icons. On other desktops, check that the appindicator library is installed |
 | App switching does not find an app | On Wayland, Lackey only finds apps that run through XWayland |
 | Each press counts twice | Two copies of Lackey are running, or HaloKey is running too. Quit one of them |

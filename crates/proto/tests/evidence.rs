@@ -2,7 +2,9 @@
 //! `docs/evidence/2026-10-16-linux-hidraw-mouse-type.log`.
 
 use lackey_proto::keyconfig::{self, ACCESS_READ_REPLY};
-use lackey_proto::{frame, status, Control, EntryKind, KeyEntry, MouseCode, VendorKeyEvent};
+use lackey_proto::{
+    Control, EntryKind, KeyEntry, MouseButton, MouseCode, VendorKeyEvent, frame, status,
+};
 
 fn hex(text: &str) -> Vec<u8> {
     text.split_whitespace()
@@ -47,11 +49,16 @@ fn six_readbacks_from_linux_hidraw() {
 #[test]
 fn mouse_page_write_requests_and_acks() {
     assert_eq!(
-        keyconfig::write_request(0, &[KeyEntry::mouse(MouseCode::Button(4))]).unwrap(),
+        keyconfig::write_request(0, &[KeyEntry::mouse(MouseCode::Button(MouseButton::Back))])
+            .unwrap(),
         hex("01 06 50 04 00 01 01 07 03")
     );
     assert_eq!(
-        keyconfig::write_request(0, &[KeyEntry::mouse(MouseCode::Button(5))]).unwrap(),
+        keyconfig::write_request(
+            0,
+            &[KeyEntry::mouse(MouseCode::Button(MouseButton::Forward))]
+        )
+        .unwrap(),
         hex("01 06 50 04 00 01 01 07 04")
     );
     assert_eq!(
@@ -67,8 +74,14 @@ fn mouse_page_write_requests_and_acks() {
         assert!(!keyconfig::is_write_ack(&hex(ack), 1));
     }
     // Button byte of the interface 2 mouse report while pressed: 07 03 → 0x08, 07 04 → 0x10.
-    assert_eq!(MouseCode::Button(4).report_bit(), Some(0x08));
-    assert_eq!(MouseCode::Button(5).report_bit(), Some(0x10));
+    assert_eq!(
+        MouseCode::Button(MouseButton::Back).report_bit(),
+        Some(0x08)
+    );
+    assert_eq!(
+        MouseCode::Button(MouseButton::Forward).report_bit(),
+        Some(0x10)
+    );
 }
 
 #[test]

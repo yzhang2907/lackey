@@ -3,6 +3,7 @@ name = "lackey-i18n-macros"
 description = "The tr! macro of lackey-i18n: looks up backend messages in the locale files at compile time."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
@@ -13,7 +14,7 @@ proc-macro = true
 [dependencies]
 proc-macro2 = "1"
 quote = "1"
-serde_json = "1"
+serde_json.workspace = true
 syn = { version = "2", default-features = false, features = ["parsing", "printing", "proc-macro"] }
 
 [lints]

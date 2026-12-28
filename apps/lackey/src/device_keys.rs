@@ -5,13 +5,14 @@ use lackey_i18n::tr;
 use lackey_runtime::Command;
 use tauri::State;
 
-use crate::service::{ask, service_not_running, App};
+use crate::error::Error;
+use crate::service::{App, ask};
 
 /// The device's six-slot table: `(index, [(type, code)])`.
 type DeviceKeys = Vec<(u8, Vec<(u8, u8)>)>;
 
 #[tauri::command]
-pub(crate) async fn read_device_keys(state: State<'_, App>) -> Result<DeviceKeys, String> {
+pub(crate) async fn read_device_keys(state: State<'_, App>) -> Result<DeviceKeys, Error> {
     let replies = ask(&state, Command::ReadKeys, 12)??;
     Ok(replies
         .into_iter()
@@ -29,14 +30,14 @@ pub(crate) async fn read_device_keys(state: State<'_, App>) -> Result<DeviceKeys
 /// are written; controls with other actions (apps, macros, halos, pointer) keep the device's
 /// current value.
 #[tauri::command]
-pub(crate) async fn write_device_keys(state: State<'_, App>) -> Result<Vec<String>, String> {
+pub(crate) async fn write_device_keys(state: State<'_, App>) -> Result<Vec<String>, Error> {
     let map = {
-        let guard = state.service.lock().map_err(|e| e.to_string())?;
-        let service = guard.as_ref().ok_or_else(service_not_running)?;
+        let guard = state.service.lock()?;
+        let service = guard.as_ref().ok_or(Error::ServiceNotRunning)?;
         service
             .snapshot()
             .keymap
-            .ok_or_else(|| tr!("No keymap yet"))?
+            .ok_or_else(|| Error::Rejected(tr!("No keymap yet")))?
     };
     let mut report = Vec::new();
     for control in &map.controls {

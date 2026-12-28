@@ -7,7 +7,7 @@ use lackey_hid::{InputWatch, Transport};
 use lackey_host::HostKeymap;
 use lackey_i18n::tr;
 use lackey_proto::frame::Plaintext;
-use lackey_proto::{settings, status, Battery, VendorKeyEvent};
+use lackey_proto::{Battery, VendorKeyEvent, settings, status};
 
 use super::{Flow, Worker};
 use crate::device::{
@@ -17,8 +17,8 @@ use crate::device::{
 use crate::lighting::Step;
 use crate::retry::PendingKeymap;
 use crate::{
-    Command, Event, ECHO_TIMEOUT, HEARTBEAT_INTERVAL, ONLINE_RECHECK, ONLINE_RECHECK_HOLDING,
-    PUMP_TIMEOUT, REPLY_TIMEOUT,
+    Command, ECHO_TIMEOUT, Error, Event, HEARTBEAT_INTERVAL, ONLINE_RECHECK,
+    ONLINE_RECHECK_HOLDING, PUMP_TIMEOUT, REPLY_TIMEOUT,
 };
 
 /// Time until the next online recheck. If the last query failed, keep the long interval: a timeout
@@ -84,21 +84,19 @@ impl Worker {
                 Ok(Command::Stop) => return Flow::Stop,
                 Ok(Command::SetKeymap(map)) => self.set_user_keymap(map),
                 Ok(Command::ReadKeys(reply)) => {
-                    let _ = reply.send(read_keys(transport).map_err(|e| e.to_string()));
+                    let _ = reply.send(read_keys(transport).map_err(Error::from));
                     self.drain_stray();
                 }
                 Ok(Command::WriteKey(index, entries, reply)) => {
                     let _ = reply.send(
                         transport
                             .write_key(index, &entries, REPLY_TIMEOUT)
-                            .map_err(|e| e.to_string()),
+                            .map_err(Error::from),
                     );
                     self.drain_stray();
                 }
                 Ok(Command::QueryBattery(reply)) => {
-                    let result = transport
-                        .query_battery(REPLY_TIMEOUT)
-                        .map_err(|e| e.to_string());
+                    let result = transport.query_battery(REPLY_TIMEOUT).map_err(Error::from);
                     if let Ok(b) = &result {
                         self.update(|s| s.battery = Some(*b));
                         (self.on_event)(Event::Battery(*b));
@@ -231,7 +229,7 @@ impl Worker {
             // Read the device keymap late, once the key unit wakes up (only if it could not be read
             // at startup and the user gave no config).
             if self.keymap_read_due(Instant::now()) {
-                let result = read_keymap(transport).map_err(|e| e.to_string());
+                let result = read_keymap(transport);
                 self.drain_stray();
                 self.late_keymap(result, Instant::now());
             }
@@ -270,20 +268,19 @@ impl Worker {
                 }
                 continue;
             }
-            if let Some(timeout) = self.idle_timeout {
-                if self.last_activity.elapsed() >= timeout
-                    && !self.bridge.is_holding()
-                    && watch.is_some()
-                {
-                    self.release_all_input(false);
-                    if let Err(e) = transport.set_software_online(false) {
-                        self.fail(tr!("The device could not go idle: {e}"));
-                    }
-                    self.paused = true;
-                    self.update(|s| s.paused = true);
-                    (self.on_event)(Event::Paused);
-                    continue;
+            if let Some(timeout) = self.idle_timeout
+                && self.last_activity.elapsed() >= timeout
+                && !self.bridge.is_holding()
+                && watch.is_some()
+            {
+                self.release_all_input(false);
+                if let Err(e) = transport.set_software_online(false) {
+                    self.fail(tr!("The device could not go idle: {e}"));
                 }
+                self.paused = true;
+                self.update(|s| s.paused = true);
+                (self.on_event)(Event::Paused);
+                continue;
             }
             if last_echo.elapsed() > ECHO_TIMEOUT {
                 self.fail(tr!(
@@ -311,10 +308,10 @@ impl Worker {
                 write_lighting(transport, &frame).map(|()| self.lighting.acknowledged())
             }
         };
-        if let Err(e) = result {
-            if self.lighting.failed(Instant::now()) {
-                self.fail(tr!("Could not change the lights: {e}"));
-            }
+        if let Err(e) = result
+            && self.lighting.failed(Instant::now())
+        {
+            self.fail(tr!("Could not change the lights: {e}"));
         }
         self.drain_stray();
     }

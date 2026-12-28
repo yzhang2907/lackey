@@ -8,7 +8,7 @@ use lackey_i18n::tr;
 use super::Worker;
 use crate::lighting::TURN_LINGER;
 use crate::snapshot::{clear_error_if, keymap_installed};
-use crate::Event;
+use crate::{Error, Event};
 
 impl Worker {
     pub(super) fn set_keymap(&mut self, map: HostKeymap) {
@@ -48,7 +48,7 @@ impl Worker {
     }
 
     /// Handle the result of one late read.
-    pub(super) fn late_keymap(&mut self, result: Result<HostKeymap, String>, now: Instant) {
+    pub(super) fn late_keymap(&mut self, result: Result<HostKeymap, Error>, now: Instant) {
         match result {
             Ok(map) => {
                 self.settle_pending_keymap();

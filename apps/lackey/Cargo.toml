@@ -3,6 +3,7 @@ name = "lackey-app"
 description = "lackey desktop app: tray, settings window and the halo overlay (Tauri 2)."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
@@ -17,18 +18,20 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2.12", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-log = "2.10"
 # Without the default `zip` feature: Tauri 2 updates are plain installers, and
 # that feature pulls in an old `zip` crate with known vulnerabilities.
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-lackey-i18n = { path = "../../crates/i18n" }
-lackey-proto = { path = "../../crates/proto" }
-lackey-host = { path = "../../crates/host" }
-lackey-runtime = { path = "../../crates/runtime" }
-lackey-wm = { path = "../../crates/wm" }
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+lackey-i18n.workspace = true
+lackey-proto.workspace = true
+lackey-host.workspace = true
+lackey-runtime.workspace = true
+lackey-wm.workspace = true
 
 [lints]
 workspace = true

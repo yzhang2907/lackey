@@ -90,12 +90,11 @@ impl X11Launcher {
                 .ok()
                 .and_then(|c| c.reply().ok())
                 .and_then(|r| r.value32().and_then(|mut v| v.next()));
-            if let Some(pid) = pid {
-                if let Ok(exe) = std::fs::read_link(format!("/proc/{pid}/exe")) {
-                    if exe == std::path::Path::new(&target.path) {
-                        return true;
-                    }
-                }
+            if let Some(pid) = pid
+                && let Ok(exe) = std::fs::read_link(format!("/proc/{pid}/exe"))
+                && exe == std::path::Path::new(&target.path)
+            {
+                return true;
             }
         }
         let class = match WmClass::get(&self.conn, window) {

@@ -12,15 +12,15 @@ use std::process::Command;
 use std::time::Instant;
 
 use lackey_host::{Activation, ApplicationTarget, Launcher};
-use windows::core::BOOL;
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
 use windows::Win32::System::Threading::{
-    OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-    SetForegroundWindow, ShowWindow, SW_RESTORE,
+    SW_RESTORE, SetForegroundWindow, ShowWindow,
 };
+use windows::core::BOOL;
 
 /// Win32 launcher.
 #[derive(Debug, Default)]
@@ -31,6 +31,7 @@ pub struct Win32Launcher {
 unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
     // SAFETY: lparam is the Vec<HWND> pointer we passed in, valid throughout the enumeration.
     let list = unsafe { &mut *(lparam.0 as *mut Vec<HWND>) };
+    // SAFETY: hwnd is the window EnumWindows is currently reporting; the call takes no pointers.
     if unsafe { IsWindowVisible(hwnd) }.as_bool() {
         list.push(hwnd);
     }
@@ -39,14 +40,17 @@ unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
 
 fn exe_path(hwnd: HWND) -> Option<String> {
     let mut pid = 0u32;
-    // SAFETY: standard Win32 calls; hwnd comes from EnumWindows.
+    // SAFETY: pid is a live local for the whole call, and an invalid hwnd only makes it fail.
     unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
     if pid == 0 {
         return None;
     }
+    // SAFETY: takes no pointers; a pid that has gone away is reported as an error.
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
     let mut buffer = [0u16; 1024];
     let mut len = buffer.len() as u32;
+    // SAFETY: handle was just opened with the access right this call needs. buffer and len are live
+    // locals, and len holds the capacity of buffer, so the call cannot write past its end.
     let result = unsafe {
         QueryFullProcessImageNameW(
             handle,
@@ -55,6 +59,7 @@ fn exe_path(hwnd: HWND) -> Option<String> {
             &mut len,
         )
     };
+    // SAFETY: handle is open, owned by this function, and not used after this.
     let _ = unsafe { CloseHandle(handle) };
     result.ok()?;
     Some(String::from_utf16_lossy(&buffer[..len as usize]))

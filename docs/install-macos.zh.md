@@ -13,7 +13,7 @@
 
 ## 2. 安装应用
 
-1. 打开 `.dmg` 文件，把 Lackey 拖进"应用程序"。
+1. 打开 `.dmg` 文件，把 Lackey 拖进"应用程序"文件夹。
 2. 打开 Lackey。第一次打开时 macOS 会拦住它，因为 Apple 没有检查过这个应用。
 3. 打开"系统设置 > 隐私与安全性"，点击"仍要打开"。
 4. Lackey 请求"辅助功能"权限时，请允许。它需要这个权限来发送按键和鼠标点击。
@@ -31,7 +31,7 @@ Lackey 显示在菜单栏里，不在程序坞里。
 
 ## 4. 从源代码编译
 
-从 [rustup.rs](https://rustup.rs) 安装 Rust，并安装 Node.js 22.12 或更高版本。运行 `xcode-select --install` 安装 Xcode 命令行工具。然后在 Lackey 文件夹里运行：
+从 [rustup.rs](https://rustup.rs) 安装 Rust 1.90 或更高版本，并安装 Node.js 22.12 或更高版本。运行 `xcode-select --install` 安装 Xcode 命令行工具。然后在 Lackey 文件夹里运行：
 
 ```sh
 cargo install tauri-cli --version "=2.12.3" --locked

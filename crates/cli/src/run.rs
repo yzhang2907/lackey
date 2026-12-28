@@ -1,8 +1,8 @@
 //! `lackey run`: headless daemon built on the device service in `lackey-runtime`.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use lackey_hid::Transport;
@@ -35,9 +35,7 @@ fn load_config(path: &PathBuf) -> Result<HostKeymap, Box<dyn std::error::Error>>
 }
 
 /// Read the device's six-slot table and generate a base host mapping (used by `export-keymap`).
-pub fn keymap_from_device(
-    transport: &mut Transport,
-) -> Result<HostKeymap, Box<dyn std::error::Error>> {
+pub fn keymap_from_device(transport: &mut Transport) -> Result<HostKeymap, lackey_runtime::Error> {
     lackey_runtime::read_keymap(transport)
 }
 
@@ -90,7 +88,7 @@ pub fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
             ),
             Event::Resumed => println!("Activity detected; control taken again."),
             Event::Error(text) => eprintln!("✗ {text}"),
-            Event::Stopped => println!("Lackey stopped talking to the device. Restart Lackey.."),
+            Event::Stopped => println!("Lackey stopped talking to the device. Restart Lackey."),
             _ => {}
         }),
     );

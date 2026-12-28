@@ -3,17 +3,19 @@ name = "lackey-runtime"
 description = "The lackey device service: one thread that owns the vendor channel, heartbeat, gesture router, injector and action runner."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-lackey-i18n = { path = "../i18n" }
-lackey-proto = { path = "../proto" }
-lackey-hid = { path = "../hid" }
-lackey-host = { path = "../host" }
-lackey-input = { path = "../input" }
-lackey-wm = { path = "../wm" }
+lackey-i18n.workspace = true
+lackey-proto.workspace = true
+lackey-hid.workspace = true
+lackey-host.workspace = true
+lackey-input.workspace = true
+lackey-wm.workspace = true
+log.workspace = true
 
 [lints]
 workspace = true

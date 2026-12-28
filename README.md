@@ -100,18 +100,18 @@ Lackey does not look for updates. Download the new version from the [releases pa
 You can also use the device from a terminal. These commands only read from the device:
 
 ```sh
-cargo run -p lackey-cli -- list      # find the receiver
-cargo run -p lackey-cli -- status    # show the battery level and whether the device is on
-cargo run -p lackey-cli -- keys      # show the keys stored on the device
+cargo run --bin lackey -- list      # find the receiver
+cargo run --bin lackey -- status    # show the battery level and whether the device is on
+cargo run --bin lackey -- keys      # show the keys stored on the device
 ```
 
 This command runs Lackey without a window. Quit the app before you use it.
 
 ```sh
-cargo run -p lackey-cli -- run --config docs/examples/knob-moves-pointer.json
+cargo run --bin lackey -- run --config docs/examples/knob-moves-pointer.json
 ```
 
-To see every command, run `cargo run -p lackey-cli -- --help`. Take care with `set-key`, because it changes the keys stored on the device. Write down the old value that it prints, so that you can put it back.
+To see every command, run `cargo run --bin lackey -- --help`. Take care with `set-key`, because it changes the keys stored on the device. Write down the old value that it prints, so that you can put it back.
 
 </details>
 

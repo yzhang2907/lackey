@@ -1,17 +1,18 @@
 [package]
 name = "lackey-host"
-description = "Host-side model for lackey: actions, keymap with layers, gesture router. Pure logic, JSON-compatible with olanzi."
+description = "Host-side model for lackey: actions, keymap with layers, gesture router. Pure logic, with a JSON shape derived from olanzi."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-lackey-i18n = { path = "../i18n" }
-lackey-proto = { path = "../proto" }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+lackey-i18n.workspace = true
+lackey-proto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

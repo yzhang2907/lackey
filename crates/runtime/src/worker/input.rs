@@ -9,8 +9,8 @@ use lackey_input::{Injector, KeyBridge};
 use lackey_proto::Control;
 
 use super::Worker;
-use crate::snapshot::clear_error_if;
 use crate::Event;
+use crate::snapshot::clear_error_if;
 
 struct MacroKeyBridge<'a> {
     bridge: &'a mut KeyBridge,
@@ -80,10 +80,10 @@ impl Worker {
                     }
                 }
                 other => {
-                    if let Some(runner) = self.runner.as_mut() {
-                        if let Err(e) = runner.enqueue(index, other) {
-                            errors.push(tr!("{name}: the action could not start: {e}"));
-                        }
+                    if let Some(runner) = self.runner.as_mut()
+                        && let Err(e) = runner.enqueue(index, other)
+                    {
+                        errors.push(tr!("{name}: the action could not start: {e}"));
                     }
                 }
             }

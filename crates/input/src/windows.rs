@@ -6,15 +6,15 @@
 use lackey_host::KeyEntry;
 use lackey_proto::MouseCode;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
-    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE,
-    MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN,
-    MOUSEEVENTF_XUP, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
+    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MOUSE_EVENT_FLAGS, MOUSEEVENTF_HWHEEL,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP,
+    MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL,
+    MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, SendInput, VIRTUAL_KEY,
 };
 
 use crate::hid_usage::windows_vk;
-use crate::{press_order, Error, Injector, MouseButton};
+use crate::{Error, Injector, MouseButton, press_order};
 
 /// Delta of one wheel notch.
 const WHEEL_DELTA: i32 = 120;
@@ -80,21 +80,20 @@ impl SendInputInjector {
         }
     }
 
-    fn button_input(button: MouseButton, down: bool) -> Result<INPUT, Error> {
+    fn button_input(button: MouseButton, down: bool) -> INPUT {
         let (flags, data) = match (button, down) {
-            (1, true) => (MOUSEEVENTF_LEFTDOWN, 0),
-            (1, false) => (MOUSEEVENTF_LEFTUP, 0),
-            (2, true) => (MOUSEEVENTF_RIGHTDOWN, 0),
-            (2, false) => (MOUSEEVENTF_RIGHTUP, 0),
-            (3, true) => (MOUSEEVENTF_MIDDLEDOWN, 0),
-            (3, false) => (MOUSEEVENTF_MIDDLEUP, 0),
-            (4, true) => (MOUSEEVENTF_XDOWN, 1),
-            (4, false) => (MOUSEEVENTF_XUP, 1),
-            (5, true) => (MOUSEEVENTF_XDOWN, 2),
-            (5, false) => (MOUSEEVENTF_XUP, 2),
-            _ => return Err(Error::UnmappedKey(button)),
+            (MouseButton::Left, true) => (MOUSEEVENTF_LEFTDOWN, 0),
+            (MouseButton::Left, false) => (MOUSEEVENTF_LEFTUP, 0),
+            (MouseButton::Right, true) => (MOUSEEVENTF_RIGHTDOWN, 0),
+            (MouseButton::Right, false) => (MOUSEEVENTF_RIGHTUP, 0),
+            (MouseButton::Middle, true) => (MOUSEEVENTF_MIDDLEDOWN, 0),
+            (MouseButton::Middle, false) => (MOUSEEVENTF_MIDDLEUP, 0),
+            (MouseButton::Back, true) => (MOUSEEVENTF_XDOWN, 1),
+            (MouseButton::Back, false) => (MOUSEEVENTF_XUP, 1),
+            (MouseButton::Forward, true) => (MOUSEEVENTF_XDOWN, 2),
+            (MouseButton::Forward, false) => (MOUSEEVENTF_XUP, 2),
         };
-        Ok(Self::mouse_input(flags, data, 0, 0))
+        Self::mouse_input(flags, data, 0, 0)
     }
 
     fn entries(entries: &[KeyEntry], down: bool) -> Result<Vec<INPUT>, Error> {
@@ -105,7 +104,7 @@ impl SendInputInjector {
         let mut inputs = Vec::new();
         for entry in ordered {
             match entry.mouse_code() {
-                Some(MouseCode::Button(n)) => inputs.push(Self::button_input(n, down)?),
+                Some(MouseCode::Button(button)) => inputs.push(Self::button_input(button, down)),
                 Some(MouseCode::WheelUp) if down => inputs.push(Self::mouse_input(
                     MOUSEEVENTF_WHEEL,
                     WHEEL_DELTA as u32,
@@ -139,7 +138,7 @@ impl Injector for SendInputInjector {
     }
 
     fn mouse_button(&mut self, button: MouseButton, down: bool) -> Result<(), Error> {
-        Self::send(&[Self::button_input(button, down)?])
+        Self::send(&[Self::button_input(button, down)])
     }
 
     fn wheel(&mut self, vertical: i32, horizontal: i32) -> Result<(), Error> {

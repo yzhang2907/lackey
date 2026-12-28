@@ -229,7 +229,9 @@ mod tests {
 
     #[test]
     fn left_mouse_button_code_zero_is_pressed_and_released() {
-        let left = KeyEntry::mouse(lackey_proto::MouseCode::Button(1));
+        let left = KeyEntry::mouse(lackey_proto::MouseCode::Button(
+            lackey_proto::MouseButton::Left,
+        ));
         assert_eq!((left.kind, left.code), (0x07, 0));
         let mut rec = RecordingInjector::default();
         let mut bridge = KeyBridge::new();

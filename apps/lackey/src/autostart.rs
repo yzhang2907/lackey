@@ -4,14 +4,19 @@ use std::path::{Path, PathBuf};
 
 use lackey_i18n::tr;
 
+use crate::error::Error;
+
 /// Location of the launch-at-login entry: XDG autostart on Linux, a per-user LaunchAgent on macOS.
 /// On macOS, a missing HOME is an error rather than falling back to the current directory (which
 /// would write the plist to `./Library/LaunchAgents`).
-fn autostart_path() -> Result<PathBuf, String> {
+fn autostart_path() -> Result<PathBuf, Error> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if cfg!(target_os = "macos") {
-        let home =
-            home.ok_or_else(|| tr!("HOME is not set, so ~/Library/LaunchAgents cannot be found"))?;
+        let home = home.ok_or_else(|| {
+            Error::Rejected(tr!(
+                "HOME is not set, so ~/Library/LaunchAgents cannot be found"
+            ))
+        })?;
         return Ok(home
             .join("Library/LaunchAgents")
             .join(format!("{LAUNCH_AGENT_LABEL}.plist")));
@@ -78,28 +83,30 @@ pub(crate) fn get_autostart() -> bool {
 /// Launch at login: write / delete the login entry (XDG autostart on Linux, LaunchAgent on macOS),
 /// pointing to the current executable.
 #[tauri::command]
-pub(crate) fn set_autostart(enabled: bool) -> Result<bool, String> {
+pub(crate) fn set_autostart(enabled: bool) -> Result<bool, Error> {
     let path = autostart_path()?;
     if !enabled {
         match std::fs::remove_file(&path) {
             Ok(()) => return Ok(false),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(e.into()),
         }
     }
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe = std::env::current_exe()?;
     let entry = if cfg!(target_os = "macos") {
         if is_translocated(&exe) {
-            return Err(tr!("Lackey is running from a temporary location that will be gone at the next login. Drag Lackey into the Applications folder, open it from there, then turn on Launch at login"));
+            return Err(Error::Rejected(tr!(
+                "Lackey is running from a temporary location that will be gone at the next login. Drag Lackey into the Applications folder, open it from there, then turn on Launch at login"
+            )));
         }
         launch_agent_plist(&exe)
     } else {
         desktop_entry(&exe)
     };
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(&path, entry).map_err(|e| e.to_string())?;
+    std::fs::write(&path, entry)?;
     Ok(true)
 }
 

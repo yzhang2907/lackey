@@ -306,12 +306,49 @@ pub const fn mic_enable_write(enabled: bool) -> [u8; 5] {
     [0x01, 0x01, 0x2A, 0x00, if enabled { 1 } else { 0 }]
 }
 
+/// The noise reduction levels Studio writes. A reply may hold any byte, so
+/// [`NoiseReductionSetting::level`] stays a raw number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum NoiseReductionLevel {
+    /// Level 0.
+    Off = 0,
+    /// Level 1.
+    On = 1,
+}
+
+impl NoiseReductionLevel {
+    /// The level with this number; `None` for anything but 0 and 1.
+    pub const fn from_number(number: u8) -> Option<NoiseReductionLevel> {
+        match number {
+            0 => Some(NoiseReductionLevel::Off),
+            1 => Some(NoiseReductionLevel::On),
+            _ => None,
+        }
+    }
+
+    /// The number sent to the device.
+    pub const fn number(self) -> u8 {
+        self as u8
+    }
+}
+
 /// Noise reduction write command `01 01 90 04 <level> <low LE> <high LE>`. [INFERRED] Studio uses
-/// level 0/1, low 1600, high 1000.
-pub fn noise_reduction_write(level: u8, low: u16, high: u16) -> [u8; 9] {
+/// low 1600, high 1000.
+pub fn noise_reduction_write(level: NoiseReductionLevel, low: u16, high: u16) -> [u8; 9] {
     let l = low.to_le_bytes();
     let h = high.to_le_bytes();
-    [0x01, 0x01, 0x90, 0x04, level, l[0], l[1], h[0], h[1]]
+    [
+        0x01,
+        0x01,
+        0x90,
+        0x04,
+        level.number(),
+        l[0],
+        l[1],
+        h[0],
+        h[1],
+    ]
 }
 
 fn is_reply_of(frame: &[u8], cmd: u8) -> bool {
@@ -404,7 +441,7 @@ mod power_tests {
         assert_eq!(standby_delay_write(300), [1, 1, 0x2C, 2, 0x2C, 0x01, 0, 0]);
         assert_eq!(mic_enable_write(true), [1, 1, 0x2A, 0, 1]);
         assert_eq!(
-            noise_reduction_write(1, 1600, 1000),
+            noise_reduction_write(NoiseReductionLevel::On, 1600, 1000),
             [1, 1, 0x90, 4, 1, 0x40, 0x06, 0xE8, 0x03]
         );
         let sleep = [0x81, 1, 0x42, 0x11, 0x10, 0x0E, 0, 0];
@@ -510,6 +547,17 @@ mod tests {
         bad.lights[0].breathe_level = 9;
         assert_eq!(lighting_writes(&bad, &lighting), Err(Error::InvalidFrame));
         assert_eq!(parse_lighting(&frame[..27]), Err(Error::InvalidFrame));
+    }
+
+    #[test]
+    fn only_two_noise_reduction_levels_can_be_written() {
+        for level in [NoiseReductionLevel::Off, NoiseReductionLevel::On] {
+            assert_eq!(
+                NoiseReductionLevel::from_number(level.number()),
+                Some(level)
+            );
+        }
+        assert_eq!(NoiseReductionLevel::from_number(2), None);
     }
 
     #[test]

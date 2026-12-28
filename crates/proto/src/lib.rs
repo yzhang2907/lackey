@@ -20,8 +20,8 @@ pub mod tea;
 pub use control::Control;
 pub use error::Error;
 pub use event::VendorKeyEvent;
-pub use keyconfig::{EntryKind, KeyConfigReply, KeyEntry, MouseCode};
-pub use settings::{IndicatorLight, Lighting, NoiseReduction, Version};
+pub use keyconfig::{EntryKind, KeyConfigReply, KeyEntry, MouseButton, MouseCode};
+pub use settings::{IndicatorLight, Lighting, NoiseReduction, NoiseReductionLevel, Version};
 pub use status::Battery;
 
 /// USB vendor ID.

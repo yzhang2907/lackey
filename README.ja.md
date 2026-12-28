@@ -100,18 +100,18 @@ Lackey はアップデートを確認しません。[リリースページ](http
 ターミナルからもデバイスを使えます。次のコマンドは、デバイスから読み取るだけです。
 
 ```sh
-cargo run -p lackey-cli -- list      # レシーバーを探す
-cargo run -p lackey-cli -- status    # バッテリー残量と、電源が入っているかを表示する
-cargo run -p lackey-cli -- keys      # デバイスに保存されたキーを表示する
+cargo run --bin lackey -- list      # レシーバーを探す
+cargo run --bin lackey -- status    # バッテリー残量と、電源が入っているかを表示する
+cargo run --bin lackey -- keys      # デバイスに保存されたキーを表示する
 ```
 
 次のコマンドは、ウィンドウなしで Lackey を動かします。使う前にアプリを終了してください。
 
 ```sh
-cargo run -p lackey-cli -- run --config docs/examples/knob-moves-pointer.json
+cargo run --bin lackey -- run --config docs/examples/knob-moves-pointer.json
 ```
 
-すべてのコマンドを見るには、`cargo run -p lackey-cli -- --help` を実行します。`set-key` はデバイスに保存されたキーを書き換えるので、注意してください。元に戻せるように、表示される古い値を控えておいてください。
+すべてのコマンドを見るには、`cargo run --bin lackey -- --help` を実行します。`set-key` はデバイスに保存されたキーを書き換えるので、注意してください。元に戻せるように、表示される古い値を控えておいてください。
 
 </details>
 

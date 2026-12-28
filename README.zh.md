@@ -100,18 +100,18 @@ Lackey 不会检查更新。请从[发布页](https://github.com/yzhang2907/lack
 你也可以在终端里使用设备。下面的命令只从设备读取：
 
 ```sh
-cargo run -p lackey-cli -- list      # 查找接收器
-cargo run -p lackey-cli -- status    # 显示电量，以及设备是否开机
-cargo run -p lackey-cli -- keys      # 显示设备里保存的键位
+cargo run --bin lackey -- list      # 查找接收器
+cargo run --bin lackey -- status    # 显示电量，以及设备是否开机
+cargo run --bin lackey -- keys      # 显示设备里保存的键位
 ```
 
 下面的命令不打开窗口，直接运行 Lackey。使用之前请先退出应用。
 
 ```sh
-cargo run -p lackey-cli -- run --config docs/examples/knob-moves-pointer.json
+cargo run --bin lackey -- run --config docs/examples/knob-moves-pointer.json
 ```
 
-要查看所有命令，运行 `cargo run -p lackey-cli -- --help`。使用 `set-key` 时要小心，它会修改设备里保存的键位。请记下它显示的旧值，这样以后可以改回来。
+要查看所有命令，运行 `cargo run --bin lackey -- --help`。使用 `set-key` 时要小心，它会修改设备里保存的键位。请记下它显示的旧值，这样以后可以改回来。
 
 </details>
 

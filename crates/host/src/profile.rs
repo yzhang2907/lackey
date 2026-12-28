@@ -4,7 +4,7 @@
 use lackey_i18n::tr;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{is_uuid, KeyEntry};
+use crate::action::{KeyEntry, is_uuid};
 use crate::keymap::parse_size_limited;
 use crate::{Error, HostKeymap};
 

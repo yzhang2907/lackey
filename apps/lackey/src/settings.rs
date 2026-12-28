@@ -8,6 +8,7 @@ use lackey_runtime::Command;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
+use crate::error::Error;
 use crate::service::App;
 use crate::tray::refresh_tray_menu;
 use crate::update;
@@ -119,18 +120,20 @@ fn deep_merge(base: &mut serde_json::Value, patch: &serde_json::Value) {
 fn merge_settings(
     mut current: serde_json::Value,
     patch: &serde_json::Value,
-) -> Result<AppSettings, String> {
+) -> Result<AppSettings, Error> {
     if !current.is_object() {
         current = serde_json::json!({});
     }
     deep_merge(&mut current, patch);
-    let settings: AppSettings =
-        serde_json::from_value(current).map_err(|e| tr!("The settings are not valid: {e}"))?;
+    let settings: AppSettings = serde_json::from_value(current)
+        .map_err(|e| Error::failed(tr!("The settings are not valid: {e}"), e))?;
     if !(1..=60).contains(&settings.halo.timeout_seconds) {
-        return Err(tr!("The halo must close after 1 to 60 s"));
+        return Err(Error::Rejected(tr!("The halo must close after 1 to 60 s")));
     }
     if settings.idle_minutes > 1440 {
-        return Err(tr!("Idle time can be at most 1440 minutes"));
+        return Err(Error::Rejected(tr!(
+            "Idle time can be at most 1440 minutes"
+        )));
     }
     Ok(settings)
 }
@@ -164,7 +167,7 @@ static SETTINGS_IO: Mutex<()> = Mutex::new(());
 pub(crate) fn patch_settings(
     config_path: &std::path::Path,
     patch: &serde_json::Value,
-) -> Result<AppSettings, String> {
+) -> Result<AppSettings, Error> {
     // The lock only holds a (), so keep using it even when poisoned
     let _io = SETTINGS_IO.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = merge_settings(load_settings_value(config_path), patch)?;
@@ -174,26 +177,23 @@ pub(crate) fn patch_settings(
 
 /// Write the settings back to the file, merging them into the raw JSON first so unknown keys are
 /// not lost. The caller must hold `SETTINGS_IO` (see `patch_settings`).
-fn save_settings(config_path: &std::path::Path, settings: &AppSettings) -> Result<(), String> {
+fn save_settings(config_path: &std::path::Path, settings: &AppSettings) -> Result<(), Error> {
     let path = settings_path(config_path);
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir)?;
     }
     let mut raw = load_settings_value(config_path);
-    deep_merge(
-        &mut raw,
-        &serde_json::to_value(settings).map_err(|e| e.to_string())?,
-    );
+    deep_merge(&mut raw, &serde_json::to_value(settings)?);
     // Write a temporary file in the same directory, then rename it into place: readers that take no
     // lock only ever see the old file or the new one, never a half-written one. Writes are already
     // serialized by `SETTINGS_IO`, so a fixed temporary file name is enough.
     let tmp = path.with_extension("json.tmp");
-    let bytes = serde_json::to_vec_pretty(&raw).map_err(|e| e.to_string())?;
+    let bytes = serde_json::to_vec_pretty(&raw)?;
     std::fs::write(&tmp, bytes)
         .and_then(|()| std::fs::rename(&tmp, &path))
         .map_err(|e| {
             let _ = std::fs::remove_file(&tmp);
-            e.to_string()
+            e.into()
         })
 }
 
@@ -211,7 +211,7 @@ pub(crate) fn set_settings(
     app: AppHandle,
     state: State<'_, App>,
     patch: serde_json::Value,
-) -> Result<AppSettings, String> {
+) -> Result<AppSettings, Error> {
     // A validation failure is reported directly and leaves the file alone; the lock is released at
     // the end of this step and is not held while the tray is rebuilt below
     let settings = patch_settings(&state.config_path, &patch)?;
@@ -222,7 +222,7 @@ pub(crate) fn set_settings(
         let available = app.state::<update::Updates>().available_version();
         refresh_tray_menu(&app, available.as_deref());
     }
-    let guard = state.service.lock().map_err(|e| e.to_string())?;
+    let guard = state.service.lock()?;
     let Some(service) = guard.as_ref() else {
         return Ok(settings);
     };
@@ -233,7 +233,9 @@ pub(crate) fn set_settings(
             settings.halo.timeout_seconds,
         )))
     {
-        return Err(tr!("The setting was saved. Restart Lackey to use it."));
+        return Err(Error::Rejected(tr!(
+            "The setting was saved. Restart Lackey to use it."
+        )));
     }
     Ok(settings)
 }
@@ -276,11 +278,13 @@ mod tests {
         let json = serde_json::to_value(&merged).unwrap();
         assert_eq!(json["halo"]["size"], "large");
         assert_eq!(json["halo"]["timeoutSeconds"], 4);
-        assert!(merge_settings(
-            serde_json::json!({}),
-            &serde_json::json!({ "halo": { "timeoutSeconds": 0 } })
-        )
-        .is_err());
+        assert!(
+            merge_settings(
+                serde_json::json!({}),
+                &serde_json::json!({ "halo": { "timeoutSeconds": 0 } })
+            )
+            .is_err()
+        );
         assert_eq!(HaloSettings::default().size_px(), 360);
     }
 

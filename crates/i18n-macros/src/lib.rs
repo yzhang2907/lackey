@@ -5,8 +5,8 @@ use std::sync::OnceLock;
 
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::parse::{Parse, ParseStream};
 use syn::LitStr;
+use syn::parse::{Parse, ParseStream};
 
 type Table = HashMap<String, String>;
 

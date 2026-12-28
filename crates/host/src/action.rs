@@ -499,9 +499,11 @@ mod tests {
         assert_eq!(text, r#"{"scroll":{"_0":{"dx":0,"dy":3}}}"#);
         assert_eq!(serde_json::from_str::<HostAction>(&text).unwrap(), down);
         assert!(down.validate().is_ok());
-        assert!(HostAction::Scroll(ScrollDelta { dx: -10, dy: 0 })
-            .validate()
-            .is_ok());
+        assert!(
+            HostAction::Scroll(ScrollDelta { dx: -10, dy: 0 })
+                .validate()
+                .is_ok()
+        );
         for bad in [(0, 0), (0, 11), (-11, 0)] {
             assert_eq!(
                 HostAction::Scroll(ScrollDelta {
@@ -517,9 +519,11 @@ mod tests {
 
     #[test]
     fn validation_mirrors_olanzi() {
-        assert!(HostAction::Keyboard(vec![KeyEntry::new(0)])
-            .validate()
-            .is_ok());
+        assert!(
+            HostAction::Keyboard(vec![KeyEntry::new(0)])
+                .validate()
+                .is_ok()
+        );
         assert_eq!(
             HostAction::Keyboard(vec![KeyEntry {
                 kind: 3,

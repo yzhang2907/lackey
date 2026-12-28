@@ -15,6 +15,7 @@ use lackey_host::KeyEntry;
 use lackey_i18n::tr;
 
 pub use bridge::KeyBridge;
+pub use lackey_proto::MouseButton;
 
 pub mod bridge;
 pub mod hid_usage;
@@ -52,16 +53,20 @@ impl fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Io(e) => Some(e),
+            Error::Unsupported(_) | Error::UnmappedKey(_) => None,
+        }
+    }
+}
 
 impl From<std::io::Error> for Error {
     fn from(e: std::io::Error) -> Self {
         Error::Io(e)
     }
 }
-
-/// Mouse button numbers 1–5 (left, right, middle, back, forward).
-pub type MouseButton = u8;
 
 /// Platform-independent injection interface. Implementations press a set of entries in order and
 /// release them in reverse order.
@@ -137,7 +142,8 @@ impl Injector for RecordingInjector {
     }
     fn mouse_button(&mut self, button: MouseButton, down: bool) -> Result<(), Error> {
         self.others.push(format!(
-            "button{button} {}",
+            "button{} {}",
+            button.number(),
             if down { "down" } else { "up" }
         ));
         Ok(())
@@ -155,6 +161,14 @@ impl Injector for RecordingInjector {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn io_errors_keep_their_cause() {
+        use std::error::Error as _;
+        let error = Error::from(std::io::Error::other("no permission"));
+        assert_eq!(error.source().unwrap().to_string(), "no permission");
+        assert!(Error::UnmappedKey(1).source().is_none());
+    }
 
     #[test]
     fn modifiers_go_down_first_and_up_last() {

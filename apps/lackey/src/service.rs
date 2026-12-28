@@ -3,10 +3,10 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use lackey_i18n::tr;
 use lackey_runtime::{Backends, Command, Config, Service};
 use tauri::{AppHandle, Manager, State};
 
+use crate::error::Error;
 use crate::events::forward;
 use crate::keymap::startup_keymap;
 use crate::settings::load_settings;
@@ -70,11 +70,11 @@ pub(crate) fn quit_app(app: &AppHandle) {
 
 /// Hold the lock only while sending the command; waiting for the reply does not hold it, so fast
 /// commands such as `snapshot` are not stalled by a device timeout.
-fn send_command(state: &State<'_, App>, command: Command) -> Result<(), String> {
-    let guard = state.service.lock().map_err(|e| e.to_string())?;
-    let service = guard.as_ref().ok_or_else(service_not_running)?;
+fn send_command(state: &State<'_, App>, command: Command) -> Result<(), Error> {
+    let guard = state.service.lock()?;
+    let service = guard.as_ref().ok_or(Error::ServiceNotRunning)?;
     if !service.send(command) {
-        return Err(device_thread_stopped());
+        return Err(Error::DeviceThreadStopped);
     }
     Ok(())
 }
@@ -85,19 +85,9 @@ pub(crate) fn ask<T: Send + 'static>(
     state: &State<'_, App>,
     make: impl FnOnce(std::sync::mpsc::Sender<T>) -> Command,
     secs: u64,
-) -> Result<T, String> {
+) -> Result<T, Error> {
     let (tx, rx) = std::sync::mpsc::channel();
     send_command(state, make(tx))?;
     rx.recv_timeout(std::time::Duration::from_secs(secs))
-        .map_err(|_| tr!("The device did not reply in time"))
-}
-
-/// Common error for commands when the device service is not up (or is restarting).
-pub(crate) fn service_not_running() -> String {
-    tr!("Lackey is not talking to the device. Restart Lackey.")
-}
-
-/// Common error when the device thread has exited and commands cannot be sent.
-fn device_thread_stopped() -> String {
-    tr!("Lackey stopped talking to the device. Restart Lackey.")
+        .map_err(|_| Error::NoReply)
 }

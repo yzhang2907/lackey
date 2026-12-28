@@ -6,8 +6,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::action::{ApplicationTarget, HostAction, KeyEntry, MacroStep};
 use crate::Error;
+use crate::action::{ApplicationTarget, HostAction, KeyEntry, MacroStep};
 
 /// Reserved "control" number for macro keys, so they do not compete with the six real controls for
 /// the same key.
@@ -49,14 +49,14 @@ impl Activation {
 
     /// The backend reports success or failure; only takes effect while pending.
     pub fn complete(&self, success: bool) {
-        if let Ok(mut s) = self.0.lock() {
-            if *s == Some(ActivationState::Pending) {
-                *s = Some(if success {
-                    ActivationState::Launched
-                } else {
-                    ActivationState::Failed
-                });
-            }
+        if let Ok(mut s) = self.0.lock()
+            && *s == Some(ActivationState::Pending)
+        {
+            *s = Some(if success {
+                ActivationState::Launched
+            } else {
+                ActivationState::Failed
+            });
         }
     }
 
@@ -231,10 +231,10 @@ impl<L: Launcher> ActionRunner<L> {
     fn advance<K: MacroKeys>(&mut self, now: f64, keys: &mut K) -> Result<(), RunError<K::Error>> {
         // Keep checking while waiting too; if the user switches away and back, a macro that has
         // already lost its target must not come back to life.
-        if let Some(expected) = self.expected_foreground.clone() {
-            if !self.launcher.is_frontmost(&expected) {
-                return Err(RunError::ForegroundChanged);
-            }
+        if let Some(expected) = self.expected_foreground.clone()
+            && !self.launcher.is_frontmost(&expected)
+        {
+            return Err(RunError::ForegroundChanged);
         }
         if let Some(waiting) = &self.waiting {
             match waiting {
@@ -251,7 +251,7 @@ impl<L: Launcher> ActionRunner<L> {
                 }
                 Wait::Application(target, activation, deadline) => match activation.state() {
                     ActivationState::Failed | ActivationState::Cancelled => {
-                        return Err(RunError::ActivationFailed)
+                        return Err(RunError::ActivationFailed);
                     }
                     ActivationState::Pending => {
                         if now >= *deadline {
@@ -302,10 +302,10 @@ impl<L: Launcher> ActionRunner<L> {
                 ));
             }
             MacroStep::Keyboard(entries) => {
-                if let Some(expected) = self.expected_foreground.clone() {
-                    if !self.launcher.is_frontmost(&expected) {
-                        return Err(RunError::ForegroundChanged);
-                    }
+                if let Some(expected) = self.expected_foreground.clone()
+                    && !self.launcher.is_frontmost(&expected)
+                {
+                    return Err(RunError::ForegroundChanged);
                 }
                 keys.press(&entries).map_err(RunError::Callback)?;
                 self.waiting = Some(Wait::Release(now + KEY_PULSE));
@@ -388,16 +388,18 @@ mod tests {
         let mut runner = ActionRunner::new(launcher);
         let log = Log(Rc::new(RefCell::new(Vec::new())));
         let editor = target("editor");
-        assert!(runner
-            .enqueue(
-                0,
-                HostAction::Macro(vec![
-                    MacroStep::Application(editor.clone()),
-                    MacroStep::Delay(0.2),
-                    MacroStep::Keyboard(key())
-                ])
-            )
-            .unwrap());
+        assert!(
+            runner
+                .enqueue(
+                    0,
+                    HostAction::Macro(vec![
+                        MacroStep::Application(editor.clone()),
+                        MacroStep::Delay(0.2),
+                        MacroStep::Keyboard(key())
+                    ])
+                )
+                .unwrap()
+        );
         pump(&mut runner, 0.0, &log).unwrap();
         assert_eq!(state.borrow().launches, 1);
         pump(&mut runner, 1.0, &log).unwrap();
@@ -535,16 +537,22 @@ mod tests {
                 "{index}"
             );
         }
-        assert!(!runner
-            .enqueue(8, HostAction::Application(target("x")))
-            .unwrap());
-        assert!(!runner
-            .enqueue(3, HostAction::Application(target("x")))
-            .unwrap());
+        assert!(
+            !runner
+                .enqueue(8, HostAction::Application(target("x")))
+                .unwrap()
+        );
+        assert!(
+            !runner
+                .enqueue(3, HostAction::Application(target("x")))
+                .unwrap()
+        );
         runner.cancel();
         assert!(!runner.is_busy());
-        assert!(runner
-            .enqueue(3, HostAction::Application(target("x")))
-            .unwrap());
+        assert!(
+            runner
+                .enqueue(3, HostAction::Application(target("x")))
+                .unwrap()
+        );
     }
 }

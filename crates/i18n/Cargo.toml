@@ -3,6 +3,7 @@ name = "lackey-i18n"
 description = "Language selection for user-facing backend messages (zh / en / ja), following the interface language."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
@@ -11,7 +12,7 @@ authors.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
-lackey-i18n-macros = { path = "../i18n-macros" }
+lackey-i18n-macros.workspace = true
 
 [lints]
 workspace = true

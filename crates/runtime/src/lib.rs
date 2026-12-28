@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 mod device;
+mod error;
 mod lighting;
 mod retry;
 mod service;
@@ -22,6 +23,7 @@ mod worker;
 use std::time::Duration;
 
 pub use device::read_keymap;
+pub use error::{Error, SettingValue};
 pub use service::Service;
 pub use snapshot::Snapshot;
 pub use types::{Backends, Command, Config, DeviceInfo, Event, InjectorFactory, PowerInfo};

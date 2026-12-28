@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use lackey_i18n::tr;
 use lackey_proto::frame::{self, Plaintext};
-use lackey_proto::{keyconfig, status, Battery, KeyConfigReply, KeyEntry};
+use lackey_proto::{Battery, KeyConfigReply, KeyEntry, keyconfig, status};
 
 pub use hidapi::HidApi;
 
@@ -57,7 +57,15 @@ impl fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Hid(e) => Some(e),
+            Error::Protocol(e) => Some(e),
+            Error::NoDevice | Error::Timeout | Error::ReadbackMismatch { .. } => None,
+        }
+    }
+}
 
 impl From<hidapi::HidError> for Error {
     fn from(e: hidapi::HidError) -> Self {

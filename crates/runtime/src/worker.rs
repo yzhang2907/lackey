@@ -19,7 +19,9 @@ use lackey_proto::frame::Plaintext;
 
 use crate::lighting::LightingScheduler;
 use crate::retry::{InjectorRetry, PendingKeymap};
-use crate::{Backends, Command, Config, DeviceInfo, Event, PowerInfo, Snapshot, RETRY_INTERVAL};
+use crate::{
+    Backends, Command, Config, DeviceInfo, Error, Event, PowerInfo, RETRY_INTERVAL, Snapshot,
+};
 
 pub(crate) struct Worker {
     config: Config,
@@ -206,39 +208,39 @@ impl Worker {
                 Ok(Command::Stop) => return true,
                 Ok(Command::SetKeymap(map)) => self.set_user_keymap(map),
                 Ok(Command::ReadKeys(reply)) => {
-                    let _ = reply.send(Err(not_connected()));
+                    let _ = reply.send(Err(Error::NotConnected));
                 }
                 Ok(Command::WriteKey(_, _, reply)) => {
-                    let _ = reply.send(Err(not_connected()));
+                    let _ = reply.send(Err(Error::NotConnected));
                 }
                 Ok(Command::QueryBattery(reply)) => {
-                    let _ = reply.send(Err(not_connected()));
+                    let _ = reply.send(Err(Error::NotConnected));
                 }
                 Ok(Command::QueryInfo(reply)) => {
                     let _ = reply.send(DeviceInfo {
-                        errors: vec![not_connected()],
+                        errors: vec![Error::NotConnected.to_string()],
                         ..DeviceInfo::default()
                     });
                 }
                 Ok(Command::SetLighting(_, reply)) => {
-                    let _ = reply.send(Err(not_connected()));
+                    let _ = reply.send(Err(Error::NotConnected));
                 }
                 Ok(Command::SetIdleTimeout(timeout)) => self.idle_timeout = timeout,
                 Ok(Command::SetHaloTimeout(t)) => self.halo_timeout = t,
                 Ok(Command::QueryPower(reply)) => {
                     let _ = reply.send(PowerInfo {
-                        errors: vec![not_connected()],
+                        errors: vec![Error::NotConnected.to_string()],
                         ..PowerInfo::default()
                     });
                 }
                 Ok(Command::SetSleepDelay(_, reply)) | Ok(Command::SetStandbyDelay(_, reply)) => {
-                    let _ = reply.send(Err(not_connected()));
+                    let _ = reply.send(Err(Error::NotConnected));
                 }
                 Ok(Command::SetMicEnabled(_, reply)) => {
-                    let _ = reply.send(Err(not_connected()));
+                    let _ = reply.send(Err(Error::NotConnected));
                 }
                 Ok(Command::SetNoiseReduction(_, reply)) => {
-                    let _ = reply.send(Err(not_connected()));
+                    let _ = reply.send(Err(Error::NotConnected));
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => return false,
                 Err(mpsc::RecvTimeoutError::Disconnected) => return true,
@@ -255,9 +257,4 @@ impl Worker {
             s.paused = false;
         });
     }
-}
-
-/// Common reply to commands when no receiver is connected.
-fn not_connected() -> String {
-    tr!("Receiver not connected")
 }

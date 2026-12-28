@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lackey_host::{HostKeymap, KeyEntry};
-use lackey_proto::{settings, Control};
+use lackey_proto::{Control, settings};
 
 use super::session::online_recheck_interval;
 use super::*;
@@ -93,9 +93,11 @@ fn injector_retry_waits_for_the_interval_then_calls_the_factory() {
         retry.attempt(start + InjectorRetry::INTERVAL),
         Some(Err(_))
     ));
-    assert!(retry
-        .attempt(start + InjectorRetry::INTERVAL + Duration::from_secs(1))
-        .is_none());
+    assert!(
+        retry
+            .attempt(start + InjectorRetry::INTERVAL + Duration::from_secs(1))
+            .is_none()
+    );
     assert!(matches!(
         retry.attempt(start + InjectorRetry::INTERVAL * 2),
         Some(Ok(_))
@@ -381,11 +383,13 @@ fn failed_late_reads_back_off_and_report_each_error_once() {
     rig.worker.set_online(true);
     for seconds in [2, 4, 8, 16, 30, 30] {
         assert!(rig.worker.keymap_read_due(now));
-        rig.worker.late_keymap(Err("timeout".into()), now);
+        rig.worker
+            .late_keymap(Err(lackey_hid::Error::Timeout.into()), now);
         let wait = Duration::from_secs(seconds);
-        assert!(!rig
-            .worker
-            .keymap_read_due(now + wait - Duration::from_millis(1)));
+        assert!(
+            !rig.worker
+                .keymap_read_due(now + wait - Duration::from_millis(1))
+        );
         now += wait;
     }
     let is_error = |e: &Event| matches!(e, Event::Error(_));
@@ -394,13 +398,15 @@ fn failed_late_reads_back_off_and_report_each_error_once() {
         1,
         "the same error is reported only once"
     );
-    assert!(rig
-        .worker
-        .snapshot()
-        .last_error
-        .unwrap()
-        .contains("timeout"));
-    rig.worker.late_keymap(Err("bad frame".into()), now);
+    assert!(
+        rig.worker
+            .snapshot()
+            .last_error
+            .unwrap()
+            .contains("did not reply in time")
+    );
+    rig.worker
+        .late_keymap(Err(lackey_proto::Error::InvalidFrame.into()), now);
     assert_eq!(rig.count(is_error), 2);
     assert_eq!(rig.count(|e| matches!(e, Event::KeymapChanged)), 0);
     // The error disappears once the read succeeds.
@@ -491,4 +497,27 @@ fn a_light_triggered_by_turning_stays_on_until_the_knob_stops() {
     assert_eq!(knob(&rig), Solid, "every notch extends it");
     rig.worker.expire_turn(first + TURN_LINGER * 2);
     assert_eq!(knob(&rig), Off);
+}
+
+#[test]
+fn commands_without_a_receiver_are_answered_with_not_connected() {
+    let mut rig = Rig::new();
+    let (keys, keys_reply) = mpsc::channel();
+    let (level, level_reply) = mpsc::channel();
+    rig.commands.send(Command::ReadKeys(keys)).unwrap();
+    rig.commands
+        .send(Command::SetNoiseReduction(
+            lackey_proto::NoiseReductionLevel::On,
+            level,
+        ))
+        .unwrap();
+    assert!(!rig.worker.wait_or_stop(Duration::from_millis(5)));
+    assert!(matches!(
+        keys_reply.try_recv(),
+        Ok(Err(Error::NotConnected))
+    ));
+    assert!(matches!(
+        level_reply.try_recv(),
+        Ok(Err(Error::NotConnected))
+    ));
 }

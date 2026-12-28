@@ -3,22 +3,23 @@ name = "lackey-hid"
 description = "hidapi transport for the Ulanzi Vibe Key (AU05) vendor channel."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-lackey-i18n = { path = "../i18n" }
-lackey-proto = { path = "../proto" }
+lackey-i18n.workspace = true
+lackey-proto.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-hidapi = { version = "2.6.7", default-features = false, features = ["linux-native-basic-udev"] }
+hidapi = { workspace = true, features = ["linux-native-basic-udev"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-hidapi = { version = "2.6.7", default-features = false }
+hidapi.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
-hidapi = { version = "2.6.7", default-features = false, features = ["windows-native"] }
+hidapi = { workspace = true, features = ["windows-native"] }
 
 [lints]
 workspace = true

@@ -594,16 +594,16 @@ impl GestureRouter {
     fn release_hold(&mut self, index: u8, id: u64) -> Vec<Transition> {
         // A hold released while queued is not started, and must not release the same control when
         // it is held by another action.
-        if let Some(current) = self.playback.get(&index) {
-            if current.job.id == id {
-                let down = current.down;
-                self.schedule_next(index, self.last_time + BURST_GAP);
-                return if down {
-                    vec![Transition::End { index }]
-                } else {
-                    Vec::new()
-                };
-            }
+        if let Some(current) = self.playback.get(&index)
+            && current.job.id == id
+        {
+            let down = current.down;
+            self.schedule_next(index, self.last_time + BURST_GAP);
+            return if down {
+                vec![Transition::End { index }]
+            } else {
+                Vec::new()
+            };
         }
         if let Some(queue) = self.queues.get_mut(&index) {
             queue.retain(|job| job.id != id);

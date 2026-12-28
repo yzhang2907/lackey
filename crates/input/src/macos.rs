@@ -33,7 +33,7 @@ use lackey_proto::MouseCode;
 
 use crate::hid_usage::macos_keycode;
 use crate::repeat::{KeyRepeat, Timing};
-use crate::{press_order, Error, Injector, MouseButton};
+use crate::{Error, Injector, MouseButton, press_order};
 
 /// CGEvent injector.
 pub struct CgEventInjector {
@@ -65,7 +65,7 @@ fn modifier_flag(usage: u8) -> CGEventFlags {
 }
 
 #[link(name = "ApplicationServices", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     static kAXTrustedCheckOptionPrompt: CFStringRef;
     fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> bool;
 }
@@ -82,7 +82,7 @@ pub fn accessibility_trusted(prompt: bool) -> bool {
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     static kCFPreferencesCurrentApplication: CFStringRef;
     fn CFPreferencesCopyAppValue(key: CFStringRef, application: CFStringRef) -> CFTypeRef;
 }
@@ -187,30 +187,33 @@ impl CgEventInjector {
 
     fn mouse(&mut self, button: MouseButton, down: bool) -> Result<(), Error> {
         let (kind, cg_button) = match (button, down) {
-            (1, true) => (CGEventType::LeftMouseDown, CGMouseButton::Left),
-            (1, false) => (CGEventType::LeftMouseUp, CGMouseButton::Left),
-            (2, true) => (CGEventType::RightMouseDown, CGMouseButton::Right),
-            (2, false) => (CGEventType::RightMouseUp, CGMouseButton::Right),
-            (3..=5, true) => (CGEventType::OtherMouseDown, CGMouseButton::Center),
-            (3..=5, false) => (CGEventType::OtherMouseUp, CGMouseButton::Center),
-            _ => return Err(Error::UnmappedKey(button)),
+            (MouseButton::Left, true) => (CGEventType::LeftMouseDown, CGMouseButton::Left),
+            (MouseButton::Left, false) => (CGEventType::LeftMouseUp, CGMouseButton::Left),
+            (MouseButton::Right, true) => (CGEventType::RightMouseDown, CGMouseButton::Right),
+            (MouseButton::Right, false) => (CGEventType::RightMouseUp, CGMouseButton::Right),
+            (MouseButton::Middle | MouseButton::Back | MouseButton::Forward, true) => {
+                (CGEventType::OtherMouseDown, CGMouseButton::Center)
+            }
+            (MouseButton::Middle | MouseButton::Back | MouseButton::Forward, false) => {
+                (CGEventType::OtherMouseUp, CGMouseButton::Center)
+            }
         };
         let point = self.location()?;
         let event = CGEvent::new_mouse_event(self.source.clone(), kind, point, cg_button)
             .map_err(|()| io_err(&tr!("Could not create a mouse event")))?;
-        if button >= 3 {
-            // Buttons 3–5 use OtherMouse, with the button number field starting at 2 (0 left, 1
+        if !matches!(button, MouseButton::Left | MouseButton::Right) {
+            // Buttons 3 to 5 use OtherMouse, with the button number field starting at 2 (0 left, 1
             // right, 2 middle).
             event.set_integer_value_field(
                 EventField::MOUSE_EVENT_BUTTON_NUMBER,
-                i64::from(button) - 1,
+                i64::from(button.number()) - 1,
             );
         }
         event.post(CGEventTapLocation::HID);
         if down {
-            self.buttons |= 1 << (button - 1);
+            self.buttons |= button.report_bit();
         } else {
-            self.buttons &= !(1 << (button - 1));
+            self.buttons &= !button.report_bit();
         }
         Ok(())
     }
@@ -220,7 +223,7 @@ impl Injector for CgEventInjector {
     fn press(&mut self, entries: &[KeyEntry]) -> Result<(), Error> {
         for entry in press_order(entries) {
             match entry.mouse_code() {
-                Some(MouseCode::Button(n)) => self.mouse(n, true)?,
+                Some(MouseCode::Button(button)) => self.mouse(button, true)?,
                 Some(MouseCode::WheelUp) => self.wheel(1, 0)?,
                 Some(MouseCode::WheelDown) => self.wheel(-1, 0)?,
                 None if entry.kind == 0x02 && entry.code != 0 => self.key(entry, true)?,
@@ -233,7 +236,7 @@ impl Injector for CgEventInjector {
     fn release(&mut self, entries: &[KeyEntry]) -> Result<(), Error> {
         for entry in press_order(entries).into_iter().rev() {
             match entry.mouse_code() {
-                Some(MouseCode::Button(n)) => self.mouse(n, false)?,
+                Some(MouseCode::Button(button)) => self.mouse(button, false)?,
                 None if entry.kind == 0x02 && entry.code != 0 => self.key(entry, false)?,
                 _ => {}
             }
@@ -262,7 +265,7 @@ impl Injector for CgEventInjector {
     fn pointer_move(&mut self, dx: i32, dy: i32) -> Result<(), Error> {
         let current = self.location()?;
         let point = CGPoint::new(current.x + f64::from(dx), current.y + f64::from(dy));
-        let kind = if self.buttons & 1 != 0 {
+        let kind = if self.buttons & MouseButton::Left.report_bit() != 0 {
             CGEventType::LeftMouseDragged
         } else {
             CGEventType::MouseMoved

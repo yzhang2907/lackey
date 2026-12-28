@@ -10,10 +10,10 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand, ValueEnum};
-use lackey_hid::{enumerate, HidApi, Transport};
+use lackey_hid::{HidApi, Transport, enumerate};
 use lackey_proto::frame::Plaintext;
 use lackey_proto::{
-    status, Control, EntryKind, KeyConfigReply, KeyEntry, MouseCode, VendorKeyEvent,
+    Control, EntryKind, KeyConfigReply, KeyEntry, MouseButton, MouseCode, VendorKeyEvent, status,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_millis(1500);
@@ -143,7 +143,13 @@ enum OnOff {
 fn main() {
     // The command-line tool's own output is English only, so library messages (errors and so on)
     // use English too
-    lackey_i18n::set(lackey_i18n::Lang::Zh);
+    lackey_i18n::set(lackey_i18n::Lang::En);
+    let level = if std::env::var_os("LACKEY_DEBUG").is_some() {
+        log::LevelFilter::Debug
+    } else {
+        log::LevelFilter::Warn
+    };
+    env_logger::Builder::new().filter_level(level).init();
     let cli = Cli::parse();
     if let Err(e) = run(cli) {
         eprintln!("✗ {e}");
@@ -159,7 +165,9 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             println!(
                 "No Vibe Key receiver vendor channel found (VID fff1 / PID 00dd, usage page fffc)."
             );
-            println!("On Linux, make sure /dev/hidraw* is readable and writable; see packaging/linux/70-lackey.rules.");
+            println!(
+                "On Linux, make sure /dev/hidraw* is readable and writable; see packaging/linux/70-lackey.rules."
+            );
         }
         for d in devices {
             println!(
@@ -439,7 +447,11 @@ fn parse_entry(kind: Kind, code: &str) -> Result<KeyEntry, String> {
                 other => match other.strip_prefix("button") {
                     Some(n) => MouseCode::Button(
                         n.parse()
-                            .map_err(|_| format!("cannot parse mouse button: {code}"))?,
+                            .ok()
+                            .and_then(MouseButton::from_number)
+                            .ok_or_else(|| {
+                                format!("no such mouse button: {code} (use button1 to button5)")
+                            })?,
                     ),
                     None => MouseCode::from_code(number(code)?)
                         .ok_or(format!("the mouse page has no keycode {code}"))?,
@@ -468,7 +480,7 @@ fn entry_text(entry: &KeyEntry) -> String {
         EntryKind::Keyboard => format!("keyboard {:#04x}{sign}", entry.code),
         EntryKind::System => format!("system/multimedia {:#04x}{sign}", entry.code),
         EntryKind::Mouse => match entry.mouse_code() {
-            Some(MouseCode::Button(n)) => format!("mouse button {n}{sign}"),
+            Some(MouseCode::Button(button)) => format!("mouse button {}{sign}", button.number()),
             Some(MouseCode::WheelUp) => format!("wheel ↑{sign}"),
             Some(MouseCode::WheelDown) => format!("wheel ↓{sign}"),
             None => format!("mouse {:#04x}{sign}", entry.code),

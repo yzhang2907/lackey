@@ -7,32 +7,30 @@ use lackey_i18n::tr;
 use lackey_runtime::Command;
 use tauri::{AppHandle, State};
 
-use crate::service::{ask, service_not_running, App};
+use crate::error::Error;
+use crate::service::{App, ask};
 
-fn load_keymap(path: &std::path::Path) -> Result<Option<HostKeymap>, String> {
+fn load_keymap(path: &std::path::Path) -> Result<Option<HostKeymap>, Error> {
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(e.to_string()),
+        Err(e) => return Err(e.into()),
     };
     match HostProfile::from_json(&bytes) {
         Ok(profile) => Ok(Some(profile.keymap)),
-        Err(_) => HostKeymap::from_json(&bytes)
-            .map(Some)
-            .map_err(|e| e.to_string()),
+        Err(_) => Ok(Some(HostKeymap::from_json(&bytes)?)),
     }
 }
 
 #[tauri::command]
-pub(crate) fn get_keymap(state: State<'_, App>) -> Result<serde_json::Value, String> {
-    let guard = state.service.lock().map_err(|e| e.to_string())?;
-    let service = guard.as_ref().ok_or_else(service_not_running)?;
+pub(crate) fn get_keymap(state: State<'_, App>) -> Result<serde_json::Value, Error> {
+    let guard = state.service.lock()?;
+    let service = guard.as_ref().ok_or(Error::ServiceNotRunning)?;
     let map = service
         .snapshot()
         .keymap
-        .ok_or_else(|| tr!("No keymap yet (waiting for the receiver)"))?;
-    let bytes = map.to_json().map_err(|e| e.to_string())?;
-    serde_json::from_slice(&bytes).map_err(|e| e.to_string())
+        .ok_or_else(|| Error::Rejected(tr!("No keymap yet (waiting for the receiver)")))?;
+    Ok(serde_json::from_slice(&map.to_json()?)?)
 }
 
 /// Current list of top-level windows for the APP editor to pick from; when it is unavailable or
@@ -50,20 +48,19 @@ pub(crate) async fn list_windows() -> lackey_wm::WindowList {
 
 /// Validate only, without saving, so the UI can show errors before saving.
 #[tauri::command]
-pub(crate) fn validate_keymap(keymap: serde_json::Value) -> Result<(), String> {
-    let bytes = serde_json::to_vec(&keymap).map_err(|e| e.to_string())?;
-    HostKeymap::from_json(&bytes)
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+pub(crate) fn validate_keymap(keymap: serde_json::Value) -> Result<(), Error> {
+    let bytes = serde_json::to_vec(&keymap)?;
+    HostKeymap::from_json(&bytes)?;
+    Ok(())
 }
 
 #[tauri::command]
-pub(crate) fn save_keymap(state: State<'_, App>, keymap: serde_json::Value) -> Result<(), String> {
-    let bytes = serde_json::to_vec(&keymap).map_err(|e| e.to_string())?;
-    let map = HostKeymap::from_json(&bytes).map_err(|e| e.to_string())?;
+pub(crate) fn save_keymap(state: State<'_, App>, keymap: serde_json::Value) -> Result<(), Error> {
+    let bytes = serde_json::to_vec(&keymap)?;
+    let map = HostKeymap::from_json(&bytes)?;
     for c in &map.controls {
-        eprintln!(
-            "[lackey] saving keymap: control {} press = {:?}",
+        log::debug!(
+            "saving keymap: control {} press = {:?}",
             c.index,
             c.effective_press()
         );
@@ -77,7 +74,7 @@ pub(crate) fn startup_keymap(path: &Path) -> (Option<HostKeymap>, Option<String>
     match load_keymap(path) {
         Ok(map) => (map, None),
         Err(e) => {
-            eprintln!("could not read the config, using the device table: {e}");
+            log::warn!("could not read the config, using the device table: {e}");
             let path = path.display();
             (
                 None,
@@ -92,16 +89,20 @@ pub(crate) fn startup_keymap(path: &Path) -> (Option<HostKeymap>, Option<String>
 /// Write a validated keymap to the config file (normalized JSON; the version number is determined
 /// by the content) and send it to the runtime; save, import, load defaults and generate from device
 /// all go through here.
-fn install_keymap(state: &App, map: HostKeymap) -> Result<serde_json::Value, String> {
+fn install_keymap(state: &App, map: HostKeymap) -> Result<serde_json::Value, Error> {
     // Make sure the service is still there before writing to disk, to avoid the half-failure "file
     // replaced, runtime not" as far as possible.
-    let guard = state.service.lock().map_err(|e| e.to_string())?;
+    let guard = state.service.lock()?;
     let service = guard.as_ref().ok_or_else(|| {
-        tr!("Lackey is not talking to the device, so the file was not changed. Restart Lackey.")
+        Error::Rejected(tr!(
+            "Lackey is not talking to the device, so the file was not changed. Restart Lackey."
+        ))
     })?;
     let normalized = write_keymap_file(&state.config_path, &map)?;
     if !service.send(Command::SetKeymap(map)) {
-        return Err(tr!("The file was replaced. Restart Lackey to use it."));
+        return Err(Error::Rejected(tr!(
+            "The file was replaced. Restart Lackey to use it."
+        )));
     }
     Ok(normalized)
 }
@@ -110,21 +111,19 @@ fn install_keymap(state: &App, map: HostKeymap) -> Result<serde_json::Value, Str
 /// content. Before writing, parse the bytes to be written by the same rules used to read the file,
 /// and do not write if they cannot be read back; if the existing file is unreadable, back it up
 /// before overwriting.
-fn write_keymap_file(path: &Path, map: &HostKeymap) -> Result<serde_json::Value, String> {
-    let normalized: serde_json::Value =
-        serde_json::from_slice(&map.to_json().map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
-    let pretty = serde_json::to_vec_pretty(&normalized).map_err(|e| e.to_string())?;
-    HostKeymap::from_json(&pretty).map_err(|e| e.to_string())?;
+fn write_keymap_file(path: &Path, map: &HostKeymap) -> Result<serde_json::Value, Error> {
+    let normalized: serde_json::Value = serde_json::from_slice(&map.to_json()?)?;
+    let pretty = serde_json::to_vec_pretty(&normalized)?;
+    HostKeymap::from_json(&pretty)?;
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir)?;
     }
     if load_keymap(path).is_err() {
         backup_unreadable_keymap(path)?;
     }
     std::fs::write(path, pretty).map_err(|e| {
         let path = path.display();
-        tr!("Could not write {path}: {e}")
+        Error::failed(tr!("Could not write {path}: {e}"), e)
     })?;
     Ok(normalized)
 }
@@ -132,7 +131,7 @@ fn write_keymap_file(path: &Path, map: &HostKeymap) -> Result<serde_json::Value,
 /// Copy the unreadable keymap file to `keymap.json.unreadable-<seconds>` (with a sequence number on
 /// a name clash) and return the backup path. A failed copy is an error, and the caller then does
 /// not overwrite the original file.
-fn backup_unreadable_keymap(path: &Path) -> Result<PathBuf, String> {
+fn backup_unreadable_keymap(path: &Path) -> Result<PathBuf, Error> {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -141,7 +140,8 @@ fn backup_unreadable_keymap(path: &Path) -> Result<PathBuf, String> {
         .map_or_else(|| "keymap.json".into(), |n| n.to_string_lossy());
     let fail = |e: std::io::Error| {
         let path = path.display();
-        tr!("{path} could not be read or backed up, so it was not overwritten: {e}")
+        let text = tr!("{path} could not be read or backed up, so it was not overwritten: {e}");
+        Error::failed(text, e)
     };
     let bytes = std::fs::read(path).map_err(fail)?;
     for n in 0u32.. {
@@ -159,10 +159,7 @@ fn backup_unreadable_keymap(path: &Path) -> Result<PathBuf, String> {
             Ok(mut file) => {
                 use std::io::Write;
                 file.write_all(&bytes).map_err(fail)?;
-                eprintln!(
-                    "[lackey] unreadable keymap file backed up to {}",
-                    backup.display()
-                );
+                log::warn!("unreadable keymap file backed up to {}", backup.display());
                 return Ok(backup);
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -178,7 +175,7 @@ fn backup_unreadable_keymap(path: &Path) -> Result<PathBuf, String> {
 pub(crate) async fn import_keymap(
     app: AppHandle,
     state: State<'_, App>,
-) -> Result<Option<serde_json::Value>, String> {
+) -> Result<Option<serde_json::Value>, Error> {
     use tauri_plugin_dialog::DialogExt;
     let handle = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {
@@ -189,21 +186,21 @@ pub(crate) async fn import_keymap(
             .blocking_pick_file()
     })
     .await
-    .map_err(|e| e.to_string())?;
+    .map_err(Error::other)?;
     let Some(file) = picked else { return Ok(None) };
-    let path = file.into_path().map_err(|e| e.to_string())?;
+    let path = file.into_path().map_err(Error::other)?;
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     if size > 1 << 20 {
         let path = path.display();
-        return Err(tr!(
+        return Err(Error::Rejected(tr!(
             "{path} is too large ({size} bytes) to be a keymap file"
-        ));
+        )));
     }
     let bytes = std::fs::read(&path).map_err(|e| {
         let path = path.display();
-        tr!("Could not read {path}: {e}")
+        Error::failed(tr!("Could not read {path}: {e}"), e)
     })?;
-    let map = HostKeymap::from_json(&bytes).map_err(|e| e.to_string())?;
+    let map = HostKeymap::from_json(&bytes)?;
     install_keymap(&state, map).map(Some)
 }
 
@@ -213,7 +210,7 @@ pub(crate) async fn import_keymap(
 pub(crate) async fn export_keymap(
     app: AppHandle,
     state: State<'_, App>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, Error> {
     use tauri_plugin_dialog::DialogExt;
     let handle = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {
@@ -225,31 +222,31 @@ pub(crate) async fn export_keymap(
             .blocking_save_file()
     })
     .await
-    .map_err(|e| e.to_string())?;
+    .map_err(Error::other)?;
     let Some(file) = picked else { return Ok(None) };
-    let target = file.into_path().map_err(|e| e.to_string())?;
+    let target = file.into_path().map_err(Error::other)?;
     if !state.config_path.exists() {
-        return Err(tr!(
+        return Err(Error::Rejected(tr!(
             "No keymap file yet: save once on the Keymap page first"
-        ));
+        )));
     }
     std::fs::copy(&state.config_path, &target).map_err(|e| {
         let path = target.display();
-        tr!("Could not write {path}: {e}")
+        Error::failed(tr!("Could not write {path}: {e}"), e)
     })?;
     Ok(Some(target.display().to_string()))
 }
 
 /// Replace the current file with the host mapping of the six factory keys.
 #[tauri::command]
-pub(crate) fn load_default_keymap(state: State<'_, App>) -> Result<serde_json::Value, String> {
+pub(crate) fn load_default_keymap(state: State<'_, App>) -> Result<serde_json::Value, Error> {
     install_keymap(&state, HostKeymap::default_keymap())
 }
 
 /// Read the device's six-slot table and replace the current file with a base mapping generated from
 /// it.
 #[tauri::command]
-pub(crate) async fn keymap_from_device(state: State<'_, App>) -> Result<serde_json::Value, String> {
+pub(crate) async fn keymap_from_device(state: State<'_, App>) -> Result<serde_json::Value, Error> {
     let replies = ask(&state, Command::ReadKeys, 12)??;
     let bindings: Vec<(u8, Vec<lackey_host::KeyEntry>)> = replies
         .into_iter()
@@ -266,7 +263,7 @@ pub(crate) async fn keymap_from_device(state: State<'_, App>) -> Result<serde_js
             )
         })
         .collect();
-    let map = HostKeymap::from_device_bindings(&bindings).map_err(|e| e.to_string())?;
+    let map = HostKeymap::from_device_bindings(&bindings)?;
     install_keymap(&state, map)
 }
 
@@ -405,7 +402,10 @@ mod tests {
             "{others:?}"
         );
         assert_eq!(backups[0], b"{ not json");
-        assert!(loaded == Ok(Some(map)), "the new file cannot be read back");
+        assert!(
+            matches!(loaded, Ok(Some(loaded)) if loaded == map),
+            "the new file cannot be read back"
+        );
     }
 
     #[test]

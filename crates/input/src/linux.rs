@@ -9,7 +9,7 @@ use lackey_host::KeyEntry;
 use lackey_proto::MouseCode;
 
 use crate::hid_usage::linux_keycode;
-use crate::{press_order, Error, Injector, MouseButton};
+use crate::{Error, Injector, MouseButton, press_order};
 
 /// uinput injector.
 pub struct UinputInjector {
@@ -22,15 +22,14 @@ impl std::fmt::Debug for UinputInjector {
     }
 }
 
-fn button_code(button: MouseButton) -> Option<KeyCode> {
-    Some(match button {
-        1 => KeyCode::BTN_LEFT,
-        2 => KeyCode::BTN_RIGHT,
-        3 => KeyCode::BTN_MIDDLE,
-        4 => KeyCode::BTN_SIDE,
-        5 => KeyCode::BTN_EXTRA,
-        _ => return None,
-    })
+fn button_code(button: MouseButton) -> KeyCode {
+    match button {
+        MouseButton::Left => KeyCode::BTN_LEFT,
+        MouseButton::Right => KeyCode::BTN_RIGHT,
+        MouseButton::Middle => KeyCode::BTN_MIDDLE,
+        MouseButton::Back => KeyCode::BTN_SIDE,
+        MouseButton::Forward => KeyCode::BTN_EXTRA,
+    }
 }
 
 impl UinputInjector {
@@ -43,8 +42,8 @@ impl UinputInjector {
                 keys.insert(KeyCode::new(code));
             }
         }
-        for button in 1..=5 {
-            keys.insert(button_code(button).expect("1–5 are all defined"));
+        for button in MouseButton::ALL {
+            keys.insert(button_code(button));
         }
         let mut axes = AttributeSet::<RelativeAxisCode>::new();
         for axis in [
@@ -73,8 +72,8 @@ impl UinputInjector {
         let mut events = Vec::new();
         for entry in ordered.iter().filter(|e| e.kind != 0x02 || e.code != 0) {
             match entry.mouse_code() {
-                Some(MouseCode::Button(n)) => {
-                    let code = button_code(n).ok_or(Error::UnmappedKey(entry.code))?;
+                Some(MouseCode::Button(button)) => {
+                    let code = button_code(button);
                     events.push(InputEvent::new(EventType::KEY.0, code.0, i32::from(down)));
                 }
                 Some(MouseCode::WheelUp) if down => {
@@ -120,7 +119,7 @@ impl Injector for UinputInjector {
     }
 
     fn mouse_button(&mut self, button: MouseButton, down: bool) -> Result<(), Error> {
-        let code = button_code(button).ok_or(Error::UnmappedKey(button))?;
+        let code = button_code(button);
         Ok(self
             .device
             .emit(&[InputEvent::new(EventType::KEY.0, code.0, i32::from(down))])?)
