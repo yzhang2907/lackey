@@ -94,8 +94,7 @@ fn main() {
 
             let menu = build_tray_menu(app.handle(), None)?;
             TrayIconBuilder::with_id("tray")
-                .icon(TRAY_ICON)
-                .icon_as_template(cfg!(target_os = "macos"))
+                .icon_templated(TRAY_ICON)
                 .tooltip("Lackey")
                 .menu(&menu)
                 .show_menu_on_left_click(false)

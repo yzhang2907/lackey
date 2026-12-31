@@ -21,7 +21,7 @@ The package also adds a rule that gives your user account access to the receiver
 
 ### 2.1 Install the tools
 
-Install Node.js 22.12 or later, and Rust 1.90 or later from [rustup.rs](https://rustup.rs). Then install the system libraries.
+Install Node.js 22.12 or later, and Rust 1.94 or later from [rustup.rs](https://rustup.rs). Then install the system libraries.
 
 Arch and CachyOS:
 

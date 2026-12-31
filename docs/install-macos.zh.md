@@ -31,10 +31,10 @@ Lackey 显示在菜单栏里，不在程序坞里。
 
 ## 4. 从源代码编译
 
-从 [rustup.rs](https://rustup.rs) 安装 Rust 1.90 或更高版本，并安装 Node.js 22.12 或更高版本。运行 `xcode-select --install` 安装 Xcode 命令行工具。然后在 Lackey 文件夹里运行：
+从 [rustup.rs](https://rustup.rs) 安装 Rust 1.94 或更高版本，并安装 Node.js 22.12 或更高版本。运行 `xcode-select --install` 安装 Xcode 命令行工具。然后在 Lackey 文件夹里运行：
 
 ```sh
-cargo install tauri-cli --version "=2.12.3" --locked
+cargo install tauri-cli --version "=2.13.1" --locked
 cd ui
 npm install
 cd ../apps/lackey

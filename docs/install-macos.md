@@ -31,10 +31,10 @@ This happens each time you install a new version or build the app again.
 
 ## 4. Build from source
 
-Install Node.js 22.12 or later, and Rust 1.90 or later from [rustup.rs](https://rustup.rs). Run `xcode-select --install` to get the Xcode command line tools. Then run these commands in the Lackey folder:
+Install Node.js 22.12 or later, and Rust 1.94 or later from [rustup.rs](https://rustup.rs). Run `xcode-select --install` to get the Xcode command line tools. Then run these commands in the Lackey folder:
 
 ```sh
-cargo install tauri-cli --version "=2.12.3" --locked
+cargo install tauri-cli --version "=2.13.1" --locked
 cd ui
 npm install
 cd ../apps/lackey

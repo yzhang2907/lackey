@@ -21,7 +21,7 @@ sudo apt install ./lackey_*.deb
 
 ### 2.1 安装工具
 
-从 [rustup.rs](https://rustup.rs) 安装 Rust 1.90 或更高版本。Node.js 也需要 22.12 或更高版本。然后安装系统库。
+从 [rustup.rs](https://rustup.rs) 安装 Rust 1.94 或更高版本。Node.js 也需要 22.12 或更高版本。然后安装系统库。
 
 Arch 和 CachyOS：
 
